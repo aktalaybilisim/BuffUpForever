@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- The one key casts every buff before it uses an item: yours, your group's, the ones about to end, Ice Barrier, then a
+  mana gem, then elixirs, scrolls and oils, food and water last. A missing scroll came before Ice Barrier and before your
+  group's buffs. While Ice Barrier is on cooldown the key waits for it.
+- In a fight no elixir, scroll or mana gem stands before Ice Barrier's button: they come back after it.
+
 ## 0.1.1
 
 - Water beside the food, for a class with mana that is not full: the best one in the bags, a conjured one of two as good.

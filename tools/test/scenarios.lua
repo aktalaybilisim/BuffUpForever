@@ -1060,6 +1060,39 @@ do
 	clean("quiet")
 end
 
+print("-- a scroll, a mana gem and food wait for every buff, Ice Barrier too")
+do
+	local ns, G = newGame({ class = "MAGE", level = 52, known = plus(MAGE, 11426, 10053), bags = { { 10309, 2 }, { 901, 5 } } })
+	ns.Core.addItem(10309)
+	ns.db.keyItems = true
+	ns.Buttons.setLayout("mine", "next")
+	wait(1)
+	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "on the screen")
+	for _ = 1, 2 do
+		click(BuffUpForeverNext)
+		wait(2)
+	end
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "Ice Barrier is the big one")
+	cools("Ice Barrier", 30)
+	ns.Buttons.queue()
+	wait(1)
+	local n = #G.casts
+	is(BuffUpForeverNext.need and BuffUpForeverNext.need.key, "barrier", "on cooldown: the key waits for it")
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "and it stays the big one")
+	click(BuffUpForeverMine3)
+	wait(2)
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:901", "the scroll's own button works at any time")
+	take("player", "Agility")
+	changed("player")
+	wait(30)
+	for _ = 1, 4 do
+		click(BuffUpForeverNext)
+		wait(2)
+	end
+	is(table.concat(G.casts, " | ", n + 2), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "the key: Ice Barrier, the gem, the scroll, food")
+	clean("items last")
+end
+
 print("-- what Ice Barrier gives you, big, once its cooldown is over")
 do
 	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031), locale = "enUS" })
@@ -1161,8 +1194,10 @@ do
 	wait(1)
 	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player | item:13452", "before")
 	fight(true)
-	is(mine(), "Arcane Intellect>player | Ice Armor>player | item:13452 | Ice Barrier>player", "in it: nothing is right of it for them to cover")
+	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player", "in it: nothing is right of it for them to cover, no elixir comes before it")
 	fight(false)
+	wait(1)
+	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player | item:13452", "after it: the elixir again")
 	clean("last")
 
 	-- a battleground: WoW Forever hides the buffs also between the fights

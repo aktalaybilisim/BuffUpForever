@@ -732,8 +732,8 @@ local function keyButton(page, x, y, w)
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
 	tooltip(b, L("Sıradaki eksik buff'ı at", "Cast the next missing buff"),
-		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar, en son yemek ve su. Yerken basarsan kalkmazsın. Savaşta Ice Barrier gibi savaş buff'ını atar.",
-			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end, food and water last. Pressed while you eat it does not have you stand up. In a fight it casts your fight buff (Ice Barrier)."),
+		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar, sonra Ice Barrier. İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Yerken basarsan kalkmazsın. Savaşta Ice Barrier gibi savaş buff'ını atar.",
+			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end, then Ice Barrier. Elixirs, scrolls and oils come after these, food and water last. Pressed while you eat it does not have you stand up. In a fight it casts your fight buff (Ice Barrier)."),
 		L("Tıkla, sonra bir tuşa bas (Shift, Ctrl, Alt ya da fare tekerleği ile de olur).", "Click it, then press a key (Shift, Ctrl, Alt and the mouse wheel work too)."),
 		L("Sağ tık: tuşu sil · Esc: vazgeç", "Right click: clear the key · Esc: cancel"))
 	controls[#controls + 1] = b

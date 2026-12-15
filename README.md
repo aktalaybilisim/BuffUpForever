@@ -13,7 +13,7 @@ on the screen.
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.1.1. Everything runs inside the game.
+Version 0.1.2. Everything runs inside the game.
 
 ## Features
 
@@ -37,7 +37,8 @@ Version 0.1.1. Everything runs inside the game.
 <p align="center"><img src="media/shot_one_key.png" alt="The key on the General tab, written on the button it casts next"></p>
 
 - **Each press casts the next missing buff**: first yours, then those of your group within reach, then the ones about to
-  end, then your stones. The key is written on the button it casts next.
+  end, then Ice Barrier. Your stones, elixirs, scrolls and oils come after all buffs, food and water last. The key is
+  written on the button it casts next.
 - A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro.
 - In a fight it casts only Ice Barrier, if you have it.
 - **While you eat or drink it casts nothing**, so pressing it does not have you stand up. If you only eat, it has you drink

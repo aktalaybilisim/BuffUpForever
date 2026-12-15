@@ -13,7 +13,7 @@ yoktur.
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.1.1. Her şey oyunun içinde çalışır.
+Sürüm 0.1.2. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -35,7 +35,8 @@ Sürüm 0.1.1. Her şey oyunun içinde çalışır.
 <p align="center"><img src="media/shot_one_key.png" alt="Genel sekmesinde tuş; sıradaki buff'ın düğmesinde de yazar"></p>
 
 - **Her basışta sıradaki eksik buff'ı atar**: önce seninkiler, sonra grubunda menzilde olanlar, sonra bitmek üzere
-  olanlar, sonra taşların. Tuş, sırada atacağı düğmenin üstünde yazar.
+  olanlar, sonra Ice Barrier. Taşların, iksir, scroll ve silah yağın bütün buff'lardan sonra, yemek ve su en son gelir.
+  Tuş, sırada atacağı düğmenin üstünde yazar.
 - Fare tekerleği de olur; makroda `/click BuffUpForeverNext`.
 - Savaşta yalnız Ice Barrier'ı atar (varsa).
 - **Yiyip içerken büyü atmaz**, yani basarsan ayağa kalkmazsın. Yalnız yiyorsan suyunu da içirir.

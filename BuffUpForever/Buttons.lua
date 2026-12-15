@@ -1236,8 +1236,9 @@ local function cooling(need)
 	return dur > 2 and start + dur > GetTime() + 0.5
 end
 
--- The need the key casts now, of a look (Core.look). While you eat only a drink, while you drink only a food: for anything
--- else you would stand up.
+-- The need the key casts now, of a look (Core.look). What is on cooldown is passed over, but not Ice Barrier: the key
+-- waits for it, so no scroll and no food comes before it. While you eat only a drink, while you drink only a food: for
+-- anything else you would stand up.
 local function pickNext(look)
 	if look.eating then
 		for _, need in ipairs(db.keyItems and look.mine or {}) do
@@ -1248,7 +1249,7 @@ local function pickNext(look)
 		return nil
 	end
 	local others, own = {}, {}
-	for _, need in ipairs(look.mine) do if not cooling(need) then own[#own + 1] = need end end
+	for _, need in ipairs(look.mine) do if need.combat or not cooling(need) then own[#own + 1] = need end end
 	for _, need in ipairs(look.others) do
 		local en = not cooling(need) and Core.aim(need, need.entries)
 		if en then
@@ -1426,7 +1427,9 @@ function Buttons.fightStarts()
 	local list, has = {}, {}
 	for _, need in ipairs(add) do has[need.key] = true end
 	for _, need in ipairs(mine.list or {}) do
-		if not need.sit and not has[need.key] then list[#list + 1] = need end -- (nobody eats in a fight)
+		-- nobody eats in a fight; with Ice Barrier last in the row (below) what comes after it waits for the fight's end
+		local after = need.sit or (#add > 0 and (need.item or need.make))
+		if not after and not has[need.key] then list[#list + 1] = need end
 	end
 	if #add == 0 then
 		if #list < #(mine.list or {}) then put(mine, list) end

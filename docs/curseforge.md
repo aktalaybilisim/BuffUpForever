@@ -30,8 +30,12 @@ Give it a key, or the mouse wheel. Each press casts the next thing that is missi
 1. Your own missing buffs
 2. Your group's, for everyone within reach
 3. The ones about to end: yours, then theirs
-4. Your stones, such as a mana gem or a Healthstone
-5. Food and water, last of all (tick **The one key uses them too** on the **Items** tab)
+4. Ice Barrier
+5. Your stones, such as a mana gem or a Healthstone
+6. Your elixirs, scrolls and oils, then food and water last of all (tick **The one key uses them too** on the **Items**
+   tab)
+
+So a scroll or your food never comes before a buff.
 
 The key is written on the button it casts next, so you always know what the next press does. Someone out of reach or
 behind a wall does not hold up the others.
@@ -199,8 +203,12 @@ Bir tuş ya da fare tekerleğini verin. Her basışta sıradaki eksik atılır:
 1. Kendi eksik buff'larınız
 2. Grubunuzda menzilde olanlarınki
 3. Bitmek üzere olanlar: önce sizinkiler, sonra onlarınki
-4. Mana taşı, Healthstone gibi taşlarınız
-5. En sonda yemek ve su (**Eşyalar** sekmesinde **Tek tuş bunları da kullansın** kutusunu işaretleyin)
+4. Ice Barrier
+5. Mana taşı, Healthstone gibi taşlarınız
+6. İksir, scroll ve silah yağınız, en sonda da yemek ve su (**Eşyalar** sekmesinde **Tek tuş bunları da kullansın**
+   kutusunu işaretleyin)
+
+Yani scroll ya da yemek hiçbir buff'ın önüne geçmez.
 
 Tuş, sırada atacağı düğmenin üstünde yazar; bir sonraki basışın ne yapacağını hep bilirsiniz. Menzil dışında ya da duvar
 arkasında kalan biri ötekileri bekletmez.
