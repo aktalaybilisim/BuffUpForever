@@ -69,7 +69,8 @@ Version 0.1.3. Everything runs inside the game.
   one for your class. Food and drinks always come last, so you sit down when everything else is on.
 - **Water beside it**: a class with mana gets the best water in its bags next to the food while its mana is not full. One
   press of the food or the one key starts both.
-- **Low mana**: with a fifth of your mana left, that water shows by itself, out of a fight.
+- **Low mana**: with a fifth of your mana left, that water shows by itself, out of a fight. With a twentieth left it comes
+  first: the one key (when it uses your items too) has you drink, then it casts your buffs.
 - **The ones you choose**: click an elixir, a scroll, a poison, a weapon oil or a food in your bags, or drag it into the
   list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
 - **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon.
@@ -83,10 +84,14 @@ Version 0.1.3. Everything runs inside the game.
 | **Next first**: the next one big, the rest small<br><img src="media/shot_layout_next.png" alt="Next first"> | **Game** skin<br><img src="media/shot_skin_game.png" alt="Game skin"> |
 
 - **Layouts**, one for yours and one for the group's: a row; a column; a list with each buff's name and what is wrong
-  ("missing", the time left, how many miss it); or the next one big with its name and the rest small beside it.
+  ("missing", the time left, how many miss it); or the next one big with its name and the rest small under it.
 - **Skins**: the bronze frame of the game's bag buttons, or the look of the game's own Cooldown Manager.
 - **Size and place**: 50% to 150%, moved with Alt + drag or in the game's Edit Mode. Each layout has a place of its own,
   and so does each Edit Mode layout.
+- **Magnets**: in Edit Mode the buttons land on the grid, the middle of the screen and the bars beside them, with the
+  game's red line.
+- **Left, center or right, and when they show**: pick the buttons in Edit Mode. Always, in a fight, out of a fight, in a
+  group or in dungeons and raids.
 
 ### Only what you want
 

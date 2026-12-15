@@ -647,8 +647,8 @@ local function buildLook(page)
 		Buttons.resetPlaces()
 		Buttons.queue()
 	end)
-	hint(page, 284, -278, PAGE_W - 290, L("Taşımak: Alt'a basılı tutup düğmeleri sürükle, ya da oyunun Düzen Modu'nda.",
-		"To move them: hold Alt and drag the buttons, or the game's Edit Mode."))
+	hint(page, 284, -278, PAGE_W - 290, L("Taşımak: Alt + sürükle ya da oyunun Düzen Modu. Hizalama ve ne zaman görünsün de orada.",
+		"To move them: Alt + drag, or the game's Edit Mode. Alignment and when to show are there too."))
 	local fight = hint(page, 4, -316, PAGE_W - 8, L("Savaştasın: diziliş savaş bitince değişir.", "You are in a fight: the layout changes when it ends."))
 	function page.refresh() fight:SetShown(InCombatLockdown() and true or false) end
 end

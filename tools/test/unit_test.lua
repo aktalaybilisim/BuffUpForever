@@ -4,6 +4,7 @@ local dir = "%DIR%"
 local ns = {}
 assert(loadfile(dir .. "/Data.lua"))("BuffUpForever", ns)
 assert(loadfile(dir .. "/Parser.lua"))("BuffUpForever", ns)
+assert(loadfile(dir .. "/Snap.lua"))("BuffUpForever", ns)
 local P = ns.Parser
 
 local bad, n = 0, 0
@@ -53,6 +54,31 @@ case(P.campStops(25, 25), true, "an equal one too")
 case(P.campStops(25, 31), false, "a stronger one goes")
 case(P.campStops(nil, 31), false, "no camp buff")
 
+-- Edit Mode's magnets
+local Snap = ns.Snap
+local function box(l, b, w, h) return { l = l, r = l + w, b = b, t = b + h } end
+local function finds(bx, scene)
+	scene.w, scene.h, scene.boxes, scene.range = 1920, 1080, scene.boxes or {}, 8
+	local dx, dy, x, y = Snap.find(bx, scene)
+	return ("%g %g %s %s"):format(dx, dy, x and ("%g"):format(x) or "nil", y and ("%g"):format(y) or "nil")
+end
+case(finds(box(905, 300, 100, 40), {}), "5 0 960 nil", "the middle of the screen")
+case(finds(box(953, 300, 100, 40), {}), "7 0 960 nil", "a side in the middle")
+case(finds(box(952, 300, 10, 10), {}), "3 0 960 nil", "its middle in the middle goes before a side, also a nearer one")
+case(finds(box(905, 516, 100, 40), {}), "5 4 960 540", "both ways")
+case(finds(box(3, 1035, 100, 40), {}), "-3 5 0 1080", "the screen's edges")
+case(finds(box(700, 300, 100, 40), {}), "0 0 nil nil", "nothing near")
+case(finds(box(755, 336, 90, 40), { step = 100 }), "5 4 760 340", "the grid's lines")
+case(finds(box(300, 245, 100, 40), { boxes = { box(290, 200, 120, 40) } }), "0 -5 350 240", "on a frame, middle over middle")
+case(finds(box(415, 203, 100, 40), { boxes = { box(290, 200, 120, 40) } }), "-5 -3 410 220", "beside it, level with it")
+case(finds(box(600, 245, 100, 40), { boxes = { box(290, 200, 120, 40) } }), "0 0 nil nil", "not over it: nothing")
+local function hangs(bx, side) local p, x, y = Snap.anchor(bx, 1920, 1080, side) return ("%s %g %g"):format(p, x, y) end
+case(hangs(box(910, 520, 100, 40)), "CENTER 0 0", "hung by its middle")
+case(hangs(box(10, 20, 100, 40)), "BOTTOMLEFT 10 20", "by the near corner")
+case(hangs(box(1810, 1030, 100, 40)), "TOPRIGHT -10 -10", "the other corner")
+case(hangs(box(10, 20, 100, 40), "RIGHT"), "BOTTOMRIGHT -1810 20", "by the side asked for")
+case(hangs(box(10, 20, 100, 40), ""), "BOTTOM -900 20", "by its middle, anywhere")
+
 -- the one key
 local miss, ending, barrier, oil = { k = "miss" }, { k = "ending", left = 60 }, { k = "barrier", combat = true }, { k = "oil", item = 1 }
 local gNext, gFar, gEnding = { k = "g", unit = "party1" }, { k = "far" }, { k = "ge", unit = "party2", left = 100 }
@@ -81,6 +107,10 @@ case(nxt({ meal }, {}), nil, "food only when the key may use items")
 local water = { k = "water", item = 4, sit = true, beside = true }
 case(nxt({ stale, water }, {}, true), "stale", "a food about to end before the water beside it")
 case(nxt({ water }, {}, true), "water", "a water alone")
+water.first, meal.first = true, true
+case(nxt({ water, meal, miss, barrier }, { gNext }, true), "water", "your mana is gone: you drink before any buff")
+case(nxt({ water, meal, miss }, { gNext }), "miss", "not when the key may use no items")
+water.first, meal.first = nil, nil
 local gem, ankh = { k = "gem", make = true }, { k = "ankh", idle = true }
 case(nxt({ gem, miss }, {}), "miss", "a buff before a mana gem")
 case(nxt({ gem }, { gNext }), "g", "the others' buffs before it too")

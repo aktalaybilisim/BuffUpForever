@@ -241,8 +241,33 @@ function M:SetHeight(h) guard(self, "SetHeight") self._h = h end
 function M:GetSize() return rawget(self, "_w") or 0, rawget(self, "_h") or 0 end
 function M:GetWidth() return rawget(self, "_w") or 0 end
 function M:GetHeight() return rawget(self, "_h") or 0 end
-function M:GetLeft() return rawget(self, "_left") end
-function M:GetTop() return rawget(self, "_top") end
+function M:SetJustifyH(v) self._just = v end
+-- Where a frame is, from its anchor (one point, to its parent or UIParent): only where a scenario asks for it
+-- (G.geometry), in its own units
+function M:GetRect()
+	if not (G and G.geometry) then return nil end
+	local w, h = self:GetSize()
+	if self == UIParent then return 0, 0, w, h end
+	local pt = rawget(self, "_pt")
+	if not pt then return nil end
+	local rel = type(pt[2]) == "table" and pt[2] or UIParent
+	local l, b, rw, rh = rel:GetRect()
+	if not l then return nil end
+	local k = rel:GetEffectiveScale() / self:GetEffectiveScale()
+	l, b, rw, rh = l * k, b * k, rw * k, rh * k
+	local function at(p, lo, size, low, high) return p:find(low) and lo or p:find(high) and lo + size or lo + size / 2 end
+	local rp = type(pt[3]) == "string" and pt[3] or pt[1]
+	local x, y = at(rp, l, rw, "LEFT", "RIGHT") + (pt[4] or 0), at(rp, b, rh, "BOTTOM", "TOP") + (pt[5] or 0)
+	return x - at(pt[1], 0, w, "LEFT", "RIGHT"), y - at(pt[1], 0, h, "BOTTOM", "TOP"), w, h
+end
+function M:GetLeft() if rawget(self, "_left") then return self._left end return (self:GetRect()) end
+function M:GetTop()
+	if rawget(self, "_top") then return self._top end
+	local _, b, _, h = self:GetRect()
+	return b and b + h
+end
+function M:GetRight() local l, _, w = self:GetRect() return l and l + w end
+function M:GetBottom() local _, b = self:GetRect() return b end
 function M:GetCenter() return 0, 0 end
 function M:GetFrameLevel() return rawget(self, "_level") or 1 end
 function M:SetFrameLevel(v) guard(self, "SetFrameLevel") self._level = v end
@@ -801,7 +826,10 @@ local function newGame(o)
 	EditModeManagerFrame._shown = false
 	EditModeManagerFrame:SetScript("OnShow", function() EventRegistry:TriggerEvent("EditMode.Enter") end)
 	EditModeManagerFrame:SetScript("OnHide", function() EventRegistry:TriggerEvent("EditMode.Exit") end)
-	function EditModeManagerFrame:IsSnapEnabled() return false end
+	function EditModeManagerFrame:IsSnapEnabled() return G.snap ~= false end
+	EditModeManagerFrame.Grid = newFrame("EditModeGrid", EditModeManagerFrame)
+	EditModeManagerFrame.Grid.gridSpacing = 100
+	EditModeMagnetismManager = { magneticFrames = {} }
 	EditModeSystemSettingsDialog = newFrame("EditModeSystemSettingsDialog")
 
 	-- the party's frames: WoW Forever's PartyFrame, or the raid-style ones

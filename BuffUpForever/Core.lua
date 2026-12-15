@@ -450,13 +450,14 @@ end
 
 -- Is your mana low: a fifth or less, the game's own mark for its "Low Mana" warning? WoW Forever hides how much you have.
 -- There that warning tells (the game's floating combat text, when it is on), and your spells do: the game says whether you
--- have the mana for one, so with none for a spell that takes a fifth or less of it all, it is low.
-local LOW, HOLD = 0.2, 20 -- HOLD: seconds it counts as low after (what comes back by itself does not take the water away)
-local dear -- { most = all your mana, the dearest spells you know that take LOW of it or less }
-local lowTill = 0
+-- have the mana for one, so with none for a spell that takes a fifth or less of it all, it is low. Second: was it down to
+-- a twentieth (EMPTY)? From then until it is no longer low you drink first, before any buff.
+local LOW, EMPTY, HOLD = 0.2, 0.05, 20 -- HOLD: seconds it counts as low after (what comes back by itself does not take the water away)
+local dear -- { most = all your mana, low, empty = the dearest spells you know that take LOW (EMPTY) of it or less }
+local lowTill, emptied = 0, false
 local function dearSpells(most)
-	if dear and dear.most == most and dear[1] then return dear end -- (none: looked for again, Clearcasting makes them all free)
-	dear = { most = most }
+	if dear and dear.most == most and dear.empty[1] then return dear end -- (none: looked for again, Clearcasting makes them all free)
+	dear = { most = most, low = {}, empty = {} }
 	local book, bank = C_SpellBook or {}, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
 	local all = {}
 	for line = 1, ask(book.GetNumSpellBookSkillLines) or 0 do
@@ -467,12 +468,16 @@ local function dearSpells(most)
 			local id = type(it) == "table" and not it.isPassive and not it.isOffSpec and it.spellID
 			local costs = id and ask(C_Spell and C_Spell.GetSpellPowerCost, id)
 			for _, c in ipairs(type(costs) == "table" and costs or {}) do
-				if not secret(c.cost) and c.type == 0 and c.cost > 0 and c.cost <= most * LOW then all[#all + 1] = { id = id, cost = c.cost } end
+				if not secret(c.cost) and c.type == 0 and c.cost > 0 then all[#all + 1] = { id = id, cost = c.cost } end
 			end
 		end
 	end
 	table.sort(all, function(a, b) return a.cost > b.cost end)
-	for i = 1, math.min(#all, 3) do dear[i] = all[i].id end
+	for _, s in ipairs(all) do
+		if s.cost <= most * LOW and #dear.low < 3 then dear.low[#dear.low + 1] = s.id end
+		if s.cost <= most * EMPTY and #dear.empty < 3 then dear.empty[#dear.empty + 1] = s.id end
+	end
+	if not dear.empty[1] and all[1] then dear.empty[1] = all[#all].id end -- (none that cheap: not even your cheapest)
 	return dear
 end
 local function warned()
@@ -483,17 +488,20 @@ end
 function Core.lowMana()
 	if NO_MANA[Core.playerClass()] then return false end
 	local have, most = ask(UnitPower, "player", 0), ask(UnitPowerMax, "player", 0)
-	local low = false
+	local low, empty = false, false
 	if type(most) == "number" and most > 0 then
 		if type(have) == "number" then
-			low = have <= most * LOW
+			low, empty = have <= most * LOW, have <= most * EMPTY
 		else
-			low = warned()
-			for _, id in ipairs(low and {} or dearSpells(most)) do low = low or Core.noPower({ spell = id }) end
+			local spells = dearSpells(most)
+			for _, id in ipairs(spells.empty) do empty = empty or Core.noPower({ spell = id }) end
+			low = empty or warned()
+			for _, id in ipairs(low and {} or spells.low) do low = low or Core.noPower({ spell = id }) end
 		end
 	end
+	emptied = low and (emptied or empty) -- (a potion, Evocation: at once no more)
 	if low then lowTill = GetTime() + HOLD end
-	return GetTime() < lowTill
+	return GetTime() < lowTill, emptied
 end
 
 -- Are you eating or drinking? (Any cast would have you stand up.) Second and third: which of them. satTill: you are for
@@ -1135,12 +1143,14 @@ end
 
 -- What you sit down for, in order. Beside the food goes a water (db.water), unless one you track is missing or the food
 -- gives mana too; also while you eat any food, and without one when your mana is low or a missing buff takes more than
--- you have (short). One use of the food takes the drink along (with).
+-- you have (short). One use of the food takes the drink along (with). Second: your mana is gone, you drink before any buff
+-- (first): the drink, then the food (the key has you eat while you drink).
 local function seat(list, me, short)
 	local _, eats, drinks = Core.eating(me)
 	local food, at, drink
 	if drinks then lowTill = 0 end
-	local low = not drinks and db.water and Core.lowMana()
+	local low, empty = false, false
+	if not drinks and db.water then low, empty = Core.lowMana() end
 	for i, n in ipairs(list) do
 		if n.drink then drink = drink or n elseif n.kind == "food" and not food then food, at = n, i end
 	end
@@ -1153,7 +1163,11 @@ local function seat(list, me, short)
 		end
 	end
 	if food and drink and not drinks then food.with = drink.item end
-	return list
+	if not (drink and empty) then return list, false end
+	local order = { drink }
+	for _, n in ipairs(list) do if n ~= drink then order[#order + 1] = n end end
+	for _, n in ipairs(order) do n.first = true end
+	return order, true
 end
 
 -- The food, elixirs and weapon oils you track: the ones in your bags whose buff is missing. Food also by itself
@@ -1219,7 +1233,8 @@ local function itemNeeds(me, hidden, out, short)
 		end
 	end
 	if not fedDone and db.autoFood and not hidden and s then food(nil) end
-	for _, need in ipairs(seat(sits, me, short)) do out[#out + 1] = need end
+	local seated, first = seat(sits, me, short)
+	for i, need in ipairs(seated) do table.insert(out, first and i or #out + 1, need) end
 end
 
 -- Why nothing shows now: "dead", "taxi", "mounted", "resting" or nil
@@ -1617,6 +1632,7 @@ local function start()
 		if db[old] and db[new] == nil then db[new] = "column" end
 		db[old] = nil
 	end
+	if db.align == nil then ns.Buttons.recentre(db) end
 	copyDefaults(db, ns.DEFAULTS)
 	ns.db = db
 	-- the interface language: the one you chose, else Turkish on a Turkish client

@@ -71,7 +71,8 @@ show at once.
   one for your class.
 - **Water beside it.** If your class has mana and it is not full, the best water you can drink is right next to the food.
   One press starts both.
-- **Low on mana?** With a fifth of your mana left, the best water shows by itself, as soon as the fight is over.
+- **Low on mana?** With a fifth of your mana left, the best water shows by itself, as soon as the fight is over. With a
+  twentieth left it comes first: you drink, then the key casts your buffs.
 - **Always last.** You sit down when every other buff is already on.
 
 ## Your party
@@ -112,6 +113,9 @@ each, or the next buff big and the rest small. Yours and your group's each have 
 
 **Two skins:** the bronze frame of the game's bag buttons, or the look of the game's Cooldown Manager. Any size from 50%
 to 150%. Move the buttons with Alt + drag or in the game's Edit Mode.
+
+**Edit Mode with magnets:** the buttons land on the grid, the middle of the screen and the bars beside them. There you also
+choose left, center or right, and when they show: always, in a fight, out of a fight, in a group, in dungeons and raids.
 
 ![The settings window](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/11_settings.jpg)
 
@@ -243,7 +247,8 @@ Forever'ın Frigid Power'ı aynı yerde, kalan süreleriyle büyük görünür. 
   olanı.
 - **Yanında su.** Sınıfınızın manası varsa ve tam değilse, içebileceğiniz en iyi su yemeğin hemen yanındadır. Tek basış
   ikisini birden başlatır.
-- **Mananız mı azaldı?** Beşte bire inince, savaş biter bitmez en iyi su kendiliğinden çıkar.
+- **Mananız mı azaldı?** Beşte bire inince, savaş biter bitmez en iyi su kendiliğinden çıkar. %5'e inince en öne geçer: önce
+  su içersiniz, sonra tuş buff'larınızı atar.
 - **Hep en sonda.** Oturduğunuzda diğer bütün buff'larınız atılmış olur.
 
 ### Partiniz
@@ -273,6 +278,8 @@ zehirler ana el, yan el ya da iki el için seçilebilir. Her yerde, şehir ve ha
   büyük, kalanlar küçük. Sizinkiler ve grubunkiler için ayrı seçilir.
 - **İki skin:** oyunun çanta düğmelerinin bronz çerçevesi ya da Cooldown Manager'ının görünümü.
 - **Boyut ve yer:** %50 ile %150 arası. Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır.
+- **Mıknatıslı Düzen Modu:** düğmeler ızgaraya, ekranın ortasına ve yanlarındaki barlara oturur. Sol, orta, sağ ve ne zaman
+  görünecekleri de orada seçilir: her zaman, savaşta, savaş dışında, grupta, zindan ve raid'de.
 - **Yalnız istedikleriniz:** her buff açılıp kapatılabilir; kendinizinki, partininki ve raid'inki de öyle. Bir düğmeye
   Shift + sağ tıklayın, o buff artık takip edilmez. Binekteyken ya da şehirde ve handa hepsi gizlenebilir. Her karakterin
   ayarları kendisinindir.

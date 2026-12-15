@@ -1259,6 +1259,80 @@ do
 	is(mine(), "", "nor with water turned off")
 	clean("low mana")
 
+	-- a twentieth of it: you drink first, then the buffs
+	ns, G = drinkers({ before = function(g) g.pool, g.costs = { 4000, 4000 }, { [1459] = 60, [7302] = 700, [116] = 190 } end })
+	local B = ns.Buttons
+	ns.db.keyItems = true
+	B.setLayout("mine", "next")
+	take("player", "Arcane Intellect")
+	changed("player")
+	G.pool[1] = 400
+	wait(1)
+	is(mine(), "Arcane Intellect>player | item:3772", "a tenth: the buff first, the water after it")
+	G.pool[1] = 180
+	wait(1)
+	is(mine(), "item:3772 | Arcane Intellect>player", "a twentieth: the water first, though there is mana for the buff")
+	expect(BuffUpForeverMine1.box._w == 52 and tip(BuffUpForeverMine1):find("drink first, then the buffs", 1, true), "big, and it says why")
+	G.pool[1] = 500
+	wait(1)
+	is(mine(), "item:3772 | Arcane Intellect>player", "a little came back by itself: still first")
+	local n = #G.casts
+	click(BuffUpForeverNext)
+	is(G.casts[n + 1], "item:3772", "the key has you drink")
+	wait(2)
+	n = #G.casts
+	click(BuffUpForeverNext)
+	expect(G.casts[n + 1] == nil, "while you drink it casts nothing: you would stand up")
+	take("player", "Drink")
+	changed("player")
+	wait(1)
+	expect(mine():find("^item:3772"), "you stood up with a tenth: still the water")
+	G.pool[1] = 3900
+	give("player", 430)
+	changed("player")
+	wait(1)
+	take("player", "Drink")
+	changed("player")
+	wait(1)
+	is(mine(), "Arcane Intellect>player", "you drank: now the buff")
+	n = #G.casts
+	click(BuffUpForeverNext)
+	expect(G.casts[n + 1]:find("^Arcane Intellect"), "the key casts it")
+	G.pool[1] = 150
+	take("player", "Arcane Intellect")
+	changed("player")
+	wait(1)
+	expect(mine():find("^item:3772"), "gone again: the water first")
+	G.pool[1] = 4000
+	wait(1)
+	expect(mine():find("^Arcane Intellect") and BuffUpForeverNext.need.key == "intellect", "Evocation, a potion: the buff first again at once")
+	-- the key uses no items: the water is the big one all the same
+	ns.db.keyItems = false
+	take("player", "Arcane Intellect")
+	changed("player")
+	G.pool[1] = 100
+	wait(1)
+	expect(mine():find("^item:3772") and BuffUpForeverMine1.box._w == 52 and BuffUpForeverNext.need.key == "intellect", "the key without items: the water first on the screen")
+	-- a fight does not start with it
+	ns.db.keyItems = true
+	wait(1)
+	fight(true)
+	expect(not mine():find("item:"), "in a fight: no water")
+	fight(false)
+	clean("no mana left")
+
+	-- food missing too: the water, then the food, then the buff
+	ns, G = drinkers({ before = function(g) g.pool, g.costs = { 100, 4000 }, { [1459] = 60, [116] = 190 } end })
+	ns.db.keyItems = true
+	G.bags[4] = { id = 901, n = 5 }
+	take("player")
+	give("player", 7302)
+	fire("BAG_UPDATE_DELAYED")
+	changed("player")
+	wait(1)
+	is(mine(), "item:3772 | item:901+3772 | Arcane Intellect>player", "hungry too: the water, the food, then the buff")
+	clean("no mana left, hungry")
+
 	-- its own warning, where no spell of yours tells
 	ns, G = drinkers({ before = function(g) g.pool, g.costs = { 700, 4000 }, { [1459] = 60 } end })
 	is(mine(), "", "no spell tells")
@@ -1466,7 +1540,19 @@ do
 	expect(host._pt[4] == 2 and host._pt[5] == -(2 + 2 * 41), "a column: under the last one")
 	B.setLayout("mine", "next")
 	wait(1)
-	expect(host._pt[4] == 2 - 59 and B.shown.spots[2]._pt[1] == "RIGHT", "next first: left of the big one")
+	local BIGX = (190 - 52) / 2 -- (the big one's left edge, in the middle of the box)
+	expect(host._pt[4] == BIGX + 28 and host._pt[5] == -2 + 52 + 20 and B.shown.spots[2]._pt[1] == "RIGHT", "next first: over the big one and its name, their middle on its")
+	expect(BuffUpForeverMine1._pt[4] == BIGX and BuffUpForeverMine2._pt[4] + 22 / 2 == 95 and BuffUpForeverMine2._pt[5] == -(2 + 52 + 5), "the small one under it, middle on middle")
+	expect(BuffUpForeverMine1.name._pt[1] == "BOTTOM" and BuffUpForeverMine1.name._just == "CENTER", "its name over it")
+	ns.db.align = "left"
+	B.layout()
+	expect(host._pt[4] == 2 - 59 and BuffUpForeverMine1._pt[4] == 2 and BuffUpForeverMine2._pt[4] == 2 + 59 and BuffUpForeverMine2._pt[5] == -(2 + 30), "from the left: the small ones to its right, the two to its left")
+	ns.db.align = "right"
+	B.layout()
+	expect(BuffUpForeverMine1._pt[4] + 52 == 188 and BuffUpForeverMine2._pt[4] + 22 == 188 - 59 and host._pt[4] == 188 + 7, "from the right: the other way round")
+	expect(BuffUpForeverMine1.name._pt[1] == "TOPRIGHT" and B.shown.spots[2]._pt[1] == "LEFT", "its name to its left")
+	ns.db.align = "center"
+	B.layout()
 	-- nothing else is missing: the middle of the two is the middle of the button that was there
 	local function middle() -- (from the bar's left edge)
 		return host._pt[4] - 4 / 2
@@ -1475,24 +1561,39 @@ do
 	give("player", 7302)
 	changed("player")
 	wait(1)
-	expect(mine() == "" and middle() == 2 + 52 / 2, "next first: in the middle of the big one's place")
+	expect(mine() == "" and middle() == 95 and host._pt[5] == -2, "next first: in the middle of the big one's place")
+	ns.db.align = "left"
+	B.layout()
+	expect(host._pt[4] == 2 and B.shown.spots[2]._pt[1] == "LEFT", "from the left: they start at the box's left end")
+	ns.db.align = "right"
+	B.layout()
+	expect(host._pt[4] + 52 == 188 and B.shown.spots[2]._pt[1] == "RIGHT", "from the right: they end at its right end")
+	ns.db.align = "center"
 	G.bags[1] = { id = 901, n = 5 } -- food, with the shield on you
 	fire("BAG_UPDATE_DELAYED")
 	wait(1)
-	expect(mine() == "item:901" and middle() == 2 + 52 / 2, "food missing: the two keep the middle")
-	expect(BuffUpForeverMine1.box._w == 22 and BuffUpForeverMine1._pt[4] >= host._pt[4] + 52, "the food is small, beside them")
+	expect(mine() == "item:901" and middle() == 95, "food missing: the two keep the middle")
+	expect(BuffUpForeverMine1.box._w == 22 and BuffUpForeverMine1._pt[4] + 11 == 95 and BuffUpForeverMine1._pt[5] == -59, "the food is small, under them")
+	ns.db.align = "left"
+	B.layout()
+	expect(BuffUpForeverMine1._pt[4] >= host._pt[4] + 52 + 4 + 52, "from the left: beside them")
+	ns.db.align = "right"
+	B.layout()
+	expect(BuffUpForeverMine1._pt[4] + 22 <= host._pt[4] - 4 - 52, "from the right: beside them, to the left")
+	ns.db.align = "center"
+	B.layout()
 	local shield = onUnit("player", "Ice Barrier").exp
 	take("player", "Ice Barrier")
 	changed("player")
 	wait(1)
-	expect(mine() == "Ice Barrier>player | item:901" and BuffUpForeverMine1.box._w == 52 and BuffUpForeverMine1._pt[4] == 2, "the shield gone: its button there, big")
+	expect(mine() == "Ice Barrier>player | item:901" and BuffUpForeverMine1.box._w == 52 and BuffUpForeverMine1._pt[4] == BIGX, "the shield gone: its button there, big")
 	give("player", 11426)
 	onUnit("player", "Ice Barrier").exp = shield
 	G.bags[1].n = 0
 	fire("BAG_UPDATE_DELAYED")
 	changed("player")
 	wait(1)
-	expect(mine() == "" and middle() == 2 + 52 / 2, "on you again")
+	expect(mine() == "" and middle() == 95, "on you again")
 	B.setLayout("mine", "row")
 	wait(1)
 	expect(middle() == 2 + 36 / 2, "a row: in the middle of the first one's")
@@ -1502,8 +1603,8 @@ do
 	changed("player")
 	wait(1)
 	fight(true)
-	expect(middle() == 2 + 52 / 2 and BuffUpForeverMine1.need.key == "barrier", "in a fight its button is the big one: their middle on its")
-	expect(BuffUpForeverMine2._pt[4] >= host._pt[4] + 52, "the small ones are not under them")
+	expect(middle() == 95 and BuffUpForeverMine1.need.key == "barrier", "in a fight its button is the big one: their middle on its")
+	expect(BuffUpForeverMine2._pt[5] == -59 and BuffUpForeverMine2._pt[4] + BuffUpForeverMine3._pt[4] + 22 == 190, "the small ones are under them, in the middle too")
 	expect(host._alpha == 0 and BuffUpForeverMine1.name._alpha == 1, "still on cooldown: its countdown and its name")
 	wait(17)
 	expect(host._alpha == 1 and BuffUpForeverMine1.name._alpha == 0, "over: the two, and its name does not stick out")
@@ -1512,7 +1613,7 @@ do
 	wait(1)
 	expect(host._alpha == 0 and BuffUpForeverMine1.name._alpha == 1, "cast again: the countdown, with its name")
 	wait(30)
-	expect(host._alpha == 1 and middle() == 2 + 52 / 2, "over: the two in the middle")
+	expect(host._alpha == 1 and middle() == 95, "over: the two in the middle")
 	fight(false)
 	B.setLayout("mine", "list")
 	wait(1)
@@ -1813,6 +1914,328 @@ do
 	clean("moving")
 end
 
+print("-- Edit Mode: the grid and the magnets, left / center / right, when to show")
+do
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426) })
+	local B, bar, lem = ns.Buttons, BuffUpForeverBar, ns.LibEditMode
+	G.geometry = true
+	G.layouts.activeLayout = 1
+	EventRegistry:TriggerEvent("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts())
+	local function near(a, b) return math.abs(a - b) < 0.01 end
+	-- the box of a bar on the screen: its middle across, its left, right, bottom and top
+	local function at(f)
+		local box = ns.Snap.box(f)
+		return (box.l + box.r) / 2, box.l, box.r, box.b, box.t
+	end
+	B.setLayout("mine", "next")
+	wait(1)
+	expect(near(at(bar), 960), "its first place: in the middle of the screen")
+	EditModeManagerFrame:Show()
+	local box = lem.frameSelections[bar]
+	local function drag(f, x, y) -- dropped with its middle at x and its bottom at y
+		local b = lem.frameSelections[f]
+		f:SetMovable(true) -- (the click that picks it)
+		b._OnDragStart(b)
+		expect(f._moving, "dragged")
+		f:ClearAllPoints()
+		f:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x / f:GetScale(), y / f:GetScale())
+		b._OnDragStop(b)
+	end
+	local function saved() return ns.db.places.layouts and ns.db.places.layouts[lem:GetActiveLayoutName()] or ns.db.places end
+	drag(bar, 966, 444)
+	local mid, _, _, low = at(bar)
+	expect(near(mid, 960) and near(low, 440), "6 px from the middle and 4 from a line of the grid: on both")
+	expect(saved().mineN[1] == "CENTER" and near(saved().mineN[3], 0), "saved there, by its middle")
+	drag(bar, 935, 470)
+	mid, _, _, low = at(bar)
+	expect(near(mid, 935) and near(low, 470), "far from any: where you let it go")
+	drag(bar, 1260 + 95 - 5, 600)
+	expect(near(select(2, at(bar)), 1260), "its left side on a line of the grid")
+	EditModeManagerFrame.Grid:Hide()
+	drag(bar, 1260 + 95 - 5, 600)
+	expect(near(at(bar), 1350), "no grid on the screen: no line to land on")
+	drag(bar, 95 + 6, 600)
+	expect(near(select(2, at(bar)), 0), "the screen's edge")
+	G.snap = false
+	drag(bar, 966, 444)
+	expect(near(at(bar), 966), "the game's Snap box off: nothing pulls")
+	G.snap = nil
+	-- a frame of the game's, and the other bar
+	local other = newFrame("SomeBar", UIParent)
+	other:SetSize(300, 40)
+	other:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 400, 200)
+	EditModeMagnetismManager.magneticFrames[other] = true
+	drag(bar, 546, 245)
+	mid, _, _, low = at(bar)
+	expect(near(low, 240) and near(mid, 550), "on top of the game's bar, in its middle")
+	local other2 = BuffUpForeverGroupBar
+	drag(other2, 1300, 700)
+	local _, _, _, glow, gtop = at(other2)
+	drag(bar, 1300, gtop + 5)
+	expect(near(select(4, at(bar)), gtop), "on top of our other bar")
+	-- the red lines
+	box._OnDragStart(box)
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", 957, 700)
+	local lines
+	for _, f in ipairs(G.frames) do if rawget(f, "fit") then lines = f end end
+	lines._OnUpdate(lines)
+	expect(lines:IsShown() and lines.x:IsShown() and near(lines.x._pt[4], 960) and not lines.y:IsShown(), "a red line where it will land")
+	box._OnDragStop(box)
+	expect(not lines:IsShown() and near(at(bar), 960), "dropped: gone")
+	box._OnDragStart(box)
+	fight(true)
+	expect(not lines:IsShown() and not bar._moving, "a fight starts: no line stays")
+	fight(false)
+	-- Esc in the middle of a drag: the library only hides its box
+	drag(bar, 935, 470)
+	box:Show()
+	bar:SetMovable(true)
+	box._OnDragStart(box)
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", 1500, 900)
+	EditModeManagerFrame:Hide()
+	box:Hide()
+	expect(not bar._moving and near(at(bar), 935), "Edit Mode closed in a drag: it ends, back to where it was")
+	EditModeManagerFrame:Show()
+
+	-- left, center, right: the box stays, the buttons move in it
+	local way, side, when, big
+	for _, x in ipairs(lem.frameSettings[bar]) do
+		if x.name == "Hizalama" then side = x elseif x.name == "Ne zaman görünsün" then when = x elseif x.name == "Ice Barrier" then big = x elseif x.name:find("^Dizili") then way = x end
+	end
+	expect(side and when and big and way, "Edit Mode offers them")
+	local _, l, r, _, top = at(bar)
+	is(side.get(), "center", "in the center")
+	side.set(nil, "left")
+	local _, l2, r2, _, top2 = at(bar)
+	expect(near(l, l2) and near(r, r2) and near(top, top2) and BuffUpForeverMine1._pt[4] == 2, "left: the box stays, the big one at its left end")
+	expect(saved().mineN[1]:find("LEFT") ~= nil, "hung by that side")
+	side.set(nil, "right")
+	_, l2, r2, _, top2 = at(bar)
+	expect(near(l, l2) and near(r, r2) and near(top, top2) and BuffUpForeverMine1._pt[4] + 52 == 188, "right: at its right end")
+	side.set(nil, "center")
+	_, l2, r2, _, top2 = at(bar)
+	expect(near(l, l2) and near(r, r2) and near(top, top2) and BuffUpForeverMine1._pt[4] == 69, "center again: where it was")
+	way.set(nil, "column")
+	expect(side.hidden(), "a column has no such choice")
+	way.set(nil, "row")
+	expect(not side.hidden(), "a row has")
+	wait(1)
+	-- a row grows from its side
+	local function grows(s)
+		for _, n in ipairs({ 10157, 7302 }) do take("player", n == 10157 and "Arcane Intellect" or "Ice Armor") end
+		changed("player")
+		wait(1)
+		side.set(nil, s)
+		local m1, a1, b1 = at(bar)
+		give("player", 10157)
+		changed("player")
+		wait(1)
+		local m2, a2, b2 = at(bar)
+		expect(b2 - a2 < b1 - a1 - 30, "one less")
+		return near(a1, a2), near(m1, m2), near(b1, b2)
+	end
+	local a, m, b = grows("left")
+	expect(a and not m and not b, "a row from the left: its left end stays")
+	a, m, b = grows("center")
+	expect(m and not a and not b, "from the center: its middle stays")
+	a, m, b = grows("right")
+	expect(b and not a and not m, "from the right: its right end stays")
+	-- also from its first place, and where it was saved with another alignment
+	local function rowGrows()
+		take("player", "Arcane Intellect")
+		take("player", "Ice Armor")
+		changed("player")
+		wait(1)
+		local _, l3 = at(bar)
+		give("player", 10157)
+		changed("player")
+		wait(1)
+		local _, l4 = at(bar)
+		return near(l3, l4)
+	end
+	side.set(nil, "left")
+	B.resetPlaces()
+	expect(rowGrows(), "its place reset: a row from the left still grows from there")
+	ns.db.places = { mine = { "BOTTOM", "BOTTOM", 100, 300 } }
+	B.place()
+	expect(rowGrows(), "a place saved by its middle too")
+	side.set(nil, "center")
+	clean("align")
+
+	-- when they show
+	EditModeManagerFrame:Hide()
+	take("player")
+	changed("player")
+	wait(1)
+	expect(mine() ~= "" and bar:IsShown(), "always, to begin with")
+	when.set(nil, "combat")
+	wait(1)
+	expect(mine() == "" and not bar:IsShown() and BuffUpForeverNext.need, "in a fight only: nothing now, the key works all the same")
+	EditModeManagerFrame:Show()
+	expect(bar:IsShown() and mine() ~= "", "Edit Mode shows them, to be moved")
+	EditModeManagerFrame:Hide()
+	wait(1)
+	expect(not bar:IsShown(), "closed: gone again")
+	fight(true)
+	expect(bar:IsShown() and mine():find("Ice Barrier") and mine():find("Arcane Intellect"), "a fight: there they are")
+	fight(false)
+	wait(1)
+	expect(not bar:IsShown(), "over: gone")
+	when.set(nil, "peace")
+	wait(1)
+	expect(bar:IsShown(), "out of a fight only: there")
+	fight(true)
+	expect(not bar:IsShown() and BuffUpForeverNext.need and BuffUpForeverNext.need.key == "barrier", "a fight: gone, the key casts Ice Barrier")
+	fight(false)
+	wait(1)
+	when.set(nil, "group")
+	wait(1)
+	expect(not bar:IsShown(), "in a group only: you are alone")
+	when.set(nil, "always")
+	-- the shield's big icons
+	give("player", 11426)
+	give("player", 1326891)
+	give("player", 10157)
+	give("player", 7302)
+	changed("player")
+	wait(1)
+	local host = B.shown.host
+	expect(host._alpha == 1, "the two, always")
+	big.set(nil, "combat")
+	wait(1)
+	expect(host._alpha == 0, "in a fight only: not now")
+	when.set(nil, "peace") -- (no button there: no countdown to wait for)
+	wait(1)
+	fight(true)
+	expect(host._alpha == 1, "a fight: they show")
+	fight(false)
+	wait(1)
+	big.set(nil, "never")
+	fight(true)
+	expect(host._alpha == 0, "never")
+	fight(false)
+	big.set(nil, "always")
+	when.set(nil, "always")
+	wait(1)
+	-- nothing missing: Edit Mode shows where they come
+	B.setLayout("mine", "next")
+	wait(1)
+	expect(mine() == "" and not (bar.ghosts and bar.ghosts:IsShown()), "nothing is missing")
+	EditModeManagerFrame:Show()
+	expect(bar.ghosts:IsShown() and bar.ghosts[1]:IsShown() and bar.ghosts[2]:IsShown() and not bar.ghosts[3]:IsShown(), "Edit Mode: the two, as they come")
+	big.set(nil, "never")
+	wait(1)
+	expect(bar.ghosts[3]:IsShown() and bar.ghosts[1]._w == 52 and bar.ghosts[2]._w == 22, "without them: a big one and two small")
+	big.set(nil, "always")
+	ns.db.track.barrier = false
+	wait(1)
+	expect(bar.ghosts[3]:IsShown() and bar.ghosts[1]._w == 52 and bar.ghosts[2]._w == 22, "Ice Barrier not tracked: not its two")
+	ns.db.track.barrier = nil
+	EditModeManagerFrame:Hide()
+	wait(1)
+	expect(not bar.ghosts:IsShown(), "closed: gone")
+	EditModeManagerFrame:Show()
+	expect(BuffUpForeverGroupBar.ghosts:IsShown(), "open again: the group's too")
+	fight(true)
+	EditModeManagerFrame:Hide()
+	expect(not bar.ghosts:IsShown() and not BuffUpForeverGroupBar.ghosts:IsShown(), "closed in a fight: gone at once")
+	fight(false)
+	clean("when to show")
+end
+do -- a group's buttons: their own choice
+	local raid = {}
+	for i = 1, 6 do raid[i] = { name = "P" .. i, class = "PRIEST", sub = 1 } end
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE), raid = raid })
+	ns.db.groupWhen = "combat"
+	ns.Buttons.layout()
+	expect(not BuffUpForeverGroupBar:IsShown() and BuffUpForeverBar:IsShown(), "the group's in a fight only")
+	fight(true)
+	expect(BuffUpForeverGroupBar:IsShown() and BuffUpForeverGroup1.entries and #BuffUpForeverGroup1.entries == 6, "a fight: with who misses it")
+	fight(false)
+	ns.db.groupWhen = "instance"
+	wait(1)
+	expect(not BuffUpForeverGroupBar:IsShown(), "in a dungeon or raid only")
+	clean("the group's")
+end
+for _, c in ipairs({ -- every class has all of it, on both clients; without mana no water
+	{ "MAGE", 1459 }, { "PRIEST", 1243 }, { "DRUID", 1126 }, { "PALADIN", 465 }, { "WARLOCK", 687 }, { "HUNTER", 13165 }, { "SHAMAN", 324 },
+	{ "WARRIOR", 6673, true }, { "ROGUE", nil, true },
+}) do
+	for _, client in ipairs({ "forever", "classic" }) do
+		local class, buff, dry = c[1], c[2], c[3]
+		local ns, G = newGame({ class = class, client = client, level = 52, locale = "enUS", known = { buff }, bags = { { 1645, 5 }, { 13452, 2 } }, before = function(g)
+			if client == "classic" then g.mana = { 100, 4000 } else g.pool, g.costs = { 100, 4000 }, { [116] = 190 } end
+		end })
+		local B, bar = ns.Buttons, BuffUpForeverBar
+		ns.db.autoFood, ns.db.keyItems = false, true
+		ns.Core.addItem(13452)
+		B.setLayout("mine", "next")
+		wait(1)
+		local what = class .. ", " .. client .. ": "
+		local list = mine()
+		expect(list:find("item:13452", 1, true) and (dry and not list:find("item:1645", 1, true) or not dry and list:find("^item:1645")),
+			what .. (dry and "no mana, no water" or "no mana left: the water first"))
+		local names = {}
+		for _, x in ipairs(ns.LibEditMode.frameSettings[bar]) do names[#names + 1] = x.name end
+		expect(#names == (class == "MAGE" and 5 or 4) and bar.lem, what .. "Edit Mode has the box and its settings")
+		local at = BuffUpForeverMine1._pt[4]
+		B.setAlign("mine", "left")
+		local left = BuffUpForeverMine1._pt[4]
+		B.setAlign("mine", "right")
+		expect(at == 69 and left == 2 and BuffUpForeverMine1._pt[4] == 136, what .. "center, left, right")
+		ns.db.when = "combat"
+		wait(1)
+		local out = bar:IsShown()
+		fight(true)
+		expect(not out and (bar:IsShown() or mine() == ""), what .. "in a fight only")
+		fight(false)
+		ns.db.when = "always"
+		for k in pairs(ns.db.track) do ns.db.track[k] = false end
+		ns.db.items, ns.db.water = {}, false
+		for _, b in ipairs(ns.CLASS_BUFFS[class] or {}) do ns.db.track[b.key] = false end
+		wait(1)
+		EditModeManagerFrame:Show()
+		expect(mine() == "" and bar:IsShown() and bar.ghosts:IsShown() and bar.ghosts[1]:IsShown(), what .. "nothing missing: Edit Mode shows where they come")
+		EditModeManagerFrame:Hide()
+		clean(what .. "all of it")
+	end
+end
+do -- a class with no buff for a fight
+	local ns, G = newGame({ class = "PRIEST", known = { 1243 } })
+	ns.db.when = "combat"
+	wait(1)
+	expect(not BuffUpForeverBar:IsShown(), "in a fight only: not now")
+	fight(true)
+	expect(BuffUpForeverBar:IsShown() and mine() ~= "", "a fight, no Ice Barrier to come: they show all the same")
+	fight(false)
+	ns.db.when = "peace"
+	wait(1)
+	expect(BuffUpForeverBar:IsShown(), "out of a fight only: there")
+	fight(true)
+	expect(not BuffUpForeverBar:IsShown(), "a fight: gone")
+	fight(false)
+	clean("no buff for a fight")
+end
+do -- the places of 0.1.3: the big one was at the left end of its box
+	local function place(p, scale)
+		local ns = newGame({ class = "MAGE", known = { 1459 }, saved = { chars = { ["guid-Me"] = { layout = "next", scale = scale, places = { layouts = { Mine = { mineN = p, mine = { "BOTTOM", "BOTTOM", 5, 6 } } } } } } } })
+		local of = ns.db.places.layouts.Mine
+		expect(of.mine[3] == 5 and ns.db.align == "center", "a row's place stays")
+		return of.mineN[3], of.mineN[4]
+	end
+	local x, y = place({ "CENTER", "CENTER", 65.5, -135 }, 1)
+	expect(x == -1 and y == -148.5, "the big one was in the middle of the screen: it stays there")
+	x, y = place({ "BOTTOMLEFT", "BOTTOMLEFT", 300, 400 }, 2)
+	expect(x == 300 - 133 and y == 400 - 54, "elsewhere: it stays where it was, the small ones under it")
+	local ns = newGame({ class = "MAGE", known = { 1459 }, saved = { chars = { ["guid-Me"] = { groupLayout = "list", places = {
+		mine = { "BOTTOMLEFT", "BOTTOMLEFT", 40, 300 }, group = { "RIGHT", "RIGHT", -40, 0 } } } } } })
+	expect(ns.db.align == "left" and ns.db.groupAlign == "center", "a row at the left of the screen grew to the right: it still does")
+	x = place({ "BOTTOM", "BOTTOM", 0.4, 400 }, 1)
+	expect(x == 0.4, "the box had been put in the middle: it stays, the big one comes to the middle")
+end
+
 print("-- layouts: a list with names, the next one first")
 do
 	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031), party = { { name = "Ali", class = "PRIEST" } } })
@@ -1853,7 +2276,7 @@ do
 	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player", "next first: what the key casts is the big one")
 	expect(one.box._w == 52 and one._w == 52 and two.box._w == 22 and three.box._w == 22 and one.key._text == "S-F", "one big, the rest small")
 	expect(one.name:IsShown() and one.name._text == "Arcane Intellect" and not two.name:IsShown() and not one.state:IsShown(), "its name beside it")
-	expect(two._pt[4] == 2 + 52 + 7 and two._pt[5] == -(2 + 52 - 22) and three._pt[4] == two._pt[4] + 26, "the small ones beside it, at its foot")
+	expect(two._pt[4] + three._pt[4] + 22 == 190 and two._pt[5] == -(2 + 52 + 5) and three._pt[4] == two._pt[4] + 26, "the small ones under it, in the middle")
 	local w, x = BuffUpForeverBar._w, BuffUpForeverBar._pt[4]
 	click(BuffUpForeverNext)
 	wait(1)

@@ -16,5 +16,6 @@ libs\LibEditMode\embed.xml
 Data.lua
 Parser.lua
 Core.lua
+Snap.lua
 Buttons.lua
 Window.lua

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Edit Mode has magnets: the buttons land on the grid, on the middle and the edges of the screen, against the game's bars
+  and against each other, with the game's red line where they will land. The game's own Snap box there turns it off. The
+  same with Alt + drag, for the screen and your own bars.
+- Edit Mode, Alignment: left, center (new, the default) or right. "Next first" in the center has the big one in the middle
+  of its box and the small ones in a row under it; Ice Barrier and Frigid Power have their middle there. A row grows from the
+  side you choose. A big button you had put in the middle of the screen stays there.
+- Edit Mode, When to show: always, in a fight, out of a fight, in a group or raid, in dungeons and raids; for your buttons
+  and the group's each. The one key works all the same. The big Ice Barrier has its own: always, in a fight, out of one, never.
+- With nothing missing Edit Mode shows where the icons will come, not an empty box.
+- Your mana gone (a twentieth left): the water comes first, big, until your mana is no longer low. The one key, where it
+  uses your items too, has you drink before it casts any buff.
+- Esc in the middle of a drag in Edit Mode no longer leaves the buttons on the mouse.
+
 ## 0.1.3
 
 - In a fight the one key goes on behind Ice Barrier: while that is on cooldown it casts each of your buffs that was

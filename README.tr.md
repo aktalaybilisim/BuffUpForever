@@ -64,7 +64,8 @@ Sürüm 0.1.3. Her şey oyunun içinde çalışır.
   Yemek ve içecek hep en sondadır; oturduğunda diğer buff'ların atılmış olur.
 - **Yanında su**: manası olan sınıflarda, mana tam değilken çantandaki en iyi su yemeğin hemen yanında çıkar. Yemeğin
   düğmesi ya da tek tuş ikisini birden başlatır.
-- **Manan azalınca**: manan beşte bire inince o su kendiliğinden çıkar (savaş dışında).
+- **Manan azalınca**: manan beşte bire inince o su kendiliğinden çıkar (savaş dışında). Yirmide bire (%5) inince en öne
+  geçer: tek tuş (eşyaları da kullanıyorsa) önce su içirir, sonra buff'larını atar.
 - **Senin seçtiklerin**: çantandaki iksir, scroll, zehir, silah yağı ya da yemeğe tıkla ya da listeye sürükle. Buff'ı
   yokken ve çantandayken düğmesi çıkar. Sırayı sürükleyerek değiştirirsin.
 - Yağ, zehir ve WoW Forever'ın silaha büyü veren scroll'ları için **ana el, yan el ya da iki el** seçilir.
@@ -78,10 +79,14 @@ Sürüm 0.1.3. Her şey oyunun içinde çalışır.
 | **Sıradaki**: sıradaki büyük, kalanlar küçük<br><img src="media/shot_layout_next.png" alt="Sıradaki"> | **Oyun** skini<br><img src="media/shot_skin_game.png" alt="Oyun skini"> |
 
 - **Dizilişler**, seninkiler ve grubunkiler için ayrı ayrı: sıra; sütun; her buff'ın adını ve durumunu yazan liste
-  ("eksik", kalan süresi, kaç kişide eksik olduğu); ya da sıradaki büyük ve adıyla, kalanlar yanında küçük.
+  ("eksik", kalan süresi, kaç kişide eksik olduğu); ya da sıradaki büyük ve adıyla, kalanlar altında küçük.
 - **Skinler**: oyunun çanta düğmelerinin bronz çerçevesi ya da oyunun kendi Cooldown Manager'ının görünümü.
 - **Boyut ve yer**: %50 ile %150 arası; Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır. Her dizilişin ve her Düzen
   Modu düzeninin yeri ayrıdır.
+- **Mıknatıs**: Düzen Modu'nda düğmeler ızgaraya, ekranın ortasına ve yanlarındaki barlara oturur; oyunun kırmızı çizgisi
+  nereye oturacağını gösterir.
+- **Sol, orta ya da sağ ve ne zaman görünecekleri**: Düzen Modu'nda düğmeleri seç. Her zaman, savaşta, savaş dışında,
+  grupta ya da zindan ve raid'de.
 
 ### Yalnız istediğin kadarı
 

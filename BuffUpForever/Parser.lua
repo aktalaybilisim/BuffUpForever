@@ -70,7 +70,8 @@ end
 -- The buffs first: yours, then the others', then the ones about to end, then yours for a fight (Ice Barrier: it lasts a
 -- minute). What you may not want to use comes after them all: what a spell makes for your bags (make: a mana gem), then
 -- your items (an elixir, a scroll, an oil), only when items is set. What you sit down for (food, a drink) last of all:
--- any cast after it would have you stand up. idle: nothing to cast, it is only missing (an Ankh).
+-- any cast after it would have you stand up. Your mana gone, it comes before everything (first): you drink, then the buffs.
+-- idle: nothing to cast, it is only missing (an Ankh).
 function Parser.nextNeed(own, group, items)
 	local function pick(list, test, sit)
 		for _, n in ipairs(list or {}) do
@@ -78,7 +79,8 @@ function Parser.nextNeed(own, group, items)
 		end
 	end
 	local function buff(n) return not n.item and not n.combat and not n.make end
-	return pick(own, function(n) return buff(n) and not n.left end)
+	return pick(own, function(n) return n.first and true or false end, true)
+		or pick(own, function(n) return buff(n) and not n.left end)
 		or pick(group, function(n) return n.unit ~= nil and not n.left end)
 		or pick(own, buff)
 		or pick(group, function(n) return n.unit ~= nil end)

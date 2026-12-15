@@ -236,11 +236,11 @@ function Buttons.sample(parent, size, skinName, icon)
 end
 
 -- What a button is: one of a "row" or a "column", a row of the "list", and where the next one comes first the "big" one
--- and the "small" ones. Out of combat.
+-- and the "small" ones. side: where the big one's name goes ("center": over it). Out of combat.
 local ICON = { row = SIZE, column = SIZE, list = LIST_S, big = BIG, small = SMALL }
-local function shape(b, kind)
-	if b.kind == kind then return end
-	b.kind = kind
+local function shape(b, kind, side)
+	if b.kind == kind and b.side == side then return end
+	b.kind, b.side = kind, side
 	local list, words = kind == "list", kind == "list" or kind == "big"
 	b:SetSize(list and LIST_W or ICON[kind], ICON[kind])
 	b.size = nil
@@ -263,7 +263,15 @@ local function shape(b, kind)
 		b.name:SetPoint("LEFT", b.box, "RIGHT", 7, 0)
 		b.name:SetPoint("RIGHT", b.state, "LEFT", -6, 0)
 	else
-		b.name:SetPoint("TOPLEFT", b.box, "TOPRIGHT", BESIDE, -5)
+		if side == "center" then
+			b.name:SetJustifyH("CENTER")
+			b.name:SetPoint("BOTTOM", b.box, "TOP", 0, 4)
+		elseif side == "right" then
+			b.name:SetJustifyH("RIGHT")
+			b.name:SetPoint("TOPRIGHT", b.box, "TOPLEFT", -BESIDE, -5)
+		else
+			b.name:SetPoint("TOPLEFT", b.box, "TOPRIGHT", BESIDE, -5)
+		end
 		b.name:SetWidth(190)
 	end
 	b.count:SetFontObject(kind == "small" and NumberFontNormalSmall or NumberFontNormal)
@@ -416,7 +424,7 @@ local function stateOf(need, on)
 	if left > 0 then return Parser.fmtTime(left), ORANGE end
 	if need.pet then return need.b.revive == need.spell and L("pet ölü", "pet is dead") or L("pet yok", "no pet"), PALE end
 	if need.lack then return L("çantada yok", "not in bags"), PALE end
-	if need.kind == "water" then return need.low and L("mana az", "mana is low") or L("mana eksik", "mana not full"), PALE end
+	if need.kind == "water" then return need.first and L("mana bitti", "mana is gone") or need.low and L("mana az", "mana is low") or L("mana eksik", "mana not full"), PALE end
 	if need.slot == 17 then return L("yan elde yok", "not on off hand"), PALE end
 	if need.slot or need.weapon then
 		return Core.offHandWeapon() and L("ana elde yok", "not on main hand") or L("silahta yok", "not on weapon"), PALE
@@ -507,7 +515,8 @@ local function mineTip(b)
 	if need.lack then
 		line(L("Çantanda yok", "Not in your bags"))
 	elseif need.kind == "water" then
-		line(need.low and L("Manan azaldı: iç", "Your mana is low: drink")
+		line(need.first and L("Manan bitti: önce iç, sonra buff'lar", "Your mana is gone: drink first, then the buffs")
+			or need.low and L("Manan azaldı: iç", "Your mana is low: drink")
 			or need.short and L("Eksik bir buff'a manan yetmiyor: önce iç", "Not enough mana for a missing buff: drink first")
 			or L("Manan tam değil: yemekle birlikte iç", "Your mana is not full: drink it as you eat"))
 	elseif need.combat then
@@ -637,14 +646,14 @@ end
 -- A bar's first place (until you move it): point and offsets in UIParent's units, and an x in its own. A row and "next
 -- first" are over the action bars (there the big one in the middle); a column and a list beside your character (yours
 -- left, the group's right), not over it.
-local NEXT_W = EDGE * 2 + BIG + BESIDE + 5 * (SMALL + SMALL_GAP) - SMALL_GAP
 local FIRST = {
 	mine = { "BOTTOM", 0, 310 }, group = { "BOTTOM", 0, 376 }, mineV = { "CENTER", -190, 0 }, groupV = { "CENTER", 190, 0 },
-	mineL = { "CENTER", -200, 0 }, groupL = { "CENTER", 200, 0 },
-	mineN = { "BOTTOM", 0, 310, (NEXT_W - BIG) / 2 - EDGE }, groupN = { "BOTTOM", 0, 386, (NEXT_W - BIG) / 2 - EDGE },
+	mineL = { "CENTER", -200, 0 }, groupL = { "CENTER", 200, 0 }, mineN = { "BOTTOM", 0, 310 }, groupN = { "BOTTOM", 0, 412 },
 }
 local SCALE = { mine = "scale", group = "groupScale" }
 local LAYOUT = { mine = "layout", group = "groupLayout" }
+local ALIGN = { mine = "align", group = "groupAlign" }
+local WHEN = { mine = "when", group = "groupWhen" }
 
 function Buttons.layoutOf(key)
 	local way = db[LAYOUT[key]]
@@ -656,10 +665,28 @@ function Buttons.setLayout(key, way)
 	Buttons.layout()
 end
 
+-- Where a bar's buttons are in its box, and from where a row grows: "left", "center" or "right". A column and a list have
+-- no such choice: nil.
+function Buttons.alignOf(key)
+	local way = Buttons.layoutOf(key)
+	if way ~= "row" and way ~= "next" then return nil end
+	local side = db[ALIGN[key]]
+	return (side == "left" or side == "right") and side or "center"
+end
+
+-- "Next first": as wide for one as for many (the big one and five small ones beside it; even: its middle is a whole pixel)
+local NEXT_W = 190
+-- Where the big one is, from the left end
+local function bigAt(side)
+	local free = NEXT_W - EDGE * 2 - BIG
+	return side == "left" and 0 or side == "right" and free or free / 2
+end
+
 local function placeKey(key) return key .. ENDING[Buttons.layoutOf(key)] end
 local function firstPlace(key, s)
 	local f = FIRST[placeKey(key)]
-	return f[1], f[2] / s + (f[4] or 0), f[3] / s
+	local off = Buttons.layoutOf(key) == "next" and bigAt("center") - bigAt(Buttons.alignOf(key)) or 0 -- (the big one in the middle)
+	return f[1], f[2] / s + off, f[3] / s
 end
 
 -- The action bar buttons' size on the screen, as a scale of ours
@@ -714,6 +741,7 @@ local function setPos(key, p, layout)
 	end
 end
 
+local HANG = { left = "LEFT", center = "", right = "RIGHT" } -- the side of a bar that stays where it is as it grows
 local function placeBar(bar)
 	local key = bar.barKey
 	local s = tonumber(db[SCALE[key]]) or 1
@@ -726,8 +754,88 @@ local function placeBar(bar)
 	else
 		bar:SetPoint(point, UIParent, point, x, y)
 	end
+	local side, now = HANG[Buttons.alignOf(key)], bar:GetPoint() or ""
+	if side and side ~= (now:match("LEFT") or now:match("RIGHT") or "") then -- (its first place, or saved with another alignment)
+		local box = ns.Snap.box(bar)
+		if box then
+			local w, h = UIParent:GetSize()
+			local at, ax, ay = ns.Snap.anchor(box, w, h, side)
+			bar:ClearAllPoints()
+			bar:SetPoint(at, UIParent, at, ax / box.k, ay / box.k)
+		end
+	end
 	local d = bar.lemDefault -- (Edit Mode's Reset Position, in the bar's own units)
 	if d then d.point, d.x, d.y = point, x, y end
+end
+
+-- Where a bar is now goes into its place, hung by the side its buttons start from: it grows away from that. p: its place
+-- where the game does not tell its box.
+local function keep(bar, p, layout, box)
+	box = box or ns.Snap.box(bar)
+	if box then
+		local w, h = UIParent:GetSize()
+		local point, x, y = ns.Snap.anchor(box, w, h, HANG[Buttons.alignOf(bar.barKey)])
+		p = { point, point, x, y }
+	end
+	if not p then return end
+	setPos(bar.barKey, p, layout)
+	if not locked() then placeBar(bar) end
+end
+
+-- The box stays where it is (its top, where a layout needs more height), its buttons go to that side of it.
+function Buttons.setAlign(key, side)
+	if not mine or locked() then return end
+	local bar = key == "mine" and mine or group
+	local box = ns.Snap.box(bar)
+	db[ALIGN[key]] = side
+	Buttons.layout()
+	if box then
+		box.b = box.t - (bar:GetHeight() or 0) * box.k
+		keep(bar, nil, nil, box)
+	else
+		Buttons.place()
+	end
+end
+
+-- 0.1.3 and before had the big one of "next first" at the left end of its box. It is in the middle now, the small ones
+-- under it: the box goes to where the big one was. A box you had put in the middle of the screen stays there.
+function Buttons.recentre(c)
+	local function one(p, s)
+		if type(p) ~= "table" or type(p[1]) ~= "string" then return end
+		local x, y = tonumber(p[3]) or 0, tonumber(p[4]) or 0
+		local side, high = p[1]:find("LEFT") or p[1]:find("RIGHT"), GAP + SMALL
+		if side or math.abs(x) > 12 then x = x - 66.5 * s end
+		if p[1]:find("BOTTOM") then y = y - high * s elseif not p[1]:find("TOP") then y = y - high / 2 * s end
+		p[3], p[4] = x, y
+	end
+	if type(c.places) ~= "table" then return end
+	local all = { c.places }
+	for _, of in pairs(type(c.places.layouts) == "table" and c.places.layouts or {}) do all[#all + 1] = of end
+	for _, of in ipairs(all) do
+		if type(of) == "table" then
+			one(of.mineN, tonumber(c.scale) or 1)
+			one(of.groupN, tonumber(c.groupScale) or 1)
+			for key, name in pairs(ALIGN) do -- a row at a side of the screen grew away from it: it still does
+				local at = (c[LAYOUT[key]] or "row") == "row" and type(of[key]) == "table" and tostring(of[key][1]) or ""
+				c[name] = c[name] or at:find("LEFT") and "left" or at:find("RIGHT") and "right" or nil
+			end
+		end
+	end
+end
+
+-- When a bar shows, as chosen in Edit Mode (which itself always shows it). The one key works all the same.
+Buttons.WHEN = { "always", "combat", "peace", "group", "instance" }
+function Buttons.whenName(when)
+	return when == "combat" and L("Savaşta", "In a fight") or when == "peace" and L("Savaş dışında", "Out of a fight")
+		or when == "group" and L("Grupta ve raid'de", "In a group or raid") or when == "instance" and L("Zindanda, raid'de, savaş alanında", "In dungeons, raids, battlegrounds")
+		or when == "never" and L("Hiçbir zaman", "Never") or L("Her zaman", "Always")
+end
+local function nowIs(when)
+	if when == "combat" then return inFight end
+	if when == "peace" then return not inFight end
+	if when == "group" then return Core.ask(IsInGroup) == true end
+	if when == "instance" then return (Core.ask(IsInInstance)) == true end
+	return when ~= "never"
 end
 
 function Buttons.place()
@@ -769,9 +877,10 @@ local function stopMove(bar)
 	bar.moving = nil
 	bar:StopMovingOrSizing()
 	if bar.SetUserPlaced then bar:SetUserPlaced(false) end -- its place is in our own settings
+	ns.Snap.finish(bar)
 	local p, _, rel, x, y = bar:GetPoint()
 	local s = bar:GetScale() or 1
-	setPos(bar.barKey, { p, rel, (x or 0) * s, (y or 0) * s })
+	keep(bar, { p, rel, (x or 0) * s, (y or 0) * s })
 	Buttons.updateCovers()
 end
 
@@ -796,6 +905,7 @@ local function buildCover(bar, name)
 		bar:SetMovable(true)
 		bar:StartMoving()
 		bar.moving = true
+		ns.Snap.start(bar)
 	end)
 	c:SetScript("OnDragStop", function() stopMove(bar) end)
 	local hl = c:CreateTexture(nil, "HIGHLIGHT")
@@ -831,14 +941,22 @@ local function addToEditMode(bar, name)
 	bar.lemDefault = { point = point, x = x, y = y }
 	local ways = {}
 	for i, way in ipairs(Buttons.LAYOUTS) do ways[i] = { text = T(Buttons.layoutName(way)), value = way } end
+	local sides = { { text = T(L("Sol", "Left")), value = "left" }, { text = T(L("Orta", "Center")), value = "center" },
+		{ text = T(L("Sağ", "Right")), value = "right" } }
+	local function times(list)
+		local out = {}
+		for i, when in ipairs(list) do out[i] = { text = T(Buttons.whenName(when)), value = when } end
+		return out
+	end
 	local ok, err = pcall(function()
 		lem:AddFrame(bar, function(_, layout, point, x, y)
 			if type(point) ~= "string" then return end
 			local k = bar:GetScale() or 1
-			setPos(key, { point, point, (x or 0) * k, (y or 0) * k }, layout)
+			keep(bar, { point, point, (x or 0) * k, (y or 0) * k }, layout)
 		end, bar.lemDefault, T(name))
 		bar.lem = true
-		lem:AddFrameSettings(bar, { {
+		ns.Snap.attach(lem, bar)
+		local settings = { {
 			kind = lem.SettingType.Dropdown,
 			name = T(L("Diziliş", "Layout")),
 			default = "row",
@@ -847,6 +965,32 @@ local function addToEditMode(bar, name)
 			set = function(_, v)
 				Buttons.setLayout(key, v)
 				ns.Window.refresh()
+			end,
+			disabled = locked,
+		}, {
+			kind = lem.SettingType.Dropdown,
+			name = T(L("Hizalama", "Alignment")),
+			desc = T(L("Düğmeler kutunun solunda, ortasında ya da sağında durur; sıra o yandan büyür. Başka bir barın yanındaysa ona değen yanı seç.",
+				"The buttons are on the left, in the middle or on the right of the box; a row grows from there. Beside another bar choose the side that touches it.")),
+			default = "center",
+			values = sides,
+			get = function() return Buttons.alignOf(key) or "center" end,
+			set = function(_, v)
+				Buttons.setAlign(key, v)
+				C_Timer.After(0, function() pcall(lem.RefreshFrameSettings, lem, bar) end) -- (its X and Y)
+			end,
+			hidden = function() return Buttons.alignOf(key) == nil end,
+			disabled = locked,
+		}, {
+			kind = lem.SettingType.Dropdown,
+			name = T(L("Ne zaman görünsün", "When to show")),
+			desc = T(L("Eksik buff düğmeleri. Tek tuş her zaman çalışır.", "The buttons of missing buffs. The one key always works.")),
+			default = "always",
+			values = times(Buttons.WHEN),
+			get = function() return db[WHEN[key]] end,
+			set = function(_, v)
+				db[WHEN[key]] = v
+				Buttons.queue()
 			end,
 			disabled = locked,
 		}, {
@@ -864,7 +1008,24 @@ local function addToEditMode(bar, name)
 			get = function() return math.floor(Buttons.share(key) * 100 + 0.5) end,
 			set = function(_, v) Buttons.setShare(key, (tonumber(v) or 100) / 100) end,
 			disabled = locked,
-		} })
+		} }
+		local big = key == "mine" and Buttons.bigName()
+		if big then
+			table.insert(settings, 4, {
+				kind = lem.SettingType.Dropdown,
+				name = T(big),
+				desc = T(L("Üstündeki kalkanın büyük simgeleri, kalan süresiyle.", "The big icons of the shield on you, with the time left.")),
+				default = "always",
+				values = times({ "always", "combat", "peace", "never" }),
+				get = function() return db.shownWhen end,
+				set = function(_, v)
+					db.shownWhen = v
+					Buttons.queue()
+				end,
+				disabled = locked,
+			})
+		end
+		lem:AddFrameSettings(bar, settings)
 		lem:AddFrameSettingsButtons(bar, { {
 			text = T(L("Buff Up Forever ayarları", "Buff Up Forever settings")),
 			click = function() ns.Window.toggle(4) end,
@@ -895,7 +1056,10 @@ local function hookEditMode()
 		end, Buttons)
 		EventRegistry:RegisterCallback("EditMode.Exit", function()
 			editMode = false
-			for _, c in ipairs(covers) do stopMove(c.bar) end
+			for _, c in ipairs(covers) do
+				stopMove(c.bar)
+				if c.bar.ghosts then c.bar.ghosts:Hide() end -- (in a fight too: the layout below waits for its end)
+			end
 			Buttons.updateCovers()
 			Buttons.layout()
 		end, Buttons)
@@ -918,13 +1082,18 @@ local function nextFirst(key, list, test)
 	return list
 end
 
--- Where the i-th button of a layout is, from the first one's corner
-local function cell(way, i)
+-- Where the i-th of n buttons of a layout is, from the box's corner. "Next first": the small ones stand beside the big one,
+-- at its foot; with that in the middle, in a row under it, their middle under its middle.
+local function cell(way, i, n, side)
 	if way == "column" then return 0, (i - 1) * (SIZE + GAP) end
 	if way == "list" then return 0, (i - 1) * (LIST_S + LIST_GAP) end
 	if way == "row" then return (i - 1) * (SIZE + GAP), 0 end
-	if i == 1 then return 0, 0 end
-	return BIG + BESIDE + (i - 2) * (SMALL + SMALL_GAP), BIG - SMALL
+	local x = bigAt(side)
+	if i == 1 then return x, 0 end
+	local along = (i - 2) * (SMALL + SMALL_GAP)
+	if side == "left" then return x + BIG + BESIDE + along, BIG - SMALL end
+	if side == "right" then return x - BESIDE - SMALL - along, BIG - SMALL end
+	return x + (BIG - (n - 1) * (SMALL + SMALL_GAP) + SMALL_GAP) / 2 + along, BIG + GAP
 end
 
 -- The buffs a fight spell gives you (Ice Barrier: its shield, and WoW Forever's Frigid Power), big, with the time left:
@@ -938,15 +1107,16 @@ local PAIR = 4 -- between the two of them, side by side with their middle on a b
 -- button is there whether the shield is on you or not.)
 local function pairOver(way, list)
 	if not shown or not shown.spots[2] or not Core.isForever() or not (inFight or Core.hidden()) then return false end -- (Classic Era: one only)
+	if not nowIs(db.shownWhen) then return false end
 	return list[1] ~= nil and list[1].key == shown.b.key and (way == "next" or (way ~= "list" and #list == 1))
 end
 
 -- "Next first", the shield on you and only a mana gem, a scroll or food missing: the big place stays the shield's, those
 -- are small beside it.
 local function keepsPlace(way, list)
-	if way ~= "next" or not shown or not list[1] or inFight then return false end
+	if way ~= "next" or not shown or not list[1] or inFight or not nowIs(db.shownWhen) then return false end
 	for _, need in ipairs(list) do
-		if not (need.item or need.lack) then return false end
+		if need.first or not (need.item or need.lack) then return false end
 	end
 	return Core.find(Core.group()[1], Core.namesOf("show." .. shown.b.key .. 1, shown.b.show[1]), true) ~= nil
 end
@@ -970,9 +1140,19 @@ local function art(parent)
 	return a
 end
 
-local function buildShown()
+local function shownEntry()
 	local b
 	for _, entry in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do if entry.show then b = entry end end
+	return b
+end
+-- The name of their spell; nil: your class has none
+function Buttons.bigName()
+	local b = shownEntry()
+	return b and (Core.spellName(b.spell) or L("Büyük simgeler", "Big icons"))
+end
+
+local function buildShown()
+	local b = shownEntry()
 	if not b then return end
 	local host = CreateFrame("Frame", "BuffUpForeverShown", UIParent)
 	host:SetSize(BIG * 2 + GAP, BIG)
@@ -1018,9 +1198,10 @@ local function buildShown()
 	shown.arts, shown.read = {}, true
 end
 
--- Their place: at the spell's button when that is the last one (in a fight it is), else after the last one. "Next
--- first" has the next one big in the middle and the rest to its right: there they go to its left. With no button on the
--- screen, or over the spell's own (pairOver), their middle is where the first button's is.
+-- Their place: at the spell's button when that is the last one (in a fight it is), else after the last one. "Next first"
+-- has another one big then: they go to its free side, over it where it is in the middle. With no button on the screen, or
+-- over the spell's own (pairOver), they are in the first button's place: their middle on its middle, or from the side
+-- the buttons are on.
 local function placeShown(way, list)
 	if not shown then return end
 	local n, at = math.min(#list, #mine.buttons), nil
@@ -1030,22 +1211,32 @@ local function placeShown(way, list)
 	host:ClearAllPoints()
 	if two then two:ClearAllPoints() end
 	shown.over = pairOver(way, list)
+	local side = Buttons.alignOf("mine") or "center"
+	local x0 = way == "next" and bigAt(side) or 0
 	local fill = shown.arts[1] and shown.arts[1].fill
-	if fill then pcall(fill.SetShown, fill, shown.over) end -- (the game may keep us from its aura frames while it hides the auras)
+	if fill then pcall(fill.SetShown, fill, shown.over and side == "center") end -- (the game may keep us from its aura frames while it hides the auras)
 	if shown.keeps then n = 0 end
 	if shown.over or (n == 0 and way ~= "list" and two and Core.isForever()) then
 		local first = way == "next" and BIG or SIZE
-		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + (first + PAIR) / 2, -EDGE + (BIG - first) / 2)
-		two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0)
+		local x = side == "left" and 0 or side == "right" and first - BIG or (first + PAIR) / 2
+		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x0 + x, -EDGE + (BIG - first) / 2)
+		if side == "left" then two:SetPoint("LEFT", one, "RIGHT", PAIR, 0) else two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0) end
 		return
 	end
 	if way == "next" then
-		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE - (n > 0 and at ~= 1 and BIG + BESIDE or 0), -EDGE)
-		if two then two:SetPoint("RIGHT", one, "LEFT", -BESIDE, 0) end
+		local other = n > 0 and at ~= 1
+		if other and side == "center" then -- (over its name)
+			host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x0 + (two and (BIG + PAIR) / 2 or 0), -EDGE + BIG + 20)
+			if two then two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0) end
+			return
+		end
+		local away = side == "right" and 1 or -1
+		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x0 + (other and away * (BIG + BESIDE) or 0), -EDGE)
+		if two and away == 1 then two:SetPoint("LEFT", one, "RIGHT", BESIDE, 0) elseif two then two:SetPoint("RIGHT", one, "LEFT", -BESIDE, 0) end
 		return
 	end
 	if at ~= n then at = nil end
-	local x, y = cell(way, at or n + 1)
+	local x, y = cell(way, at or n + 1, n, side)
 	if way == "list" and at then y = y + LIST_S + LIST_GAP end -- (under its row: the row has its name)
 	if way == "row" then y = y - (BIG - SIZE) / 2 end
 	if n == 0 and way ~= "list" then x = (SIZE - BIG) / 2 end
@@ -1080,7 +1271,7 @@ local function showShown()
 	for _, b in ipairs(mine.buttons) do if b.need and b.need.key == shown.b.key and b:IsVisible() then counts = true end end
 	shown.cooling = counts and GetTime() < (shown.till or 0)
 	local quiet = not locked() and Buttons.last and Buttons.last.quiet
-	local on = spell and not shown.cooling and not editMode and (not quiet or quiet == "resting")
+	local on = spell and not shown.cooling and not editMode and (not quiet or quiet == "resting") and nowIs(db.shownWhen)
 	shown.host:SetAlpha(on and 1 or 0)
 	for _, b in ipairs(mine.buttons) do -- (the name beside the big one would stick out from under them)
 		b.name:SetAlpha(on and shown.over and b.need and b.need.key == shown.b.key and 0 or 1)
@@ -1117,13 +1308,53 @@ local function dressShown()
 	end
 end
 
--- The needs on a bar's buttons, in its layout; none: hidden. Out of combat.
+-- In Edit Mode, with nothing missing: where the icons come, to see what one moves. Yours with a shield to show: its two.
+local function ghosts(bar, way, side, on)
+	local g = bar.ghosts
+	if not on then
+		if g then g:Hide() end
+		return
+	end
+	if not g then
+		g = CreateFrame("Frame", nil, bar)
+		g:SetAllPoints(bar)
+		g:SetAlpha(0.75)
+		bar.ghosts = g
+		for i = 1, 3 do g[i] = Buttons.sample(g, SIZE, Buttons.skinNow()) end
+	end
+	local two = bar == mine and shown and way ~= "list" and db.shownWhen ~= "never" and Core.wanted(shown.b) and Core.buffSpell(shown.b) and shown.spots
+	local entries = ns.CLASS_BUFFS[Core.playerClass()] or {}
+	for i, b in ipairs(g) do
+		local size = two and BIG or way == "list" and LIST_S or way ~= "next" and SIZE or i == 1 and BIG or SMALL
+		local id = two and shown.b.show[i] and shown.b.show[i][1] or entries[i] and entries[i].spell
+		b:SetSize(size, size)
+		dress(b, size, Buttons.skinNow())
+		b.icon:SetTexture(id and Core.spellIcon(id) or QUESTION)
+		b:ClearAllPoints()
+		if two then
+			if two[i] then b:SetAllPoints(two[i]) end
+			b:SetShown(two[i] ~= nil and Core.spellIcon(id) ~= nil)
+		else
+			local x, y = cell(way, i, 3, side)
+			if way ~= "next" then x, y = 0, 0 end -- (its box is for one now)
+			b:SetPoint("TOPLEFT", bar, "TOPLEFT", EDGE + x, -(EDGE + y))
+			b:SetShown(way == "next" or i == 1)
+		end
+	end
+	g:Show()
+end
+
+-- The needs on a bar's buttons, in its layout; none, or not the time to show them: hidden. Out of combat.
 local function put(bar, list)
-	local way = Buttons.layoutOf(bar.barKey)
+	local way, side = Buttons.layoutOf(bar.barKey), Buttons.alignOf(bar.barKey)
+	bar.list = list -- (all of it: what a fight starts from)
+	if not editMode and not nowIs(db[WHEN[bar.barKey]]) then list = {} end
 	local keeps = bar == mine and keepsPlace(way, list)
 	if bar == mine and shown then shown.keeps = keeps end
-	-- the small ones make room for the two
-	local aside = bar == mine and way == "next" and Core.isForever() and (keeps or pairOver(way, list)) and (BIG + PAIR) / 2 or 0
+	-- the small ones beside the big one make room for the two
+	local aside = bar == mine and way == "next" and side ~= "center" and Core.isForever() and (keeps or pairOver(way, list))
+		and (side == "right" and -1 or 1) * (BIG + PAIR) or 0
+	local all = math.min(#list, #bar.buttons) + (keeps and 1 or 0)
 	local n = 0
 	for i, b in ipairs(bar.buttons) do
 		local need = list[i]
@@ -1131,9 +1362,10 @@ local function put(bar, list)
 		assign(b, need)
 		if need then
 			n = i
-			shape(b, way ~= "next" and way or i == 1 and not keeps and "big" or "small")
+			local big = way == "next" and i == 1 and not keeps
+			shape(b, way ~= "next" and way or big and "big" or "small", big and side or nil)
 			b:ClearAllPoints()
-			local x, y = cell(way, keeps and i + 1 or i)
+			local x, y = cell(way, keeps and i + 1 or i, all, side)
 			if i > 1 or keeps then x = x + aside end
 			b:SetPoint("TOPLEFT", bar, "TOPLEFT", EDGE + x, -(EDGE + y))
 			local item = need.item or need.lack
@@ -1153,18 +1385,18 @@ local function put(bar, list)
 			b:Hide()
 		end
 	end
-	bar.list = list
 	local cells = math.max(n, 1)
 	if way == "column" then
 		bar:SetSize(EDGE * 2 + SIZE, EDGE * 2 + cells * (SIZE + GAP) - GAP)
 	elseif way == "list" then
 		bar:SetSize(EDGE * 2 + LIST_W, EDGE * 2 + cells * (LIST_S + LIST_GAP) - LIST_GAP)
-	elseif way == "next" then -- (as wide for one as for many: the big one stays where it is)
-		bar:SetSize(NEXT_W, EDGE * 2 + BIG)
+	elseif way == "next" then
+		bar:SetSize(NEXT_W, EDGE * 2 + BIG + (side == "center" and GAP + SMALL or 0))
 	else
 		bar:SetSize(EDGE * 2 + cells * (SIZE + GAP) - GAP, EDGE * 2 + SIZE + NAME_H)
 	end
 	if bar == mine then placeShown(way, list) end
+	ghosts(bar, way, side, editMode and n == 0)
 	if n > 0 or (editMode and (bar.lem or bar.cover)) then return bar:Show() end
 	stopMove(bar) -- (the last one came while you were dragging: hidden, the drag would never end)
 	bar:Hide()
@@ -1354,6 +1586,14 @@ local function keyLabel()
 	return ok and Parser.shortKey(key) or ""
 end
 
+local function putGroup(list)
+	for i, b in ipairs(group.buttons) do
+		b.entries = list[i] and list[i].rest or nil
+		b.unit = list[i] and list[i].unit or nil
+	end
+	put(group, list)
+end
+
 -- Everything again. Out of combat.
 function Buttons.layout()
 	if not mine or locked() then return end
@@ -1364,7 +1604,9 @@ function Buttons.layout()
 		return n ~= nil and n.party and n.unit ~= nil and need.key == n.key and need.cast == n.cast and need.on == n.on
 	end
 	local front = n -- (the big one of "next first")
-	if n and (n.item or n.make) then -- a buff on cooldown or short of mana: the key goes on, but no mana gem, scroll or food takes its place
+	if look.mine[1] and look.mine[1].first then -- your mana is gone: the water, also where the key uses no items
+		front = look.mine[1]
+	elseif n and (n.item or n.make) then -- a buff on cooldown or short of mana: the key goes on, but no mana gem, scroll or food takes its place
 		local buffs = {}
 		for _, need in ipairs(look.mine) do if not (need.item or need.lack) then buffs[#buffs + 1] = need end end
 		front = Parser.nextNeed(buffs) or n
@@ -1401,11 +1643,7 @@ function Buttons.layout()
 		end
 	end
 	bar = nextFirst("group", bar, casts)
-	for i, b in ipairs(group.buttons) do
-		b.entries = bar[i] and bar[i].rest or nil
-		b.unit = bar[i] and bar[i].unit or nil
-	end
-	put(group, bar)
+	putGroup(bar)
 	layoutParty(frames, byUnit)
 	setNext(n)
 	if n then -- the key's name on the button it presses next
@@ -1540,8 +1778,9 @@ function Buttons.fightStarts()
 		key.rest = key.macro and rest
 	end
 	setNext(key)
+	if db.groupWhen ~= "always" then putGroup(group.list or {}) end
 	if #add == 0 then
-		if #list < #(mine.list or {}) then put(mine, list) end
+		if #list < #(mine.list or {}) or db.when ~= "always" then put(mine, list) end
 		for _, bar in ipairs({ mine, group }) do
 			for _, b in ipairs(bar.buttons) do showKey(b, "") end
 		end
