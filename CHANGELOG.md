@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Water beside the food, for a class with mana that is not full: the best one in the bags, a conjured one of two as good.
+  Using the food (its button or the one key) starts both. While you only eat, the one key has you drink; while you only
+  drink, it has you eat. A drink you track takes the water's place. Off: the Items tab, or Shift + right click on it.
+
 ## 0.1.0
 
 - First version, grown out of Docks Forever's missing buffs. For WoW Forever 1.60.1 and Classic Era 1.15.9.

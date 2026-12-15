@@ -72,6 +72,9 @@ case(nxt({ meal, barrier }, {}, true), "barrier", "Ice Barrier before food")
 case(nxt({ meal }, { gFar }, true), "meal", "food when nobody else can be reached")
 case(nxt({ stale, meal }, {}, true), "meal", "a missing one before one about to end, food too")
 case(nxt({ meal }, {}), nil, "food only when the key may use items")
+local water = { k = "water", item = 4, sit = true, beside = true }
+case(nxt({ stale, water }, {}, true), "stale", "a food about to end before the water beside it")
+case(nxt({ water }, {}, true), "water", "a water alone")
 local gem, ankh = { k = "gem", make = true }, { k = "ankh", idle = true }
 case(nxt({ gem, miss }, {}), "miss", "a buff before a mana gem")
 case(nxt({ gem }, { gNext }), "g", "the others' buffs before it too")
@@ -85,6 +88,12 @@ case(P.sits("use: restores 2934 mana over 30 sec. must remain seated while drink
 case(P.sits("use: increases agility by 25 for 1 hour."), false, "not for an elixir")
 case(P.sits("use: heating oil for 30 min."), false, "a word that only ends like it")
 case(P.sits(nil), false, "no text")
+case(P.mana("use: restores 2934 mana over 30 sec. must remain seated while drinking."), 2934, "a water's mana")
+case(P.mana("use: restores 2148 health and 4,410 mana over 30 sec. must remain seated while eating."), 4410, "a food that gives both")
+case(P.mana("use: restores 4% of your mana per second for 30 sec. must remain seated while drinking."), math.huge, "a share of all your mana")
+case(P.mana("restores 100% health and 100% mana over 20 sec."), math.huge, "written the other way")
+case(P.mana("use: restores 874 health over 27 sec. you will become well fed and gain 8 mana every 5 seconds for 10 min."), nil, "mana after the meal is not it")
+case(P.mana(nil), nil, "no text, no mana")
 
 -- items
 local o = { fed = "well fed", weapon = "weapon" }

@@ -318,7 +318,9 @@ function Core.itemKind(id)
 		tries[id] = (tries[id] or 0) + 1
 		if tries[id] < 10 then return nil, false, nil, true end
 	end
-	kinds[id] = { kind, imbues, on, kind == "food" or Parser.sits(Core.itemText(id)) }
+	local text = Core.itemText(id)
+	local drinks = Parser.sits(text) and Parser.mana(text) ~= nil or spell ~= nil and spell == Core.spellName(ns.DRINK_SPELL)
+	kinds[id] = { kind, imbues, on, kind == "food" or drinks or Parser.sits(text), drinks }
 	return kind, imbues, on
 end
 
@@ -326,6 +328,11 @@ end
 function Core.sits(id)
 	if not kinds[id] then Core.itemKind(id) end
 	return kinds[id] ~= nil and kinds[id][4]
+end
+
+-- Does it give your mana back while you sit? (A water; a food that gives both.)
+function Core.drinks(id)
+	return Core.sits(id) and kinds[id][5]
 end
 
 -- Does it go on the weapon you hold in this slot? on: "staff", "dagger"... (nil or another word: on any)
@@ -361,24 +368,32 @@ function Core.english()
 	return type(l) ~= "string" or l:find("^en") ~= nil or l == "trTR"
 end
 
--- The buff foods in your bags: { id, spell = the ID of its Use:, rank = how good it is for your class, min = its level }.
+-- The buff foods in your bags: { id, spell = the ID of its Use:, rank = how good it is for your class, min = its level },
+-- and the plain waters: { id, min, mana = how much it gives back, conjured = }.
 -- Read again when the bags change (Core.bagsTouched), or 2 seconds later when an item was not known yet.
-local foods, foodsLate
-local sitting = {} -- [the spell of a food or drink seen in your bags] = true: the buff while you eat or drink it
+local foods, foodsLate, waters
+local sitting = {} -- [the spell of a food or drink seen in your bags] = "food", "drink" or "both": the buff while you eat or drink it
+local CONJURED = (type(ITEM_CONJURED) == "string" and ITEM_CONJURED or "Conjured Item"):lower()
 function Core.bagsTouched() foods = nil end
 local function bagFoods()
 	if foods and not (foodsLate and GetTime() >= foodsLate) then return foods end
-	foods, foodsLate = {}, nil
+	foods, waters, foodsLate = {}, {}, nil
 	eachBagItem(function(id)
 		local kind, _, _, late = Core.itemKind(id)
 		if late then foodsLate = GetTime() + 2 end
-		local use = Core.sits(id) and Core.itemSpell(id)
-		if use then sitting[use] = true end
+		local use, spell = Core.itemSpell(id)
+		if not (use and Core.sits(id)) then return end
+		local drinks = Core.drinks(id)
+		local text = Core.itemText(id)
+		sitting[use] = not drinks and "food" or (text or ""):find("%f[%a]eating%f[%A]") and "both" or "drink"
+		if kind ~= "food" and (kind or sitting[use] ~= "drink") then return end
+		local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+		min = type(min) == "number" and min or 0
 		if kind == "food" then
-			local _, spell = Core.itemSpell(id)
-			local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
-			foods[#foods + 1] = { id = id, spell = spell, min = type(min) == "number" and min or 0,
-				rank = Parser.foodRank(Core.itemText(id), ns.FOOD_STATS, ns.FOOD_WEIGHTS[Core.playerClass()]) }
+			foods[#foods + 1] = { id = id, spell = spell, min = min,
+				rank = Parser.foodRank(text, ns.FOOD_STATS, ns.FOOD_WEIGHTS[Core.playerClass()]) }
+		else
+			waters[#waters + 1] = { id = id, min = min, mana = Parser.mana(text) or 0, conjured = (text or ""):find(CONJURED, 1, true) ~= nil }
 		end
 	end)
 	return foods
@@ -397,24 +412,56 @@ function Core.bagFood()
 	return best and best.id
 end
 
--- Are you eating or drinking? (Any cast would have you stand up.) satTill: you are for that long, the buff not seen: it
--- takes a moment to come, and where the game hides it (a battleground) only your use of the food tells.
-local satTill = 0
-local function seatFood(name)
-	return Core.namesOf("eating", { ns.FOOD_SPELL, ns.DRINK_SPELL })[name] or sitting[name] or name:find("%f[%a]Food$") or name:find("%f[%a]Drink$")
+-- The water to drink: the one that gives the most mana back, of two as good the conjured one. nil: none you can drink.
+function Core.bagWater()
+	bagFoods()
+	local level, best = ask(UnitLevel, "player"), nil
+	local function better(a, b)
+		if a.mana ~= b.mana then return a.mana > b.mana end
+		if a.min ~= b.min then return a.min > b.min end
+		return a.conjured and not b.conjured
+	end
+	for _, w in ipairs(waters) do
+		if (type(level) ~= "number" or w.min <= level) and (not best or better(w, best)) then best = w end
+	end
+	return best and best.id
+end
+
+-- Is there mana to drink for? Where the game hides how much you have: yes, for a class that has any.
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+function Core.thirsty()
+	if NO_MANA[Core.playerClass()] then return false end
+	local have, most = ask(UnitPower, "player", 0), ask(UnitPowerMax, "player", 0)
+	if type(have) ~= "number" or type(most) ~= "number" then return true end
+	return have < most
+end
+
+-- Are you eating or drinking? (Any cast would have you stand up.) Second and third: which of them. satTill: you are for
+-- that long, the buff not seen: it takes a moment to come, and where the game hides it (a battleground) only your use of
+-- the food tells.
+local satTill = { food = 0, drink = 0 }
+local function seatFood(name) -- "food", "drink", "both" or nil
+	if Core.namesOf("drink", { ns.DRINK_SPELL })[name] or name:find("%f[%a]Drink$") then return "drink" end
+	return sitting[name] or ((Core.namesOf("meal", { ns.FOOD_SPELL })[name] or name:find("%f[%a]Food$")) and "food") or nil
+end
+local function seated(what, seconds)
+	for _, k in ipairs({ "food", "drink" }) do if what == k or what == "both" then satTill[k] = GetTime() + seconds end end
 end
 function Core.eating(me)
-	if GetTime() < satTill then return true end
-	local s = me and not Core.hidden() and Core.auras(me)
-	if not s then return false end
-	bagFoods()
 	local now = GetTime()
-	for _, e in ipairs(s.list) do -- (short ones only: some foods give a buff of the same name)
-		if e.name and e.exp > now and (e.dur or 0) <= 60 and seatFood(e.name) then return true end
+	local on = { food = now < satTill.food, drink = now < satTill.drink }
+	local s = me and not Core.hidden() and Core.auras(me)
+	if s then
+		bagFoods()
+		for _, e in ipairs(s.list) do -- (short ones only: some foods give a buff of the same name)
+			local what = e.name and e.exp > now and (e.dur or 0) <= 60 and seatFood(e.name)
+			if what then on[what] = true end
+		end
 	end
-	return false
+	local eats, drinks = on.food or on.both or false, on.drink or on.both or false
+	return eats or drinks, eats, drinks
 end
-function Core.stoodUp() satTill = 0 end
+function Core.stoodUp() satTill.food, satTill.drink = 0, 0 end
 
 -- A weapon in the off hand: not a shield, a book or an orb (nothing goes on those).
 function Core.offHandWeapon()
@@ -1019,18 +1066,38 @@ function Core.itemsHere()
 	return not yes(ask(IsResting))
 end
 
+-- What you sit down for, in order. Beside the food goes a water (db.water), unless one you track is missing or the food
+-- gives mana too; also while you eat any food. One use of the food takes the drink along (with).
+local function seat(list, me)
+	local _, eats, drinks = Core.eating(me)
+	local food, at, drink
+	for i, n in ipairs(list) do
+		if n.drink then drink = drink or n elseif n.kind == "food" and not food then food, at = n, i end
+	end
+	if db.water and not drink and not drinks and (food or eats) and Core.thirsty() then
+		local id = Core.bagWater()
+		if id then
+			drink = { key = "water", item = id, kind = "water", name = Core.itemInfo(id) or "?", on = "player", auto = true, sit = true, drink = true,
+				beside = true }
+			table.insert(list, (at or 0) + 1, drink)
+		end
+	end
+	if food and drink and not drinks then food.with = drink.item end
+	return list
+end
+
 -- The food, elixirs and weapon oils you track: the ones in your bags whose buff is missing. Food also by itself
 -- (db.autoFood): when none on your list is in the bags, the best one there.
 local function itemNeeds(me, hidden, out)
-	if (#db.items == 0 and not db.autoFood) or not Core.itemsHere() then return end
+	if (#db.items == 0 and not db.autoFood and not db.water) or not Core.itemsHere() then return end
 	local now = GetTime()
-	local fedDone, hands, seated = false, {}, {}
+	local fedDone, hands, sits = false, {}, {}
 	local function add(it, left, slot)
 		local name = Core.itemInfo(it.id)
 		local sit = it.kind == "food" or Core.sits(it.id) or nil
-		local to = sit and seated or out -- (what you sit down for comes last, wherever it is on your list)
+		local to = sit and sits or out -- (what you sit down for comes last, wherever it is on your list)
 		to[#to + 1] = { key = "item" .. it.id, item = it.id, kind = it.kind, slot = slot, name = name or "?", on = "player", left = left,
-			exp = left and now + left or nil, auto = it.auto, sit = sit }
+			exp = left and now + left or nil, auto = it.auto, sit = sit, drink = sit and Core.drinks(it.id) or nil }
 	end
 	local s = Core.auras(me)
 	local function food(it)
@@ -1041,7 +1108,7 @@ local function itemNeeds(me, hidden, out)
 		local id = it and it.id or Core.bagFood()
 		if not id then return end
 		local eating = Core.itemSpell(id) -- (its Use: "Food", "Nutritious Food": the buff while you eat)
-		if Core.find(me, namesOf("meal", { ns.FOOD_SPELL })) or (eating and Core.find(me, { [eating] = true })) then return end
+		if select(2, Core.eating(me)) or Core.find(me, namesOf("meal", { ns.FOOD_SPELL })) or (eating and Core.find(me, { [eating] = true })) then return end
 		add(it or { id = id, kind = "food", auto = true }, left)
 	end
 	for _, it in ipairs(db.items) do
@@ -1082,7 +1149,7 @@ local function itemNeeds(me, hidden, out)
 		end
 	end
 	if not fedDone and db.autoFood and not hidden and s then food(nil) end
-	for _, need in ipairs(seated) do out[#out + 1] = need end
+	for _, need in ipairs(seat(sits, me)) do out[#out + 1] = need end
 end
 
 -- Why nothing shows now: "dead", "taxi", "mounted", "resting" or nil
@@ -1110,7 +1177,7 @@ function Core.look()
 	end
 	local hidden = Core.hidden()
 	out.hidden = hidden
-	out.eating = Core.eating(me)
+	out.eating, out.eats, out.drinks = Core.eating(me)
 	local needs = {}
 	for _, b in ipairs(Core.classBuffs()) do
 		if Core.wanted(b) then
@@ -1209,7 +1276,9 @@ local tasting    -- an item you track was just used: which new buff comes of it
 -- A button of ours was pressed for a need on a unit
 function Core.tried(need, unit)
 	if not need or need.item then
-		if need and need.sit then satTill = GetTime() + 1.5 end
+		if need and need.sit then
+			seated((need.with or (need.drink and need.kind == "food")) and "both" or need.drink and "drink" or "food", 1.5)
+		end
 		lastTry = nil
 		return
 	end
@@ -1272,7 +1341,8 @@ local function onCast(unit, castGUID, spellID)
 	local name = Core.spellName(spellID)
 	if not name then return end
 	tasting = nil -- (the next buff on you may be this cast's)
-	satTill = seatFood(name) and GetTime() + (Core.hidden() and 30 or 1.5) or 0
+	local meal = seatFood(name)
+	if meal then seated(meal, Core.hidden() and 30 or 1.5) else Core.stoodUp() end
 	local to = targetOf(castGUID, name)
 	if not secret(castGUID) and castGUID then sent[castGUID] = nil end
 	local me = Core.group()[1]
@@ -1577,6 +1647,11 @@ function Core.reportLines()
 	local s = Core.auras(me)
 	for i, e in ipairs(s and s.list or {}) do
 		add(i .. ". " .. tostring(e.name) .. " · id " .. tostring(e.id) .. " · " .. (e.exp == 0 and "+" or Parser.fmtTime(e.exp - GetTime())))
+	end
+	local water, mana = Core.bagWater(), ask(UnitPower, "player", 0)
+	if water then
+		add(L("Su: ", "Water: ") .. tostring(Core.itemInfo(water)) .. " · mana " .. (mana and (mana .. "/" .. tostring(ask(UnitPowerMax, "player", 0)))
+			or L("gizli", "hidden")) .. (db.water and "" or L(" (kapalı)", " (off)")))
 	end
 	for _, it in ipairs(db.items) do
 		local kind, imbues, on, late = Core.itemKind(it.id)

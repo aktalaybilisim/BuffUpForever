@@ -331,15 +331,19 @@ end
 -- What a button does (out of combat only). "*": with any modifier held ("type1" alone is a plain click only, and the
 -- one key may be bound with Shift, Ctrl or Alt).
 
-local ATTRS = { "*type1", "*spell1", "*item1", "*unit1", "*target-slot1", "*type2", "*spell2", "*unit2" }
+local ATTRS = { "*type1", "*spell1", "*item1", "*macrotext1", "*unit1", "*target-slot1", "*type2", "*spell2", "*unit2" }
 local function assign(b, need)
 	local sig = need and table.concat({ tostring(need.item), tostring(need.castID or need.cast), tostring(need.on or need.unit), tostring(need.slot),
-		tostring(need.other) }, "|") or ""
+		tostring(need.other), tostring(need.with) }, "|") or ""
 	if b.sig == sig then return end
 	b.sig = sig
 	for _, a in ipairs(ATTRS) do b:SetAttribute(a, nil) end
 	if not need or need.idle then return end
-	if need.item then
+	if need.with then -- a food and what you drink with it: neither is on the global cooldown, one press uses both
+		b:SetAttribute("*type1", "macro")
+		b:SetAttribute("*macrotext1", "/use item:" .. need.item .. "\n/use item:" .. need.with)
+		return
+	elseif need.item then
 		b:SetAttribute("*type1", "item")
 		b:SetAttribute("*item1", "item:" .. need.item)
 		if need.slot then b:SetAttribute("*target-slot1", need.slot) else b:SetAttribute("*unit1", "player") end
@@ -401,6 +405,7 @@ local function stateOf(need, on)
 	if left > 0 then return Parser.fmtTime(left), ORANGE end
 	if need.pet then return need.b.revive == need.spell and L("pet ölü", "pet is dead") or L("pet yok", "no pet"), PALE end
 	if need.lack then return L("çantada yok", "not in bags"), PALE end
+	if need.kind == "water" then return L("mana eksik", "mana not full"), PALE end
 	if need.slot == 17 then return L("yan elde yok", "not on off hand"), PALE end
 	if need.slot or need.weapon then
 		return Core.offHandWeapon() and L("ana elde yok", "not on main hand") or L("silahta yok", "not on weapon"), PALE
@@ -463,7 +468,9 @@ end
 
 local function footer(need, bar)
 	if need.blessing then line(L("Hangi sınıfa hangi blessing: /bu", "Which blessing for each class: /bu"), GREY) end
-	if need.auto then
+	if need.kind == "water" then
+		line(L("Shift + sağ tık: yemeğin yanında su çıkmasın", "Shift + right click: no water beside the food"), GREY)
+	elseif need.auto then
 		line(L("Shift + sağ tık: yemek kendiliğinden çıkmasın", "Shift + right click: no food by itself"), GREY)
 	elseif need.item then
 		line(L("Shift + sağ tık: bu eşyayı takip etme", "Shift + right click: stop tracking this item"), GREY)
@@ -488,6 +495,8 @@ local function mineTip(b)
 	GameTooltip:AddLine(need.title or need.cast or need.name or "?", 1, 0.82, 0)
 	if need.lack then
 		line(L("Çantanda yok", "Not in your bags"))
+	elseif need.kind == "water" then
+		line(L("Manan tam değil: yemekle birlikte iç", "Your mana is not full: drink it as you eat"))
 	elseif need.combat then
 		line(L("Savaşta hep burada, savaş bitene kadar", "Always here in a fight, until it ends"))
 	elseif need.left and need.exp then
@@ -505,6 +514,7 @@ local function mineTip(b)
 		line(L("Sol tık: yap (", "Left click: make it (") .. need.name .. ")", GREEN)
 	elseif need.item then
 		line(L("Sol tık: kullan (çantada ", "Left click: use it (") .. Core.count(need.item) .. L(")", " in your bags)"), GREEN)
+		if need.with then line(L("Yanında içilir: ", "You drink with it: ") .. (Core.itemInfo(need.with) or "?"), GREEN) end
 	elseif need.group then
 		groupLine(need)
 	else
@@ -564,7 +574,10 @@ end
 
 -- Shift + right click: that buff or item is not tracked any more.
 function Buttons.untrack(need)
-	if need.auto then
+	if need.kind == "water" then
+		db.water = false
+		Core.Print(L("Yemeğin yanında su artık çıkmaz (geri: /bu > Eşyalar)", "No water beside the food any more (back: /bu > Items)"))
+	elseif need.auto then
 		db.autoFood = false
 		Core.Print(L("Yemek artık kendiliğinden çıkmaz (geri: /bu > Eşyalar)", "Food no longer shows by itself (back: /bu > Items)"))
 	elseif need.item then
@@ -1223,9 +1236,17 @@ local function cooling(need)
 	return dur > 2 and start + dur > GetTime() + 0.5
 end
 
--- The need the key casts now, of a look (Core.look). None while you eat or drink: you would stand up.
+-- The need the key casts now, of a look (Core.look). While you eat only a drink, while you drink only a food: for anything
+-- else you would stand up.
 local function pickNext(look)
-	if look.eating then return nil end
+	if look.eating then
+		for _, need in ipairs(db.keyItems and look.mine or {}) do
+			local done = look.eats
+			if need.drink then done = look.drinks end
+			if need.sit and not done and not cooling(need) then return need end
+		end
+		return nil
+	end
 	local others, own = {}, {}
 	for _, need in ipairs(look.mine) do if not cooling(need) then own[#own + 1] = need end end
 	for _, need in ipairs(look.others) do

@@ -24,7 +24,7 @@ is on your screen.
 
 - **Each press casts the next missing buff**, first yours, then your group's, then the ones about to end, then your
   stones. The key is written on the button it casts next. The mouse wheel works too.
-- **Safe while you eat**: while you eat or drink the key does nothing, so it never has you stand up.
+- **Safe while you eat**: while you eat or drink the key casts nothing, so it never has you stand up.
 
 **Your party and raid**
 
@@ -40,6 +40,8 @@ is on your screen.
 
 - **Food by itself**: while you are not Well Fed, the best food in your bags for your class is offered. It always comes
   last, so you sit down when everything else is on.
+- **Water beside it**: a class with mana gets the best water in its bags next to the food while its mana is not full. One
+  press starts both.
 - **The ones you choose**: click them in your bags or drag them into the list, in the order you like. Their buttons show
   while the buff is missing. Oils and poisons can be for the main hand, the off hand or both.
 - **Where you want them**: everywhere, not in cities and inns, or only in dungeons. The one key can use them too.
@@ -109,7 +111,7 @@ yoktur.
 
 - **Her basışta sıradaki eksik buff atılır**: önce sizinkiler, sonra grubunuzunkiler, sonra bitmek üzere olanlar, sonra
   taşlarınız. Tuş, sırada atacağı düğmenin üstünde yazar. Fare tekerleği de olur.
-- **Yemek bozulmaz**: yiyip içerken tuş hiçbir şey atmaz; yanlışlıkla ayağa kalkmazsınız.
+- **Yemek bozulmaz**: yiyip içerken tuş büyü atmaz; yanlışlıkla ayağa kalkmazsınız.
 
 **Partiniz ve raid'iniz**
 
@@ -125,6 +127,8 @@ yoktur.
 
 - **Yemek kendiliğinden**: yemek buff'ınız yokken çantanızdaki, sınıfınıza en uygun yemek çıkar. Hep en sondadır;
   oturduğunuzda diğer buff'larınız atılmış olur.
+- **Yanında su**: manası olan sınıflarda, mana tam değilken çantanızdaki en iyi su yemeğin yanında çıkar. Tek basış ikisini
+  birden başlatır.
 - **Sizin seçtikleriniz**: çantanızdan tıklayın ya da listeye sürükleyin, sırasını siz belirleyin. Buff'ı yokken düğmesi
   çıkar. Yağ ve zehirler ana el, yan el ya da iki el için seçilebilir.
 - **İstediğiniz yerde**: her yerde, şehir ve han dışında ya da yalnız zindanda. İsterseniz tek tuş bunları da kullanır.

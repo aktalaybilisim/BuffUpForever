@@ -13,7 +13,7 @@ on the screen.
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.1.0. Everything runs inside the game.
+Version 0.1.1. Everything runs inside the game.
 
 ## Features
 
@@ -40,7 +40,8 @@ Version 0.1.0. Everything runs inside the game.
   end, then your stones. The key is written on the button it casts next.
 - A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro.
 - In a fight it casts only Ice Barrier, if you have it.
-- **While you eat or drink it does nothing**, so pressing it does not have you stand up.
+- **While you eat or drink it casts nothing**, so pressing it does not have you stand up. If you only eat, it has you drink
+  too.
 
 ### Your party and raid
 
@@ -63,6 +64,8 @@ Version 0.1.0. Everything runs inside the game.
 
 - **Food by itself**: while you are not Well Fed, the food in your bags is offered: the one you ate last, else the best
   one for your class. Food and drinks always come last, so you sit down when everything else is on.
+- **Water beside it**: a class with mana gets the best water in its bags next to the food while its mana is not full. One
+  press of the food or the one key starts both.
 - **The ones you choose**: click an elixir, a scroll, a poison, a weapon oil or a food in your bags, or drag it into the
   list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
 - **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon.

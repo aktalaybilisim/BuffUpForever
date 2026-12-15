@@ -398,6 +398,10 @@ local function buildItems(page)
 		L("Listendeki yemeklerden biri çantandaysa o çıkar. Yoksa en son yediğin, o da yoksa sınıfına en uygun olan.",
 			"A food on your list comes first. With none of those in your bags: the one you ate last, else the best one for your class."))
 		.label:SetWidth(PAGE_W - 40) -- (the row is its own)
+	settingCheck(page, 0, y - 50, "water", L("Yemeğin yanında su da çıksın (manan tam değilse)", "Water beside the food, while your mana is not full"),
+		L("Çantandaki en iyi su. Yemeği kullanınca ikisi birlikte başlar; yerken de düğmesinden ya da tek tuşla içebilirsin.",
+			"The best water in your bags. Using the food starts both; while you eat, its button or the one key has you drink too."))
+		.label:SetWidth(PAGE_W - 40)
 
 	function page.refresh()
 		for i, r in ipairs(page.rows) do
@@ -728,8 +732,8 @@ local function keyButton(page, x, y, w)
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
 	tooltip(b, L("Sıradaki eksik buff'ı at", "Cast the next missing buff"),
-		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar, en son yemek. Yerken basarsan kalkmazsın. Savaşta Ice Barrier gibi savaş buff'ını atar.",
-			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end, food last. Pressed while you eat it does nothing. In a fight it casts your fight buff (Ice Barrier)."),
+		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar, en son yemek ve su. Yerken basarsan kalkmazsın. Savaşta Ice Barrier gibi savaş buff'ını atar.",
+			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end, food and water last. Pressed while you eat it does not have you stand up. In a fight it casts your fight buff (Ice Barrier)."),
 		L("Tıkla, sonra bir tuşa bas (Shift, Ctrl, Alt ya da fare tekerleği ile de olur).", "Click it, then press a key (Shift, Ctrl, Alt and the mouse wheel work too)."),
 		L("Sağ tık: tuşu sil · Esc: vazgeç", "Right click: clear the key · Esc: cancel"))
 	controls[#controls + 1] = b

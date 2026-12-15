@@ -82,7 +82,8 @@ spell("Well Fed", { 19705, 19709 }, { dur = 900, scope = "self", icon = 136000 }
 spell("Food", { 433, 1131, 18233 }, { dur = 30, scope = "self" })
 spell("Nutritious Food", { 1248377, 1248380, 1248390 }, { dur = 30, scope = "self" })
 spell("Imbue Balefrost", { 1302305 }, { imbue = true })
-spell("Drink", { 430, 1137 }, { dur = 30, scope = "self" })
+spell("Drink", { 430, 1135, 1137, 22734 }, { dur = 30, scope = "self" })
+spell("Enriched Manna Biscuit", { 18071 }, { dur = 30, scope = "self" })
 spell("Elixir of the Mongoose", { 17538 }, { dur = HOUR, scope = "self" })
 spell("Winterfall Firewater", { 17038 }, { dur = 1200, scope = "self" })
 spell("Agility", { 12174 }, { dur = 1800 })
@@ -118,6 +119,13 @@ local ITEMS = {
 	[904] = { name = "Scroll of Imbue Balefrost", spell = 1302305,
 		tip = "Use: Imbue a staff with magic for 1 hour, reducing your spell targets' Frost resistance by 10." },
 	[8766] = { name = "Morning Glory Dew", spell = 1137, tip = "Use: Restores 2934 mana over 30 sec. Must remain seated while drinking." },
+	[1645] = { name = "Moonberry Juice", spell = 1135, level = 35, tip = "Use: Restores 1992 mana over 30 sec. Must remain seated while drinking." },
+	[3772] = { name = "Conjured Spring Water", spell = 1135, level = 35,
+		tip = "Conjured Item\nUse: Restores 1992 mana over 30 sec. Must remain seated while drinking." },
+	[8079] = { name = "Conjured Crystal Water", spell = 22734, level = 55,
+		tip = "Conjured Item\nUse: Restores 4,200 mana over 30 sec. Must remain seated while drinking." },
+	[13724] = { name = "Enriched Manna Biscuit", spell = 18071, level = 45,
+		tip = "Use: Restores 2148 health and 4410 mana over 30 sec. Must remain seated while eating." },
 	[905] = { name = "Spirited Tea", spell = 1137, gives = 1137,
 		tip = "Use: Restores 2934 mana over 30 sec. Must remain seated while drinking. Also increases your Spirit by 10 for 30 min." },
 	[8932] = { name = "Alterac Swiss", spell = 1131, tip = "Use: Restores 2148 health over 30 sec. Must remain seated while eating." },
@@ -464,7 +472,8 @@ local function click(b, button, modifier)
 		if not down and b._secure then
 			local kind = get("type")
 			if kind == "spell" then cast(get("spell"), get("unit"))
-			elseif kind == "item" then useItem(tonumber(get("item"):match("%d+")), get("target-slot")) end
+			elseif kind == "item" then useItem(tonumber(get("item"):match("%d+")), get("target-slot"))
+			elseif kind == "macro" then for id in get("macrotext"):gmatch("/use item:(%d+)") do useItem(tonumber(id)) end end
 		end
 		if rawget(b, "_OnClick") then b._OnClick(b, button, down) end
 		if rawget(b, "_PostClick") then b._PostClick(b, button, down) end
@@ -585,7 +594,16 @@ local function newGame(o)
 	UnitIsDead = UnitIsDeadOrGhost
 	UnitIsVisible = function(u) local m = unit(u) return m ~= nil and not m.unseen end
 	UnitInRange = function(u) if forever then return SECRET, SECRET end local m = unit(u) return m ~= nil and not m.far, true end
-	UnitPower = function() if forever then return SECRET end return G.power end
+	UnitPower = function(_, kind) -- (G.mana: { how much, the most }; not set: hidden on WoW Forever, full on Classic Era)
+		if kind == 0 and G.mana then return G.mana[1] end
+		if forever then return SECRET end
+		return G.power
+	end
+	UnitPowerMax = function(_, kind)
+		if kind == 0 and G.mana then return G.mana[2] end
+		if forever then return SECRET end
+		return G.power
+	end
 	GetNumShapeshiftForms = function() return G.forms and #G.forms or 0 end
 	GetShapeshiftFormInfo = function(i) local id = G.forms[i] return 135893, G.form == id, true, id end
 	UnitOnTaxi = function() return G.taxi == true end
@@ -792,6 +810,7 @@ end
 -- What is on the screen, short: "Arcane Intellect>player | Ice Armor>player"
 local function does(b)
 	if not b:IsVisible() then return nil end
+	if b:GetAttribute("*type1") == "macro" then return (b:GetAttribute("*macrotext1"):gsub("\n/use item:", "+"):gsub("^/use ", "")) end
 	if b:GetAttribute("*type1") == "item" then return b:GetAttribute("*item1") .. (b:GetAttribute("*target-slot1") and ">" .. b:GetAttribute("*target-slot1") or "") end
 	return tostring(b:GetAttribute("*spell1")) .. ">" .. tostring(b:GetAttribute("*unit1"))
 end

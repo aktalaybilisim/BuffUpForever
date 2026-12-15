@@ -53,7 +53,8 @@ function Parser.campStops(camp, mine)
 	return type(camp) == "number" and type(mine) == "number" and mine <= camp
 end
 
--- What the one key casts. own: your needs in order, { left = seconds (nil: missing), combat =, item =, sit = }; group:
+-- What the one key casts. own: your needs in order, { left = seconds (nil: missing), combat =, item =, sit =, beside = (a
+-- water: after the food before it, also when that one is only about to end) }; group:
 -- the others', each with unit (who is next, nil: nobody within reach), and left when that one is only about to end.
 -- Yours first, then the others', then the ones about to end, then what a spell makes for your bags (make: a mana gem);
 -- a buff for a fight (Ice Barrier) after them. idle: nothing to cast, it is only missing (an Ankh). What you sit
@@ -71,13 +72,22 @@ function Parser.nextNeed(own, group, items)
 		or pick(group, function(n) return n.unit ~= nil end)
 		or pick(own, function(n) return n.make and true or false end)
 		or pick(own, function(n) return n.combat and true or false end)
-		or pick(own, function(n) return not n.left end, true)
+		or pick(own, function(n) return not n.left and not n.beside end, true)
 		or pick(own, function() return true end, true)
 end
 
 -- Do you sit down for it (food, a drink)? t: an item's text, lower case.
 function Parser.sits(t)
 	return type(t) == "string" and (t:find("remain seated", 1, true) or t:find("%f[%a]eating%f[%A]") or t:find("%f[%a]drinking%f[%A]")) ~= nil
+end
+
+-- The mana an item gives back while you sit: the number in its text (lower case), math.huge for a share of all your mana
+-- each second; nil: none.
+function Parser.mana(t)
+	if type(t) ~= "string" then return nil end
+	if t:find("mana per second", 1, true) or t:find("%% mana over") then return math.huge end
+	local n = t:match("(%d[%d,%.]*) mana over")
+	return n and tonumber((n:gsub("[,%.]", ""))) or nil
 end
 
 -- What an item of your bags is for you, by its text (lower case): "weapon" (a poison, a stone, an oil), "food" (it
