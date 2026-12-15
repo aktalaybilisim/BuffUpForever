@@ -17,6 +17,8 @@ import tempfile
 
 from PIL import Image, ImageFilter
 
+import game_art
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC = os.path.join(HERE, "src")  # the crops the cards use: kept in the repo, so a card can be made again
@@ -24,8 +26,14 @@ OUT = os.path.join(ROOT, "media", "gallery")
 SHOTS = r"D:\World of Warcraft\_forever_\Screenshots\WoWScrnShot_%s.jpg"
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
+# Every icon and every piece of interface in a card is the game's own (the user's rule): the parts all cards share
+ART = dict(ui_slot="ui-hud-actionbar-iconframe-bags-c60-2x", ui_bar="ui-hud-cooldownmanager-bar-bg-c60-2x",
+           ui_frame="heavybronze-frame-basic-c60-2x")
+
 CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Marcellus&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Marcellus&display=swap');
+@font-face{font-family:Number;src:url(_number.ttf)}
+@font-face{font-family:Name;src:url(_name.ttf)}
 *{box-sizing:border-box;margin:0}
 body{width:1920px;height:1080px;overflow:hidden;background:#120d09;font-family:Marcellus,serif;color:#f1e6d0;position:relative}
 .bg{position:absolute;inset:0;background-size:cover;background-position:center}
@@ -39,15 +47,20 @@ h1{font-weight:400;font-size:88px;line-height:1.04;color:#ffd24a;text-shadow:0 3
 .row{display:flex;align-items:center}
 .dim{color:#cdbd9f}
 .bad{color:#ffb3a0}
-.shot{display:block;border:3px solid #2a1c0d;outline:2px solid #a07c3a;box-shadow:0 18px 50px #000b}
-.plate{background:#140e09e6;border:2px solid #8b6a32;box-shadow:0 14px 40px #000a}
+.shot{display:block;border:24px solid #0000;border-image:url(ui_frame.png) 40 stretch;filter:drop-shadow(0 14px 22px #000b)}
+.plate{position:relative;isolation:isolate}
+.plate::after{content:"";position:absolute;inset:0 -8px -10px 0;border:solid #0000;border-width:12px 20px 22px 12px;border-image:url(ui_bar.png) 12 20 22 12 fill stretch;z-index:-1}
+.name{font-family:Name,serif}
 .note{position:absolute;right:40px;bottom:26px;font-size:22px;color:#d9cbb0;text-shadow:0 1px 4px #000}
 .logo{mix-blend-mode:screen;mask-image:linear-gradient(90deg,#0000 3%,#000 15%,#000 85%,#0000 97%),linear-gradient(#0000 0%,#000 9%,#000 92%,#0000 99%);mask-composite:intersect}
-.b{position:relative;display:inline-block;width:var(--z);height:var(--z);border-radius:calc(var(--z)*.1);background-size:cover;background-position:center;
- box-shadow:0 0 0 calc(var(--z)*.03) #0a0705,0 calc(var(--z)*.05) calc(var(--z)*.16) #000b,inset 0 0 calc(var(--z)*.1) #000c;flex:none}
-.b i,.b u,.b s{position:absolute;font:700 calc(var(--z)*.27)/1 'Archivo Narrow',sans-serif;color:#fff;text-decoration:none;text-shadow:0 0 4px #000,2px 2px 0 #000,-1px -1px 0 #000}
-.b i{right:7%;top:5%}
-.b u{right:7%;bottom:5%}
+.b{position:relative;display:inline-block;width:var(--z);height:var(--z);flex:none;filter:drop-shadow(0 calc(var(--z)*.04) calc(var(--z)*.06) #000b)}
+.b::before{content:"";position:absolute;inset:3%;background:var(--i) center/cover;clip-path:polygon(8% 0,92% 0,100% 8%,100% 92%,92% 100%,8% 100%,0 92%,0 8%)}
+.b::after{content:"";position:absolute;inset:-3%;background:url(ui_slot.png) center/100% 100%}
+.b.bare::before{inset:0;clip-path:none;border:calc(var(--z)*.05) solid #000}
+.b.bare::after{display:none}
+.b i,.b u,.b s{position:absolute;z-index:1;font:calc(var(--z)*.27)/1 Number,sans-serif;color:#fff;text-decoration:none;text-shadow:0 0 4px #000,2px 2px 0 #000,-1px -1px 0 #000}
+.b i{right:9%;top:8%}
+.b u{right:9%;bottom:8%}
 .b s{inset:0;display:grid;place-items:center;font-size:calc(var(--z)*.36);color:#ffd98a}
 .off{filter:saturate(.35) brightness(.6)}
 """
@@ -109,7 +122,7 @@ def cut(stamp, box, name, keep):
 
 def icon(name, z, extra="", cls=""):
     """A game button z pixels wide. extra: <i>key</i> top right, <u>count</u> bottom right, <s>time</s> in the middle."""
-    return '<span class="b %s" style="--z:%dpx;background-image:url(%s.png)">%s</span>' % (cls, z, name, extra)
+    return '<span class="b %s" style="--z:%dpx;--i:url(%s.png)">%s</span>' % (cls, z, name, extra)
 
 
 def page(bg, shade, body, pos="center"):
@@ -123,6 +136,7 @@ def page(bg, shade, body, pos="center"):
 
 def render(cards):
     """cards: {"01_hero": html}. Writes media/gallery/<name>.jpg and a contact sheet, whose path it prints."""
+    game_art.save({}, {}, ART)
     want = sys.argv[1:] or list(cards)
     names = [n for n in cards if any(n.startswith(w) for w in want)]
     os.makedirs(OUT, exist_ok=True)

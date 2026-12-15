@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.1.4. Her şey oyunun içinde çalışır.
+Sürüm 0.1.5. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -73,10 +73,8 @@ Sürüm 0.1.4. Her şey oyunun içinde çalışır.
 
 ### Dört diziliş, iki skin
 
-|  |  |
-|---|---|
-| **Sıra**<br><img src="media/shot_layout_row.png" alt="Sıra"> | **Liste**: buff'ın adı ve durumu<br><img src="media/shot_layout_list.png" alt="Liste"> |
-| **Sıradaki**: sıradaki büyük, kalanlar küçük<br><img src="media/shot_layout_next.png" alt="Sıradaki"> | **Oyun** skini<br><img src="media/shot_skin_game.png" alt="Oyun skini"> |
+<p align="center"><img src="media/gallery/07_layouts.jpg" width="640" alt="Dört diziliş: sıra, sütun, sıradaki ve liste"></p>
+<p align="center"><img src="media/gallery/08_skins.jpg" width="640" alt="İki skin: Oyun ve Cooldown"></p>
 
 - **Dizilişler**, seninkiler ve grubunkiler için ayrı ayrı: sıra; sütun; her buff'ın adını ve durumunu yazan liste
   ("eksik", kalan süresi, kaç kişide eksik olduğu); ya da sıradaki büyük ve adıyla, kalanlar altında küçük.

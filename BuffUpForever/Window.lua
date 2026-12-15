@@ -92,21 +92,26 @@ local function settingCheck(parent, x, y, key, label, tip, sub)
 	return check(parent, x, y, label, function() return db[key] end, function(on) db[key] = on end, tip, sub)
 end
 
--- A choice as a picture with its word under it; the chosen one has a gold edge.
+-- Everything the window shows is the game's own art: what lights up under the mouse (a row's, an icon's)...
+local ROW_LIGHT, ICON_LIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight", "Interface\\Buttons\\ButtonHilight-Square"
+local function light(b, file)
+	local t = b:CreateTexture(nil, "HIGHLIGHT")
+	t:SetTexture(file)
+	t:SetBlendMode("ADD")
+	t:SetAllPoints(b)
+	return t
+end
+
+-- ...and a choice as a picture with its word under it, in the edge of the game's tooltips: gold around the chosen one.
 local TILE_W, TILE_H = 112, 58
+local TOOLTIP = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
 local function tile(parent, x, y, word, get, set)
-	local b = CreateFrame("Button", nil, parent)
+	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
 	b:SetSize(TILE_W, TILE_H)
 	b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-	local edge = b:CreateTexture(nil, "BACKGROUND", nil, -2)
-	edge:SetAllPoints(b)
-	local bg = b:CreateTexture(nil, "BACKGROUND", nil, -1)
-	local hl = b:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetColorTexture(1, 0.9, 0.6, 0.08)
-	for _, t in ipairs({ bg, hl }) do
-		t:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-		t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-	end
+	b:SetBackdrop(TOOLTIP)
+	light(b, ICON_LIGHT):SetAlpha(0.5)
 	local t = oneLine(text(b, GameFontHighlightSmall, nil, "CENTER", TILE_W - 6))
 	t:SetPoint("BOTTOM", b, "BOTTOM", 0, 5)
 	t:SetText(T(word))
@@ -117,12 +122,12 @@ local function tile(parent, x, y, word, get, set)
 	function b.refresh()
 		b.on = get() and true or false
 		if b.on then
-			edge:SetColorTexture(1, 0.82, 0, 1)
-			bg:SetColorTexture(0.24, 0.19, 0.1, 1)
+			b:SetBackdropBorderColor(1, 0.82, 0, 1)
+			b:SetBackdropColor(0.43, 0.34, 0.18, 1)
 			t:SetTextColor(1, 0.91, 0.66)
 		else
-			edge:SetColorTexture(0.34, 0.27, 0.17, 1)
-			bg:SetColorTexture(0.1, 0.08, 0.055, 1)
+			b:SetBackdropBorderColor(0.55, 0.45, 0.3, 1)
+			b:SetBackdropColor(0.18, 0.145, 0.1, 1)
 			t:SetTextColor(0.8, 0.75, 0.65)
 		end
 	end
@@ -130,26 +135,36 @@ local function tile(parent, x, y, word, get, set)
 	return b
 end
 
--- A layout drawn small on its tile: your character and the buttons by it. { x from the middle, y from the top, w, h }
-local FIGURE, SQUARE, STRIP = { 0.55, 0.48, 0.38 }, { 0.85, 0.71, 0.35 }, { 0.44, 0.38, 0.28 }
+-- A layout small on its tile: your portrait and buttons by it, a list's with the game's bars. { x from the middle, y from
+-- the top, w, h }
+local STRIP = true
 local SKETCH = {
-	row = { me = { 0, 3 }, { -16, 27, 7, 7 }, { -8, 27, 7, 7 }, { 0, 27, 7, 7 }, { 8, 27, 7, 7 } },
+	row = { me = { 0, 5 }, { -16, 27, 7, 7 }, { -8, 27, 7, 7 }, { 0, 27, 7, 7 }, { 8, 27, 7, 7 } },
 	column = { me = { 12, 9 }, { -14, 4, 7, 7 }, { -14, 12, 7, 7 }, { -14, 20, 7, 7 }, { -14, 28, 7, 7 } },
-	list = { me = { 24, 9 }, { -30, 5, 6, 6 }, { -30, 13, 6, 6 }, { -30, 21, 6, 6 }, { -30, 29, 6, 6 },
+	list = { me = { 26, 10 }, { -30, 5, 6, 6 }, { -30, 13, 6, 6 }, { -30, 21, 6, 6 }, { -30, 29, 6, 6 },
 		{ -22, 6, 30, 4, STRIP }, { -22, 14, 30, 4, STRIP }, { -22, 22, 30, 4, STRIP }, { -22, 30, 30, 4, STRIP } },
-	next = { me = { 0, 1 }, { -7, 23, 14, 14 }, { 9, 32, 5, 5 }, { 16, 32, 5, 5 }, { 23, 32, 5, 5 } },
+	next = { me = { 0, 3 }, { -7, 23, 14, 14 }, { 9, 32, 5, 5 }, { 16, 32, 5, 5 }, { 23, 32, 5, 5 } },
 }
-local function sketch(b, way)
-	local function box(x, y, w, h, c)
+local function sketch(b, way, icon)
+	local function box(x, y, w, h, file)
 		local t = b:CreateTexture(nil, "ARTWORK")
-		t:SetColorTexture(c[1], c[2], c[3], 1)
+		if file then t:SetTexture(file) end
 		t:SetPoint("TOPLEFT", b, "TOP", x, -y)
 		t:SetSize(w, h)
+		return t
 	end
 	local s = SKETCH[way]
-	box(s.me[1] - 2.5, s.me[2], 5, 5, FIGURE)
-	box(s.me[1] - 4.5, s.me[2] + 6, 9, 13, FIGURE)
-	for _, p in ipairs(s) do box(p[1], p[2], p[3], p[4], p[5] or SQUARE) end
+	b.me = box(s.me[1] - 10, s.me[2], 20, 20)
+	local function me() if SetPortraitTexture then SetPortraitTexture(b.me, "player") end end
+	b:HookScript("OnShow", me)
+	me()
+	for _, p in ipairs(s) do
+		if p[5] == STRIP then
+			box(p[1], p[2], p[3], p[4], "Interface\\TargetingFrame\\UI-StatusBar"):SetVertexColor(0.6, 0.5, 0.36)
+		else
+			box(p[1], p[2], p[3], p[4], icon):SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		end
+	end
 end
 
 local function button(parent, x, y, w, label, onClick)
@@ -291,9 +306,7 @@ local function buildItems(page)
 		r:SetSize(PAGE_W / 2 - 4, ROW)
 		r:SetPoint("TOPLEFT", page, "TOPLEFT", 2 + col * PAGE_W / 2, top - at * ROW)
 		r.index = i
-		local hl = r:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints(r)
-		hl:SetColorTexture(1, 0.82, 0.35, 0.15)
+		light(r, ROW_LIGHT):SetAlpha(0.6)
 		r.icon = r:CreateTexture(nil, "ARTWORK")
 		r.icon:SetSize(18, 18)
 		r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
@@ -365,9 +378,7 @@ local function buildItems(page)
 		b.icon = b:CreateTexture(nil, "ARTWORK")
 		b.icon:SetAllPoints(b)
 		b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		local hl = b:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints(b)
-		hl:SetColorTexture(1, 1, 1, 0.25)
+		light(b, ICON_LIGHT)
 		b:SetScript("OnClick", function(self)
 			local ok, why = Core.addItem(self.id)
 			if not ok then Core.Print(why) end
@@ -593,6 +604,8 @@ local SKIN_TIPS = {
 
 local function buildLook(page)
 	heading(page, 4, -2, L("Diziliş", "Layout"))
+	local first = Core.classBuffs()[1]
+	local icon = first and Core.spellIcon(first.spell or first.family and first.family[1] or first.carry and first.carry[1][1] or ns.WELL_FED_SPELL) or Core.spellIcon(ns.WELL_FED_SPELL)
 	page.way = {}
 	for r, w in ipairs({ { "mine", L("Benimkiler:", "Mine:") }, { "group", L("Grubunkiler:", "The group's:") } }) do
 		local y = -20 - (r - 1) * (TILE_H + 6)
@@ -603,7 +616,7 @@ local function buildLook(page)
 		for i, way in ipairs(Buttons.LAYOUTS) do
 			local b = tile(page, 94 + (i - 1) * (TILE_W + 6), y, Buttons.layoutName(way), function() return Buttons.layoutOf(w[1]) == way end,
 				function() Buttons.setLayout(w[1], way) end)
-			sketch(b, way)
+			sketch(b, way, icon)
 			tooltip(b, Buttons.layoutName(way), L(LAYOUT_TIPS[way][1], LAYOUT_TIPS[way][2]))
 			page.way[w[1]][way] = b
 		end
@@ -611,8 +624,6 @@ local function buildLook(page)
 
 	heading(page, 4, -156, "Skin")
 	page.skin = {}
-	local first = Core.classBuffs()[1]
-	local icon = first and Core.spellIcon(first.spell or first.family and first.family[1] or first.carry and first.carry[1][1] or ns.WELL_FED_SPELL) or Core.spellIcon(ns.WELL_FED_SPELL)
 	for i, s in ipairs(Buttons.skins()) do
 		local b = tile(page, (i - 1) * (TILE_W + 6), -174, s[2], function() return Buttons.skinNow() == s[1] end, function() Buttons.setSkin(s[1]) end)
 		Buttons.sample(b, 28, s[1], icon):SetPoint("TOP", b, "TOP", 0, -7)

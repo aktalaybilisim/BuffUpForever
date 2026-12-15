@@ -2355,10 +2355,11 @@ do
 	expect(icon.frame:IsShown() and icon.mask and icon.icon._mask and not icon.bg:IsShown(), "your party's icons too")
 	click(page.way.mine.list)
 	wait(1)
-	expect(one.strip:IsShown() and one.strip._atlas == "UI-HUD-CoolDownManager-Bar-BG" and not one.edges[1]:IsShown(), "a list: its bars")
+	expect(one.strip:IsShown() and one.strip._atlas == "UI-HUD-CoolDownManager-Bar-BG", "a list: its bars")
+	expect(page.way.mine.list.me._portrait == "player", "your own portrait on the layouts' pictures")
 	fight(true)
 	click(page.skin.game)
-	expect(one.bg:IsShown() and one.edges[1]:IsShown() and not one.hl._mask and not icon.icon._mask, "back, in a fight too")
+	expect(one.bg:IsShown() and one.strip:IsShown() and one.strip._atlas == "UI-HUD-CoolDownManager-Bar-BG" and not one.hl._mask and not icon.icon._mask, "back, in a fight too")
 	fight(false)
 	clean("skins")
 

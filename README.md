@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.1.4. Everything runs inside the game.
+Version 0.1.5. Everything runs inside the game.
 
 ## Features
 
@@ -78,10 +78,8 @@ Version 0.1.4. Everything runs inside the game.
 
 ### Four layouts, two skins
 
-|  |  |
-|---|---|
-| **Row**<br><img src="media/shot_layout_row.png" alt="Row"> | **List**: the buff's name and what is wrong<br><img src="media/shot_layout_list.png" alt="List"> |
-| **Next first**: the next one big, the rest small<br><img src="media/shot_layout_next.png" alt="Next first"> | **Game** skin<br><img src="media/shot_skin_game.png" alt="Game skin"> |
+<p align="center"><img src="media/gallery/07_layouts.jpg" width="640" alt="The four layouts: row, column, next first and list"></p>
+<p align="center"><img src="media/gallery/08_skins.jpg" width="640" alt="The two skins: Game and Cooldown"></p>
 
 - **Layouts**, one for yours and one for the group's: a row; a column; a list with each buff's name and what is wrong
   ("missing", the time left, how many miss it); or the next one big with its name and the rest small under it.

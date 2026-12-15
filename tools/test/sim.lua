@@ -615,6 +615,7 @@ local function newGame(o)
 	C_Timer = { After = function(d, fn) G.timers[#G.timers + 1] = { at = G.clock + d, fn = fn } end }
 	InCombatLockdown = function() return G.combat == true end
 	IsShiftKeyDown = function() return G.shift == true end
+	SetPortraitTexture = function(t, unit) t._portrait = unit end
 	IsAltKeyDown = function() return G.alt == true end
 	IsControlKeyDown = function() return false end
 	GetLocale = function() return o.locale or "trTR" end

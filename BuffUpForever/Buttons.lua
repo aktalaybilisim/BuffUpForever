@@ -210,17 +210,16 @@ local function dress(b, size, skinName)
 
 	if b.strip then
 		local t = b.strip
-		local art = cool and atlasExists(COOL.bar)
 		t:ClearAllPoints()
-		if art and setAtlas(t, COOL.bar) then -- (the Cooldown Manager's bars: their art has a shadow around it)
+		if atlasExists(COOL.bar) and setAtlas(t, COOL.bar) then -- (the Cooldown Manager's bars: their art has a shadow around it)
 			t:SetPoint("TOPLEFT", b.box, "RIGHT", 0, STRIP_H / 2 + 2)
 			t:SetPoint("BOTTOMRIGHT", b, "RIGHT", 3, -STRIP_H / 2 - 6)
 		else
-			t:SetColorTexture(0.055, 0.04, 0.025, 0.82)
+			t:SetTexture("Interface\\Tooltips\\UI-Tooltip-Background")
+			t:SetVertexColor(0.1, 0.07, 0.045, 0.9)
 			t:SetPoint("TOPLEFT", b.box, "CENTER", 0, STRIP_H / 2)
 			t:SetPoint("BOTTOMRIGHT", b, "RIGHT", 0, -STRIP_H / 2)
 		end
-		for _, e in ipairs(b.edges) do e:SetShown(b.kind == "list" and not cool) end
 	end
 end
 
@@ -246,7 +245,6 @@ local function shape(b, kind, side)
 	b.size = nil
 	dress(b, ICON[kind], Buttons.skinNow())
 	b.strip:SetShown(list)
-	for _, e in ipairs(b.edges) do e:SetShown(list and b.skin == "game") end
 	-- the word by it (which hand, "Group"): under it in a row, to its right in a column
 	b.label:SetShown(kind == "row" or kind == "column")
 	b.label:ClearAllPoints()
@@ -289,17 +287,7 @@ local function makeButton(name, parent)
 	b.box:SetPoint("LEFT", b, "LEFT", 0, 0)
 	b.box:EnableMouse(false)
 	regions(b)
-	-- a list's: the dark strip behind the words, with the game skin's bronze lines
-	b.strip = b:CreateTexture(nil, "BACKGROUND", nil, -2)
-	b.edges = {}
-	for i, e in ipairs({ { "TOP", 0.56, 0.46, 0.25 }, { "BOTTOM", 0.36, 0.28, 0.14 } }) do
-		local t = b:CreateTexture(nil, "BACKGROUND", nil, -1)
-		t:SetColorTexture(e[2], e[3], e[4], 1)
-		t:SetHeight(1)
-		t:SetPoint(e[1] .. "LEFT", b.strip, e[1] .. "LEFT", 0, 0)
-		t:SetPoint(e[1] .. "RIGHT", b.strip, e[1] .. "RIGHT", 0, 0)
-		b.edges[i] = t
-	end
+	b.strip = b:CreateTexture(nil, "BACKGROUND", nil, -2) -- a list's: the game's bar behind the words
 	b.cd = newCooldown(b)
 	b.time = newCooldown(b, true) -- how long a buff about to end still lasts, in the game's countdown numbers
 	local over = CreateFrame("Frame", nil, b)
@@ -910,10 +898,11 @@ local function buildCover(bar, name)
 	c:SetScript("OnDragStop", function() stopMove(bar) end)
 	local hl = c:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints(c)
-	hl:SetColorTexture(1, 0.82, 0.35, 0.14)
+	if not setAtlas(hl, "editmode-actionbar-selected-nineslice-center") then hl:SetColorTexture(1, 0.82, 0.35, 1) end
+	hl:SetAlpha(0.3)
 	c.tint = c:CreateTexture(nil, "ARTWORK")
 	c.tint:SetAllPoints(c)
-	c.tint:SetColorTexture(0.25, 0.55, 1, 0.3)
+	if not setAtlas(c.tint, "editmode-actionbar-highlight-nineslice-center") then c.tint:SetColorTexture(0.25, 0.55, 1, 0.3) end
 	c.name = fontString(c, GameFontHighlightSmall, "CENTER")
 	c.name:SetPoint("CENTER", c, "CENTER", 0, 0)
 	c.name:SetText(T(name))

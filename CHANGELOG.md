@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
 
 - The tooltip of the one key speaks of Ice Barrier only to mages. The addon list says that it is for all nine classes.
+- Everything on the screen is the game's own art now: a list's rows sit on the game's bars in both skins, the choices under
+  Look have the edge of the game's tooltips, your own portrait and a real buff icon, and rows light up like the game's.
 
 ## 0.1.4
 
