@@ -1,0 +1,155 @@
+<p align="center"><img src="media/BuffUpForever_logo.png" width="320" alt="Buff Up Forever"></p>
+
+# Buff Up Forever
+
+**English** | [Türkçe](README.tr.md)
+
+The buffs you are missing show as buttons on your screen. Your party's show beside their party frames, a raid's on one
+button for each buff. Click one to cast it, or let one key cast them all in turn. While nothing is missing, nothing is
+on the screen.
+
+| Game | Client |
+|---|---|
+| **WoW Forever** | 1.60.1 (interface 16001) |
+| **WoW Classic Era** | 1.15.9 (interface 11509) |
+
+Version 0.1.0. Everything runs inside the game.
+
+## Features
+
+### Your own buffs
+
+- **A button for each buff missing on you**, with no frame around it. Click it and it is cast on you. When nothing is
+  missing, nothing is on the screen.
+- **About to end**: in a buff's last 5 minutes its button comes back with the time left; click it to renew. Choose the
+  minutes, or have buttons only once a buff is gone.
+- **Ice Barrier**: joins your buttons as a fight starts and stays until it ends, with its cooldown. Once the cooldown is
+  over, the shield and WoW Forever's Frigid Power show there big, with the time each has left. A click still casts. Out
+  of a fight they show at once.
+- **Stones and reagents**: a button while there is none in your bags. A mage's mana gem, a warlock's Healthstone and
+  Soulstone are made with a click; a shaman's Ankh, a druid's Rebirth seed and a rogue's Flash Powder are a reminder to
+  buy some.
+- **Pets and demons**: a button while a hunter's or a warlock's pet is missing (a hunter: Revive Pet when it is dead).
+- **Armors, auras, aspects, imbues**: the one you used last is offered.
+
+### One key for everything
+
+<p align="center"><img src="media/shot_one_key.png" alt="The key on the General tab, written on the button it casts next"></p>
+
+- **Each press casts the next missing buff**: first yours, then those of your group within reach, then the ones about to
+  end, then your stones. The key is written on the button it casts next.
+- A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro.
+- In a fight it casts only Ice Barrier, if you have it.
+- **While you eat or drink it does nothing**, so pressing it does not have you stand up.
+
+### Your party and raid
+
+- **Your party's**: small icons beside each one's own party frame. Click one and it is cast on that player. Faded while
+  out of reach. A low level player gets the highest rank that lands on them. Someone behind a wall does not hold up the
+  others: the key goes on with the next one.
+- **A raid's**: one button for each buff, with how many players miss it. Each click goes to the next one within reach;
+  the tooltip has their names. Your party can be shown this way too.
+- **Group versions**: when three or more miss a buff and its reagent is in your bags, Arcane Brilliance, Prayer of
+  Fortitude, Gift of the Wild or a Greater Blessing is cast instead.
+- **Paladins**: a blessing for each class, chosen by itself or by you. A blessing another paladin already gave is left
+  alone.
+- **Who has what**: your group and its buffs in a table, with the time left on each.
+
+<p align="center"><img src="media/shot_who.png" width="480" alt="Who has what: each player's buffs with the time left"></p>
+
+### Food, elixirs, scrolls, poisons, oils
+
+<p align="center"><img src="media/shot_items.png" width="480" alt="The Items tab: the items you track, and those in your bags"></p>
+
+- **Food by itself**: while you are not Well Fed, the food in your bags is offered: the one you ate last, else the best
+  one for your class. Food and drinks always come last, so you sit down when everything else is on.
+- **The ones you choose**: click an elixir, a scroll, a poison, a weapon oil or a food in your bags, or drag it into the
+  list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
+- **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon.
+- They show everywhere, not in cities and inns, or only in dungeons, as you like. The one key can use them too.
+
+### Four layouts, two skins
+
+|  |  |
+|---|---|
+| **Row**<br><img src="media/shot_layout_row.png" alt="Row"> | **List**: the buff's name and what is wrong<br><img src="media/shot_layout_list.png" alt="List"> |
+| **Next first**: the next one big, the rest small<br><img src="media/shot_layout_next.png" alt="Next first"> | **Game** skin<br><img src="media/shot_skin_game.png" alt="Game skin"> |
+
+- **Layouts**, one for yours and one for the group's: a row; a column; a list with each buff's name and what is wrong
+  ("missing", the time left, how many miss it); or the next one big with its name and the rest small beside it.
+- **Skins**: the bronze frame of the game's bag buttons, or the look of the game's own Cooldown Manager.
+- **Size and place**: 50% to 150%, moved with Alt + drag or in the game's Edit Mode. Each layout has a place of its own,
+  and so does each Edit Mode layout.
+
+### Only what you want
+
+<p align="center"><img src="media/shot_buffs.png" width="480" alt="The Buffs tab: whose buffs show, and which are tracked"></p>
+
+- Every buff can be turned on or off, and so can yours, your party's and your raid's. Buffs for special situations start
+  off.
+- Shift + right click a button: that buff is not tracked any more.
+- Hide everything while riding, or in cities and inns. (Ice Barrier's big icons stay in cities.)
+- Settings are each character's own. The window is in English and Turkish.
+
+### WoW Forever's own rules
+
+- A camp's buff that is stronger than yours is not nagged about.
+- Where the game hides buffs from addons (fights and battlegrounds), nothing is guessed: only what is certain is shown.
+
+## Which buffs
+
+| Class | Tracked |
+|---|---|
+| Mage | Arcane Intellect, armor, Ice Barrier, mana gem · *off at first:* Dampen Magic, Amplify Magic |
+| Priest | Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard · *off:* Shadow Protection, Fear Ward |
+| Druid | Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed · *off:* Thorns |
+| Paladin | Blessings, aura · *off:* Righteous Fury, Symbol of Divinity |
+| Warlock | Armor, demon, Healthstone, Soulstone · *off:* Unending Breath, Detect Invisibility |
+| Hunter | Aspect, Trueshot Aura, pet |
+| Shaman | Lightning Shield, weapon imbue, Ankh · *off:* Water Walking, Water Breathing |
+| Warrior | *off:* Battle Shout |
+| Rogue | Poisons (the Items tab), Flash Powder · *off:* Blinding Powder |
+
+Of armors, auras, aspects, imbues and demons, the one you used last is offered. Arcane Intellect and Divine Spirit skip
+warriors and rogues.
+
+## Installation
+
+Copy the `BuffUpForever` folder into the game's `Interface\AddOns` folder (`_forever_` or `_classic_era_`) and start the
+game. After the first installation a full restart is needed; `/reload` is not enough.
+
+## Commands
+
+| Command | |
+|---|---|
+| `/bu` | the window |
+| `/bu who` | who has what |
+| `/bu lock` | locks the buttons' place |
+| `/bu reset` | puts the buttons back in their first place |
+| `/bu lang tr` · `/bu lang en` | the language |
+| `/bu report` | what the addon sees, for a bug report |
+
+Shift + right click a button: that buff is not tracked any more. Alt + drag: move the buttons; they can also be moved,
+resized and given another layout in the game's Edit Mode. Layout, skin, size and place are on the window's Look tab.
+
+## What the game does not allow
+
+- An addon cannot cast by itself. Every buff is your own click or key press.
+- In a fight no button may appear, move or change. The buttons stay as they were when it started, and the ones you cast
+  fade.
+- On WoW Forever buffs are hidden from addons in fights, and in battlegrounds all along. There the addon goes by what it
+  saw last and by your own casts. (Ice Barrier and Frigid Power, big: the game itself draws those.)
+- On a client in another language than English the text of food and elixirs cannot be read. Drag your elixirs into the
+  list yourself; of the food it cannot tell the best one for your class.
+
+## For developers
+
+```
+BuffUpForever/     the addon: Data.lua (tables), Parser.lua (pure rules), Core.lua (who misses what), Buttons.lua, Window.lua
+tools/test/        npm install, npm test: syntax check, unit tests, and a fake game that casts, refuses and hides like the real one
+tools/package.ps1  builds .release/BuffUpForever-<version>.zip
+tools/make_logo.py draws the logo
+```
+
+License: [MIT](LICENSE). Edit Mode support uses [LibEditMode](https://github.com/p3lim-wow/LibEditMode) (its own license
+is in its folder).

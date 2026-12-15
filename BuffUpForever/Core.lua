@@ -1,0 +1,1636 @@
+local ADDON, ns = ...
+
+-- What is missing on whom: the buffs of your class (ns.CLASS_BUFFS) on you and your group, your pet, and the food,
+-- elixirs and weapon oils you track. Buttons.lua shows them, Window.lua has the settings.
+--
+-- A buff is on someone when an aura with the name of any of its spells is on them (every rank and the group version).
+-- WoW Forever hides the auras from addons in every fight and, in a battleground, for the whole match. Then nothing is
+-- guessed: the last look is kept, your own casts are added to it, and only what that tells for sure is offered (a buff
+-- only you can give yourself, after you died for example).
+local Core = {}
+ns.Core = Core
+
+local Parser, T, L, secret = ns.Parser, ns.T, ns.L, ns.secret
+local db -- this character's settings
+local GetTime = GetTime
+
+-- ---------------------------------------------------------------------------------------------
+-- Small helpers
+
+local function Print(msg)
+	if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff7fd5ffBuff Up Forever:|r " .. T(tostring(msg))) end
+end
+Core.Print = Print
+
+-- A game function's answers; nothing when the client does not have it, it fails, or the game hides them.
+local function ask(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a, b, c, d, e = pcall(fn, ...)
+	if not ok or secret(a) or secret(b) or secret(c) or secret(d) or secret(e) then return nil end
+	return a, b, c, d, e
+end
+Core.ask = ask
+
+local function yes(v) return v == true or v == 1 end
+
+local said = {}
+-- An error in a part of the addon: in the chat, once each, and in the log (/bu log).
+function Core.report(where, err)
+	local s = where .. ": " .. tostring(err)
+	if said[s] then return end
+	said[s] = true
+	Core.log(s)
+	Print(L("Hata (", "Error (") .. where .. "): " .. tostring(err))
+end
+
+function Core.log(msg)
+	local root = ns.root
+	if not root then return end
+	root.log = root.log or {}
+	local log = root.log
+	log[#log + 1] = (date and date("%m-%d %H:%M:%S") or "") .. " " .. msg
+	while #log > 60 do table.remove(log, 1) end
+end
+
+local function copyDefaults(dst, src)
+	for k, v in pairs(src) do
+		if type(v) == "table" then
+			if type(dst[k]) ~= "table" then dst[k] = {} end
+			copyDefaults(dst[k], v)
+		elseif dst[k] == nil then
+			dst[k] = v
+		end
+	end
+end
+
+local forever
+-- WoW Forever (else Classic Era)
+function Core.isForever()
+	if forever == nil then
+		if WOW_PROJECT_CAMELOT ~= nil then
+			forever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+		else
+			local v = GetBuildInfo and select(4, GetBuildInfo())
+			forever = type(v) == "number" and v >= 16000 and v < 20500
+		end
+	end
+	return forever
+end
+
+function Core.inCombat() return InCombatLockdown and InCombatLockdown() and true or false end
+
+function Core.playerClass()
+	local _, class = ask(UnitClass, "player")
+	return class or ""
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Spells
+
+function Core.spellName(id)
+	if not id then return nil end
+	return ask(C_Spell and C_Spell.GetSpellName, id) or (ask(GetSpellInfo, id))
+end
+
+function Core.spellIcon(id)
+	if not id then return nil end
+	local t = ask(C_Spell and C_Spell.GetSpellTexture, id) or ask(GetSpellTexture, id)
+	if t then return t end
+	local _, _, icon = ask(GetSpellInfo, id)
+	return icon
+end
+
+-- start, duration (either may be a value the game hides in a fight), whether the numbers are hidden, and what WoW
+-- Forever never hides: is it on a cooldown (the global one and a lockout count too)
+function Core.spellCooldown(id)
+	if C_Spell and C_Spell.GetSpellCooldown then
+		local ok, info = pcall(C_Spell.GetSpellCooldown, id)
+		if ok and type(info) == "table" and not secret(info) then
+			return info.startTime, info.duration, secret(info.startTime) or secret(info.duration), info.isActive
+		end
+	elseif GetSpellCooldown then
+		local ok, s, d = pcall(GetSpellCooldown, id)
+		if ok then return s, d, secret(s) or secret(d) end
+	end
+end
+
+-- A spell's cooldown as the game's duration object (WoW Forever), the global cooldown left out: what a cooldown frame
+-- takes from an addon while the numbers are hidden. nil on clients without it.
+function Core.spellCooldownDuration(id)
+	if not (C_Spell and C_Spell.GetSpellCooldownDuration) then return nil end
+	local ok, d = pcall(C_Spell.GetSpellCooldownDuration, id, true)
+	if ok then return d end
+end
+
+function Core.spellKnown(id)
+	return yes(ask(IsSpellKnown, id)) or yes(ask(IsPlayerSpell, id)) or yes(ask(C_SpellBook and C_SpellBook.IsSpellKnown, id))
+end
+
+-- The spell the game casts for a name you know: its highest rank (nil when you do not know it).
+function Core.topRank(name)
+	if not name then return nil end
+	if C_Spell and C_Spell.GetSpellInfo then
+		local info = ask(C_Spell.GetSpellInfo, name)
+		if type(info) == "table" and not secret(info.spellID) and type(info.spellID) == "number" then return info.spellID end
+	end
+	if GetSpellInfo then
+		local ok, _, _, _, _, _, _, id = pcall(GetSpellInfo, name)
+		if ok and type(id) == "number" then return id end
+	end
+end
+
+-- What you know of the spells, read once and again when your spellbook changes.
+local knows, tops, names = {}, {}, {}
+
+function Core.knowsSpell(id)
+	if not id then return false end
+	if knows[id] == nil then
+		knows[id] = Core.spellKnown(id) or (Core.spellName(id) ~= nil and Core.topRank(Core.spellName(id)) ~= nil)
+	end
+	return knows[id]
+end
+
+-- The place of the highest rank you know in a list of ranks, nil when you know none. (WoW Forever says "known" only
+-- for the highest rank: the ones under it were learned on the way.)
+function Core.topIndex(ranks)
+	local key = ranks[1]
+	if tops[key] == nil then
+		tops[key] = false
+		local top = Core.topRank(Core.spellName(ranks[1]))
+		for i = #ranks, 1, -1 do
+			if ranks[i] == top or Core.spellKnown(ranks[i]) then
+				tops[key] = i
+				break
+			end
+		end
+		if not tops[key] and top then tops[key] = #ranks end -- (a rank this list does not have)
+	end
+	return tops[key] or nil
+end
+
+-- A rank as the game casts it: the highest you know by its name (a new rank counts at once), a lower one as
+-- "Name(Rank 3)".
+function Core.rankName(ranks, i)
+	local name = Core.spellName(ranks[1])
+	if not name or i == nil or i >= (Core.topIndex(ranks) or i) then return name end
+	local sub = ask(C_Spell and C_Spell.GetSpellSubtext, ranks[i]) or ask(GetSpellSubtext, ranks[i])
+	if type(sub) ~= "string" or not sub:find("%d") then sub = (type(RANK) == "string" and RANK or "Rank") .. " " .. i end
+	return name .. "(" .. sub .. ")"
+end
+
+-- A passive spell (nothing to cast: Omen of Clarity on WoW Forever)
+function Core.passiveSpell(id)
+	return yes(ask((C_Spell and C_Spell.IsSpellPassive) or IsPassiveSpell, id))
+end
+
+-- The names (a set) of the auras that count as a buff, kept under key
+local function namesOf(key, ...)
+	local set = names[key]
+	if set then return set end
+	set = {}
+	for i = 1, select("#", ...) do
+		for _, id in ipairs((select(i, ...)) or {}) do
+			local n = Core.spellName(id)
+			if n then set[n] = true end
+		end
+	end
+	names[key] = set
+	return set
+end
+Core.namesOf = namesOf
+
+local function buffNames(b)
+	return namesOf(b.key, b.family or { b.spell }, b.ranks, b.group and b.group.ranks)
+end
+
+-- Every blessing's names, single and greater; one blessing's
+local function blessingNames(kind)
+	if kind then
+		local bl = ns.BLESSINGS[kind]
+		return namesOf("bless." .. kind, bl.ranks, bl.group.ranks)
+	end
+	local set = names.blessing
+	if not set then
+		set = {}
+		for k in pairs(ns.BLESSINGS) do
+			for n in pairs(blessingNames(k)) do set[n] = true end
+		end
+		names.blessing = set
+	end
+	return set
+end
+
+local function inList(list, id)
+	for _, x in ipairs(list or {}) do if x == id then return true end end
+	return false
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Items
+
+-- name, link, equip slot, icon
+function Core.itemInfo(id)
+	local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	if not (fn and id) then return nil end
+	local ok, name, link, _, _, _, _, _, _, loc, icon = pcall(fn, id)
+	if not ok then return nil end
+	if not icon then icon = ask(C_Item and C_Item.GetItemIconByID, id) or ask(GetItemIcon, id) end
+	return name, link, loc, icon
+end
+
+function Core.count(id)
+	return ask((C_Item and C_Item.GetItemCount) or GetItemCount, id) or 0
+end
+
+-- the name and ID of an item's Use: spell
+function Core.itemSpell(id)
+	return ask((C_Item and C_Item.GetItemSpell) or GetItemSpell, id)
+end
+
+function Core.itemCooldown(id)
+	local s, d = ask((C_Container and C_Container.GetItemCooldown) or (C_Item and C_Item.GetItemCooldown) or GetItemCooldown, id)
+	return s, d
+end
+
+-- The text of an item's tooltip, lower case; nil while the game has not loaded it.
+local scanTip
+function Core.itemText(id)
+	local out = {}
+	if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+		local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+		if ok and type(data) == "table" then
+			for _, l in ipairs(data.lines or {}) do
+				if not secret(l.leftText) and type(l.leftText) == "string" then out[#out + 1] = l.leftText end
+			end
+		end
+	else
+		if not scanTip then scanTip = CreateFrame("GameTooltip", "BuffUpForeverScanTip", nil, "GameTooltipTemplate") end
+		pcall(function()
+			scanTip:SetOwner(WorldFrame or UIParent, "ANCHOR_NONE")
+			scanTip:ClearLines()
+			scanTip:SetItemByID(id)
+			for i = 1, scanTip:NumLines() or 0 do
+				local line = _G["BuffUpForeverScanTipTextLeft" .. i]
+				local s = line and line:GetText()
+				if type(s) == "string" then out[#out + 1] = s end
+			end
+		end)
+	end
+	if #out < 2 then
+		ask(C_Item and C_Item.RequestLoadItemDataByID, id)
+		return nil
+	end
+	return table.concat(out, "\n"):lower()
+end
+
+function Core.wellFedName()
+	return Core.spellName(ns.WELL_FED_SPELL) or "Well Fed"
+end
+
+-- "food", "elixir", "weapon" or nil (nothing you would keep up): see Parser.itemKind. Second: it imbues (a poison, a
+-- scroll that imbues: WoW Forever keeps those apart from oils and stones, a weapon has room for both). Third: the kind of
+-- weapon it goes on, when it wants one.
+local function readKind(id, spell)
+	if not spell then return nil end
+	local _, _, loc = Core.itemInfo(id)
+	if type(loc) == "string" and loc ~= "" and loc ~= "INVTYPE_NON_EQUIP_IGNORE" and loc ~= "INVTYPE_NON_EQUIP" then return nil end -- (gear)
+	local t = Core.itemText(id)
+	if not t or t:find("teaches you", 1, true) then return nil end -- (a recipe's text holds what it makes)
+	local food = spell == Core.spellName(ns.FOOD_SPELL) or spell == "Food"
+	local kind, on = Parser.itemKind(t, { food = food, fed = Core.wellFedName():lower(), weapon = type(WEAPON) == "string" and WEAPON:lower() or nil })
+	return kind, on ~= nil or t:find("poison", 1, true) ~= nil, on
+end
+
+-- Read once for each item. The game sends an item's data and text a moment after it is first asked for: until they are
+-- whole nothing is kept. Fourth: it is not known yet.
+local USE_WORD = (type(ITEM_SPELL_TRIGGER_ONUSE) == "string" and ITEM_SPELL_TRIGGER_ONUSE or "Use:"):lower()
+local kinds, tries = {}, {}
+function Core.itemKind(id)
+	local k = kinds[id]
+	if k then return k[1], k[2], k[3] end
+	if not Core.itemInfo(id) then
+		ask(C_Item and C_Item.RequestLoadItemDataByID, id)
+		return nil, false, nil, true
+	end
+	local spell = Core.itemSpell(id)
+	local kind, imbues, on = readKind(id, spell)
+	if spell and not kind and not (Core.itemText(id) or ""):find(USE_WORD, 1, true) then
+		tries[id] = (tries[id] or 0) + 1
+		if tries[id] < 10 then return nil, false, nil, true end
+	end
+	kinds[id] = { kind, imbues, on, kind == "food" or Parser.sits(Core.itemText(id)) }
+	return kind, imbues, on
+end
+
+-- Do you sit down to use it?
+function Core.sits(id)
+	if not kinds[id] then Core.itemKind(id) end
+	return kinds[id] ~= nil and kinds[id][4]
+end
+
+-- Does it go on the weapon you hold in this slot? on: "staff", "dagger"... (nil or another word: on any)
+local SUBCLASS = { staff = { [10] = true }, dagger = { [15] = true }, sword = { [7] = true, [8] = true }, axe = { [0] = true, [1] = true },
+	mace = { [4] = true, [5] = true }, polearm = { [6] = true } }
+local function goesOn(on, slot)
+	local set = on and SUBCLASS[on]
+	if not set then return true end
+	local held = ask(GetInventoryItemID, "player", slot)
+	local of = held and ask(function() return (select(7, ((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant)(held))) end)
+	return type(of) ~= "number" or set[of] == true
+end
+
+-- Each item in your bags once
+local function eachBagItem(fn)
+	local had = {}
+	local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+	local at = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
+	for bag = 0, (NUM_BAG_SLOTS or 4) do
+		for slot = 1, ask(slots, bag) or 0 do
+			local id = ask(at, bag, slot)
+			if id and not had[id] then
+				had[id] = true
+				fn(id)
+			end
+		end
+	end
+end
+
+-- Are the items' texts in English? What a food gives and how long an elixir lasts is read from them.
+function Core.english()
+	local l = ask(GetLocale)
+	return type(l) ~= "string" or l:find("^en") ~= nil or l == "trTR"
+end
+
+-- The buff foods in your bags: { id, spell = the ID of its Use:, rank = how good it is for your class, min = its level }.
+-- Read again when the bags change (Core.bagsTouched), or 2 seconds later when an item was not known yet.
+local foods, foodsLate
+local sitting = {} -- [the spell of a food or drink seen in your bags] = true: the buff while you eat or drink it
+function Core.bagsTouched() foods = nil end
+local function bagFoods()
+	if foods and not (foodsLate and GetTime() >= foodsLate) then return foods end
+	foods, foodsLate = {}, nil
+	eachBagItem(function(id)
+		local kind, _, _, late = Core.itemKind(id)
+		if late then foodsLate = GetTime() + 2 end
+		local use = Core.sits(id) and Core.itemSpell(id)
+		if use then sitting[use] = true end
+		if kind == "food" then
+			local _, spell = Core.itemSpell(id)
+			local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+			foods[#foods + 1] = { id = id, spell = spell, min = type(min) == "number" and min or 0,
+				rank = Parser.foodRank(Core.itemText(id), ns.FOOD_STATS, ns.FOOD_WEIGHTS[Core.playerClass()]) }
+		end
+	end)
+	return foods
+end
+
+-- The food to offer when your list has none in the bags: the one you ate last, else the best there for your class (of
+-- two as good the higher level one) that you are high enough for. nil: none.
+function Core.bagFood()
+	local level, best = ask(UnitLevel, "player"), nil
+	for _, f in ipairs(bagFoods()) do
+		if type(level) ~= "number" or f.min <= level then
+			if f.id == db.lastFood then return f.id end
+			if (f.rank > 0 or not Core.english()) and (not best or f.rank > best.rank or (f.rank == best.rank and f.min > best.min)) then best = f end
+		end
+	end
+	return best and best.id
+end
+
+-- Are you eating or drinking? (Any cast would have you stand up.) satTill: you are for that long, the buff not seen: it
+-- takes a moment to come, and where the game hides it (a battleground) only your use of the food tells.
+local satTill = 0
+local function seatFood(name)
+	return Core.namesOf("eating", { ns.FOOD_SPELL, ns.DRINK_SPELL })[name] or sitting[name] or name:find("%f[%a]Food$") or name:find("%f[%a]Drink$")
+end
+function Core.eating(me)
+	if GetTime() < satTill then return true end
+	local s = me and not Core.hidden() and Core.auras(me)
+	if not s then return false end
+	bagFoods()
+	local now = GetTime()
+	for _, e in ipairs(s.list) do -- (short ones only: some foods give a buff of the same name)
+		if e.name and e.exp > now and (e.dur or 0) <= 60 and seatFood(e.name) then return true end
+	end
+	return false
+end
+function Core.stoodUp() satTill = 0 end
+
+-- A weapon in the off hand: not a shield, a book or an orb (nothing goes on those).
+function Core.offHandWeapon()
+	local id = ask(GetInventoryItemID, "player", 17)
+	if not id then return false end
+	local _, _, loc = Core.itemInfo(id)
+	return loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND"
+end
+
+-- The temporary enchants on a weapon (hand: 1 main, 2 off): a list of { left = seconds, imbue = true (a shaman's, a
+-- poison), false (an oil, a stone), nil (not known: Classic Era) }; nil when the game does not say.
+function Core.weaponEnchants(hand)
+	if C_Item and C_Item.GetWeaponEnchantInfo then
+		local ok, list = pcall(C_Item.GetWeaponEnchantInfo, hand - 1) -- (Enum.WeaponSlot: MainHand 0, OffHand 1)
+		if ok and type(list) == "table" and not secret(list) then
+			local out = {}
+			for _, e in ipairs(list) do
+				if type(e) == "table" and not secret(e.hasEnchant) and e.hasEnchant and not secret(e.timeLeft) and type(e.timeLeft) == "number" then
+					local kind = not secret(e.enchantType) and e.enchantType or nil -- (Enum.ItemEnchantType: Temporary 2, Imbue 3)
+					out[#out + 1] = { left = e.timeLeft / 1000, imbue = kind and kind == 3 }
+				end
+			end
+			return out
+		end
+	end
+	if GetWeaponEnchantInfo then
+		local ok, has1, left1, _, _, has2, left2 = pcall(GetWeaponEnchantInfo)
+		if not ok then return nil end
+		local has, left = has1, left1
+		if hand == 2 then has, left = has2, left2 end
+		if secret(has) or secret(left) then return nil end
+		if has and type(left) == "number" then return { { left = left / 1000 } } end
+		return {}
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- You and your group
+
+local roster -- a list of { unit, key (its GUID), class, sub (its raid group), name }; you first
+local incomplete -- the game has not told someone's class yet: asked again at the next look
+local byUnit = {}
+
+function Core.forgetGroup() roster = nil end
+
+function Core.inRaid() return yes(ask(IsInRaid)) end
+
+local function member(unit, sub)
+	local guid = ask(UnitGUID, unit)
+	local _, class = ask(UnitClass, unit)
+	return { unit = unit, key = guid or unit, class = class, sub = sub or 1, name = ask(UnitName, unit), me = unit == "player" or nil }
+end
+
+function Core.group()
+	if roster then return roster end
+	roster, byUnit = { member("player") }, {}
+	incomplete = false
+	if Core.inRaid() then
+		for i = 1, 40 do
+			local u = "raid" .. i
+			if yes(ask(UnitExists, u)) then
+				local _, _, sub = ask(GetRaidRosterInfo, i)
+				if yes(ask(UnitIsUnit, u, "player")) then
+					roster[1].sub = sub or 1
+					byUnit[u] = roster[1]
+				else
+					roster[#roster + 1] = member(u, sub)
+				end
+			end
+		end
+	else
+		for i = 1, 4 do
+			local u = "party" .. i
+			if yes(ask(UnitExists, u)) then roster[#roster + 1] = member(u) end
+		end
+	end
+	for _, m in ipairs(roster) do
+		byUnit[m.unit] = m
+		if not m.class then incomplete = true end
+	end
+	return roster
+end
+
+-- The member a unit token stands for (nil: not in the group)
+function Core.memberOf(unit)
+	Core.group()
+	return byUnit[unit]
+end
+
+-- Alive and online
+local function buffable(m)
+	if yes(ask(UnitIsDeadOrGhost, m.unit)) then return false end
+	if not m.me and ask(UnitIsConnected, m.unit) == false then return false end
+	return m.class ~= nil
+end
+
+-- Near enough for the game to know their buffs (about 100 yards)
+function Core.visible(m)
+	return m.me or ask(UnitIsVisible, m.unit) ~= false
+end
+
+-- Within reach of the spell (by name) now? (Not known: yes; the game says it if not.)
+local behind = {} -- [member's key] = time: the game said they are behind a wall or too far: not within reach until then
+function Core.canReach(spell, m)
+	if m.me then return true end
+	if not Core.visible(m) or (behind[m.key] or 0) > GetTime() then return false end
+	local r = ask((C_Spell and C_Spell.IsSpellInRange) or IsSpellInRange, spell, m.unit)
+	if yes(r) then return true elseif r == false or r == 0 then return false end
+	local near, checked = ask(UnitInRange, m.unit)
+	if checked then return near and true or false end
+	return true
+end
+
+local function levelOf(m)
+	return ask(UnitEffectiveLevel, m.unit) or ask(UnitLevel, m.unit)
+end
+
+-- Are you the only one of your class in the group?
+local function onlyOne()
+	local mine, n = Core.playerClass(), 0
+	for _, m in ipairs(Core.group()) do if m.class == mine then n = n + 1 end end
+	return n < 2
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Auras. One look at each member is kept until something changes on them (UNIT_AURA): in a raid most looks are saved.
+
+local seen = {}    -- [member's key] = { name = { [buff name] = aura }, id = { [spell ID] = aura }, list = { auras } };
+                   -- sure: you died, all was gone then; partial: only your own casts are in it
+local stale = {}   -- [member's key] = true: something changed on them
+local away = {}    -- [member's key] = true: too far for the game to know their buffs (another zone)
+local recent = {}  -- [member's key] = { [buff name] = time }: you cast it on them just now, its aura is on the way
+local blocked = {} -- [member's key .. "|" .. buff] = time: the game refused it (a stronger one is on them)
+local petDead = 0  -- until then your pet is dead and gone from sight: the game said so when you called it
+
+-- Did the game refuse it on this member a while ago?
+local function refused(b, m)
+	local t = blocked[m.key .. "|" .. b.key]
+	return t ~= nil and t > GetTime()
+end
+
+-- Does the game hide auras now? (WoW Forever: in a fight, and in a battleground all along.)
+function Core.hidden()
+	return yes(ask(C_Secrets and C_Secrets.ShouldAurasBeSecret))
+end
+
+local function readAuras(unit)
+	local s = { name = {}, id = {}, list = {} }
+	for i = 1, 60 do
+		local e
+		if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+			local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+			if not ok then return nil end
+			local whole = secret(a)
+			if not whole and type(a) ~= "table" then break end
+			if whole or secret(a.name) then
+				if Core.hidden() then return nil end -- (else only this one is hidden: passed over)
+			else
+				-- by whom: "player", another unit, or nil when they are not around (isFromPlayerOrPlayerPet says any player)
+				local src = a.sourceUnit
+				e = { name = a.name, id = not secret(a.spellId) and a.spellId or nil, icon = not secret(a.icon) and a.icon or nil,
+					exp = not secret(a.expirationTime) and a.expirationTime or 0, dur = not secret(a.duration) and a.duration or 0,
+					mine = secret(src) or src == "player" }
+				local p = a.points
+				if type(p) == "table" and not secret(p) and not secret(p[1]) then e.points = p[1] end
+			end
+		elseif UnitBuff then
+			local ok, n, icon, _, _, dur, exp, src, _, _, id = pcall(UnitBuff, unit, i)
+			if not ok or secret(n) then return nil end
+			if n == nil then break end
+			e = { name = n, id = id, icon = icon, exp = exp or 0, dur = dur or 0, mine = src == "player" }
+		else
+			return nil
+		end
+		if e and type(e.name) == "string" then
+			local old = s.name[e.name]
+			if not old or (e.mine and not old.mine) then s.name[e.name] = e end
+			if e.id then s.id[e.id] = e end
+			s.list[#s.list + 1] = e
+		end
+	end
+	return s
+end
+
+-- The last look at a member's buffs, a new one when something changed and the game lets us. nil: never seen. One in
+-- another zone has none as far as the game tells: not read then, and read again once they are back.
+function Core.auras(m)
+	local s = seen[m.key]
+	if not Core.visible(m) then
+		away[m.key] = true
+		return s
+	end
+	if away[m.key] then away[m.key], stale[m.key] = nil, true end
+	if s and not stale[m.key] then return s end
+	if Core.hidden() then return s end
+	local fresh = readAuras(m.unit)
+	if not fresh then return s end
+	seen[m.key], stale[m.key] = fresh, nil
+	for n, e in pairs(fresh.name) do
+		if type(e.dur) == "number" and e.dur >= 60 then db.lasts[n] = e.dur end
+	end
+	return fresh
+end
+
+function Core.changed(unit)
+	local m = byUnit[unit]
+	if m then stale[m.key] = true end
+end
+
+function Core.forgetAuras()
+	for k in pairs(seen) do stale[k] = true end
+end
+
+-- The aura of any of the names (a set) on m, and whether its buffs are known at all. mine: only one you cast.
+local JUST = { exp = 0, dur = 0, mine = true } -- (on its way)
+function Core.find(m, set, mine)
+	local now = GetTime()
+	local r = recent[m.key]
+	if r then
+		for n, t in pairs(r) do
+			if t <= now then r[n] = nil elseif set[n] then return JUST, true end
+		end
+	end
+	local s = Core.auras(m)
+	if not s then return nil, false end
+	local best
+	for n in pairs(set) do
+		local e = s.name[n]
+		if e and (e.mine or not mine) and (e.exp == 0 or e.exp > now) and (not best or (best.exp ~= 0 and (e.exp == 0 or e.exp > best.exp))) then
+			best = e
+		end
+	end
+	return best, best ~= nil or not s.partial
+end
+
+-- Is one of the names (a set) the stance you are in? (A paladin's auras are stances; the game says which one is on also
+-- where it hides the buffs.) nil: no such stances.
+function Core.inForm(set)
+	local n = ask(GetNumShapeshiftForms)
+	if type(n) ~= "number" or n < 1 then return nil end
+	for i = 1, n do
+		local _, active, _, id = ask(GetShapeshiftFormInfo, i)
+		if yes(active) and type(id) == "number" and set[Core.spellName(id) or ""] then return true end
+	end
+	return false
+end
+
+-- Seconds left on an aura; nil: it has no end.
+local function leftOf(e)
+	if not e or type(e.exp) ~= "number" or e.exp == 0 then return nil end
+	return e.exp - GetTime()
+end
+Core.leftOf = leftOf
+
+local function soon(left, dur) return Parser.soon(left, dur, db.soon) end
+
+-- You cast a buff on m: until its aura can be seen (a moment later, or after the fight) it counts as on them.
+local function noteOn(m, name, id)
+	local now = GetTime()
+	recent[m.key] = recent[m.key] or {}
+	recent[m.key][name] = now + 1.5
+	if Core.hidden() then
+		local s = seen[m.key]
+		if not s then
+			s = { name = {}, id = {}, list = {}, partial = true }
+			seen[m.key] = s
+		end
+		local dur = db.lasts[name] or 1800
+		local e = { name = name, id = id, icon = Core.spellIcon(id), exp = now + dur, dur = dur, mine = true }
+		s.name[name] = e
+		if id then s.id[id] = e end
+	end
+end
+
+-- You died: your buffs are gone (the game may be hiding that).
+function Core.died()
+	local m = Core.group()[1]
+	recent[m.key] = nil
+	if Core.hidden() then seen[m.key] = { name = {}, id = {}, list = {}, sure = true } else stale[m.key] = true end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Which buffs
+
+-- Does a buff come on the screen? Each one has its check box; the situational ones (off) start off.
+function Core.wanted(b)
+	local v = db.track[b.key]
+	if v == nil then return not b.off end
+	return v
+end
+
+-- The class's buffs you can have here: not another race's, not a passive one. all: the ones you have not learned too.
+function Core.classBuffs(all)
+	local out = {}
+	local _, race = ask(UnitRace, "player")
+	for _, b in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do
+		if (not b.race or b.race == race) and not (b.spell and Core.passiveSpell(b.spell)) and (all or b.blessing or Core.buffSpell(b)) then
+			out[#out + 1] = b
+		end
+	end
+	return out
+end
+
+function Core.buffLabel(b)
+	if b.label then return L(b.label[1], b.label[2]) end
+	return Core.spellName(b.spell) or "?"
+end
+
+-- The highest rank you know of something to carry (its place in b.carry), and whether one that counts is in your bags: of
+-- that rank, or for what a spell makes (a Healthstone another warlock gave you) of a higher one too.
+function Core.carryRank(b)
+	if not b.ranks then
+		b.ranks = {}
+		for n, row in ipairs(b.carry) do b.ranks[n] = row[1] end
+	end
+	return Core.topIndex(b.ranks)
+end
+function Core.carried(b)
+	local n = Core.carryRank(b)
+	for k = n or 1, n and (b.make and #b.carry or n) or 0 do
+		for i = 2, #b.carry[k] do
+			if Core.count(b.carry[k][i]) > 0 then return true end
+		end
+	end
+	return false
+end
+
+-- The spell of a buff you would cast now: of a family (an armor, an aura, an aspect, an imbue, a demon) the one you
+-- used last (db.pick), else the first you know.
+function Core.buffSpell(b)
+	if b.carry then
+		local n = Core.carryRank(b)
+		return n and b.carry[n][1] or nil
+	end
+	if b.spell then return Core.knowsSpell(b.spell) and b.spell or nil end
+	local pick = db.pick[b.key]
+	if pick and inList(b.family, pick) and Core.knowsSpell(pick) then return pick end
+	for _, id in ipairs(b.prefer or b.family or {}) do
+		if Core.knowsSpell(id) then return id end
+	end
+	return nil
+end
+
+local function notePick(b, name)
+	for _, id in ipairs(b.family or {}) do
+		if Core.spellName(id) == name and not inList(b.travel, id) then db.pick[b.key] = id end -- (Cheetah: not one to keep on)
+	end
+end
+
+-- A paladin's blessing for a member: the one you chose for their class, else (auto) Kings when you know it, else Might
+-- for warriors and rogues and Wisdom for the others (then Might for those who hit things too). One another paladin
+-- already gave them is left out: auto takes the next one. nil: none.
+local AUTO = { WARRIOR = { "kings", "might" }, ROGUE = { "kings", "might" }, other = { "kings", "wisdom" } }
+for _, c in ipairs({ "PALADIN", "SHAMAN", "DRUID" }) do AUTO[c] = { "kings", "wisdom", "might" } end
+function Core.blessingFor(m)
+	local class = m.class or ""
+	local v = db.bless[class] or "auto"
+	if v == "none" then return nil end
+	local function free(kind)
+		return Core.knowsSpell(ns.BLESSINGS[kind].spell) and Core.find(m, blessingNames(kind)) == nil
+	end
+	if v ~= "auto" and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) then return free(v) and v or nil end
+	for _, kind in ipairs(AUTO[class] or AUTO.other) do
+		if free(kind) then return kind end
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Needs. A need is one buff to cast:
+--   key, name, spell (its icon and tooltip), cast (what the button casts), on (the unit it is cast on; nil: nobody is
+--   within reach), left and exp (it is still on, about to end), group + reagent (the group version), names (its auras)
+-- One of yours may also be: item (+ slot: the weapon it goes on), weapon (an imbue: its hand), pet, combat (Ice Barrier).
+-- One of the others' has entries: who misses it, each { m, left, exp, cast, on, group, far }.
+
+-- Can an aura answer for this member now? In a fight or a battleground (hidden) only what is sure: what only you give.
+local function answers(b, m, e, known, hidden)
+	if not known then return false end
+	if not hidden or e then return true end
+	if not m.me then return false end
+	return b.blessing or not (b.party or b.any) or onlyOne()
+end
+
+-- Who misses buff b (def: a blessing or b itself, with ranks, levels, points, camp) among the members
+local function entryFor(b, def, m, e, hidden)
+	local left = leftOf(e)
+	if e and not soon(left, e.dur) then return nil end
+	if refused(b, m) then return nil end
+	local now = GetTime()
+	local en = { m = m, sub = m.sub, class = m.class, left = e and left or nil, exp = e and e.exp or nil }
+	if def.ranks and def.levels then
+		local top = Core.topIndex(def.ranks)
+		local i = top and (m.me and top or Parser.rankFor(def.levels, top, levelOf(m)))
+		if not i then return nil end -- (none of the ranks lands on them)
+		en.cast = Core.rankName(def.ranks, i)
+		local camp = def.camp and ns.CAMP[def.camp]
+		local s = camp and def.points and Core.isForever() and seen[m.key]
+		local on = s and s.id[camp.aura]
+		if on and (on.exp == 0 or on.exp > now) and Parser.campStops(type(on.points) == "number" and on.points > 0 and on.points or camp.points, def.points[i]) then
+			return nil -- a camp's buff at least as strong is on them: the game would refuse it
+		end
+	end
+	return en
+end
+
+-- The group version of a buff for the entries: marks the ones it goes for.
+local function planGroup(b, g, entries, scope)
+	if not g or #entries < 3 then return end
+	local at = Core.topIndex(g.ranks)
+	if not at then return end
+	local reagent = b.blessing and ns.SYMBOL_OF_KINGS or (g.reagents and (g.reagents[at] or g.reagents[#g.reagents]))
+	if reagent and Core.count(reagent) <= 0 then return end
+	local level = g.levels and g.levels[at] or 0
+	for _, en in ipairs(entries) do
+		local lvl = levelOf(en.m)
+		en.ok = Core.visible(en.m) and (type(lvl) ~= "number" or lvl + 10 >= level)
+	end
+	local set = Parser.groupSet(entries, scope)
+	if not set then return end
+	local name, on = Core.spellName(g.ranks[1]), nil
+	if scope == "all" then on = "player" end -- (it goes on the whole raid around you)
+	for _, en in ipairs(set) do
+		if not on and Core.canReach(name, en.m) then on = en.m.unit end
+	end
+	for _, en in ipairs(set) do
+		en.group, en.reagent, en.cast, en.on, en.name, en.far = g.ranks[1], reagent, name, on, name, on == nil
+	end
+end
+
+-- A need of the entries
+local function makeNeed(b, spell, entries, set)
+	local need = { key = b.key, spell = spell, name = Core.spellName(spell), names = set, entries = entries, party = true, b = b }
+	for _, en in ipairs(entries) do
+		if not en.group then
+			en.name, en.cast = need.name, en.cast or need.name
+			en.far = not Core.canReach(need.name, en.m)
+			en.on = not en.far and en.m.unit or nil
+		end
+	end
+	return need
+end
+
+-- A need's next cast for a list of entries: the first within reach that misses it, else the first about to end.
+function Core.aim(need, entries)
+	local first, later
+	for _, en in ipairs(entries) do
+		if en.on then
+			if not en.left then first = first or en else later = later or en end
+		end
+	end
+	return first or later
+end
+
+-- One member's entry as a need of its own (your button, a button beside a party frame)
+local function single(need, en)
+	return { key = need.key, b = need.b, spell = en.group or need.spell, name = en.name, names = need.names, cast = en.cast, on = en.on,
+		unit = en.m.unit, left = en.left, exp = en.exp, group = en.group, reagent = en.reagent, far = en.far, party = true,
+		blessing = need.blessing, entries = need.entries }
+end
+Core.single = single
+
+local function blessingNeeds(b, members, hidden, out)
+	local order, kinds = {}, {}
+	local all = blessingNames()
+	for _, m in ipairs(members) do
+		local e, known = Core.find(m, all, true)
+		if answers(b, m, e, known, hidden) then
+			local kind
+			if e then -- one of yours about to end: the same one again
+				for k in pairs(ns.BLESSINGS) do if e.name and blessingNames(k)[e.name] then kind = k end end
+			else
+				kind = Core.blessingFor(m)
+			end
+			local en = kind and entryFor(b, ns.BLESSINGS[kind], m, e, hidden)
+			if en then
+				if not kinds[kind] then
+					kinds[kind] = {}
+					order[#order + 1] = kind
+				end
+				table.insert(kinds[kind], en)
+			end
+		end
+	end
+	for _, kind in ipairs(order) do
+		local bl = ns.BLESSINGS[kind]
+		planGroup(b, bl.group, kinds[kind], "class")
+		local need = makeNeed(b, bl.spell, kinds[kind], all)
+		need.blessing = kind
+		out[#out + 1] = need
+	end
+end
+
+-- Your pet: none out. (Not while riding: the game puts it away then.)
+local function petNeed(b)
+	local me = Core.group()[1]
+	if yes(ask(IsMounted)) or refused(b, me) then return nil end
+	local out = yes(ask(UnitExists, "pet"))
+	if out or petDead > GetTime() then
+		if not (b.revive and (not out or yes(ask(UnitIsDead, "pet"))) and Core.knowsSpell(b.revive)) then return nil end
+		return { key = b.key, b = b, pet = true, spell = b.revive, name = Core.spellName(b.revive), cast = Core.spellName(b.revive), on = "player" }
+	end
+	if b.gone and Core.find(me, namesOf("gone", b.gone)) then return nil end
+	local spell = Core.buffSpell(b)
+	if spell and b.shard and b.shard[spell] and Core.count(ns.SOUL_SHARD) <= 0 then
+		spell = Core.knowsSpell(b.family[1]) and b.family[1] or nil -- (no Soul Shard: the Imp)
+	end
+	if not spell then return nil end
+	local name = Core.spellName(spell)
+	return { key = b.key, b = b, pet = true, spell = spell, name = name, cast = name, on = "player",
+		other = b.revive and Core.knowsSpell(b.revive) and Core.spellName(b.revive) or nil } -- (right click: Revive Pet)
+end
+
+-- Something to have in the bags, and there is none: a mana gem, a Healthstone, an Ankh. One just made takes a moment to
+-- get there.
+local made = {} -- [buff key] = until when it is taken to be there
+local function carryNeed(b, me)
+	if Core.carried(b) or (made[b.key] or 0) > GetTime() or refused(b, me) then return nil end
+	if b.needs and Core.count(b.needs) <= 0 then return nil end
+	if b.used then
+		for _, m in ipairs(Core.group()) do
+			if Core.visible(m) and Core.find(m, namesOf("used." .. b.key, b.used), true) then return nil end
+		end
+	end
+	local row = b.carry[Core.carryRank(b)]
+	local name = Core.spellName(row[1])
+	return { key = b.key, b = b, lack = row[2], title = Core.itemInfo(row[2]) or name, spell = row[1], name = name, on = "player",
+		make = b.make, idle = not b.make, cast = b.make and name or nil,
+		castID = b.make and name and name:find("(", 1, true) and row[1] or nil } -- ("Create Healthstone (Greater)": read as a rank)
+end
+
+-- A shaman's imbue on the main hand
+local function imbueNeed(b, spell)
+	if not ask(GetInventoryItemID, "player", 16) then return nil end
+	local list = Core.weaponEnchants(1)
+	if not list then return nil end
+	local left
+	for _, e in ipairs(list) do if e.imbue ~= false then left = math.max(left or 0, e.left) end end
+	if left and not soon(left, Core.isForever() and 3600 or 300) then return nil end -- (how long a new one lasts)
+	local name = Core.spellName(spell)
+	return { key = b.key, b = b, weapon = 1, spell = spell, name = name, cast = name, on = "player", left = left, exp = left and GetTime() + left }
+end
+
+-- A buff only you get: an armor, an aura, Ice Barrier...
+local function ownNeed(b, me, hidden)
+	if b.pet then return petNeed(b) end
+	if b.carry then return carryNeed(b, me) end
+	local spell = Core.buffSpell(b)
+	if not spell or Core.passiveSpell(spell) or refused(b, me) then return nil end
+	if b.rage then
+		local rage = ask(UnitPower, "player", 1)
+		if type(rage) == "number" then
+			if rage < b.rage then return nil end
+		elseif not yes(ask(C_Spell and C_Spell.IsSpellUsable, spell)) then -- (WoW Forever hides how much rage you have)
+			return nil
+		end
+	end
+	if b.weapon then return imbueNeed(b, spell) end
+	local set = buffNames(b)
+	local e, known = Core.find(me, set, not b.any)
+	if not e and b.form and Core.inForm(set) then return nil end -- (on, under another paladin's of the same name)
+	if e and b.family and e.name then notePick(b, e.name) end -- the one on you is the one offered when it goes
+	if not answers(b, me, e, known, hidden) then return nil end
+	local left = leftOf(e)
+	if e and (b.combat or not soon(left, e.dur)) then return nil end
+	if e and b.family and e.name then spell = Core.buffSpell(b) or spell end
+	local name = Core.spellName(spell)
+	return { key = b.key, b = b, spell = spell, name = name, cast = name, on = "player", names = set, combat = b.combat,
+		left = left, exp = e and e.exp or nil }
+end
+
+-- Well Fed: food gives many buffs, each its own spell: known by its spell, the icon of the game's own, or the name.
+local fedIcon
+function Core.isWellFed(e)
+	if e.id and ns.WELL_FED[e.id] then return true end
+	if fedIcon == nil then fedIcon = Core.spellIcon(ns.WELL_FED_SPELL) or false end
+	if fedIcon and e.icon == fedIcon then return true end
+	return e.name == "Well Fed" or e.name == Core.wellFedName()
+end
+
+-- The Well Fed buff on a member (also one a food of yours gave under another name)
+function Core.fed(m)
+	local s = Core.auras(m)
+	if not s then return nil end
+	local now, best = GetTime(), nil
+	for _, e in ipairs(s.list) do
+		if e.exp == 0 or e.exp > now then
+			local fed = Core.isWellFed(e) or db.fedNames[e.name]
+			if fed and (not best or e.exp > best.exp) then best = e end
+		end
+	end
+	return best
+end
+
+-- May the things you track from your bags show here?
+function Core.itemsHere()
+	if db.itemsWhere == "always" then return true end
+	if db.itemsWhere == "instance" then
+		local inside = ask(IsInInstance)
+		return yes(inside)
+	end
+	return not yes(ask(IsResting))
+end
+
+-- The food, elixirs and weapon oils you track: the ones in your bags whose buff is missing. Food also by itself
+-- (db.autoFood): when none on your list is in the bags, the best one there.
+local function itemNeeds(me, hidden, out)
+	if (#db.items == 0 and not db.autoFood) or not Core.itemsHere() then return end
+	local now = GetTime()
+	local fedDone, hands, seated = false, {}, {}
+	local function add(it, left, slot)
+		local name = Core.itemInfo(it.id)
+		local sit = it.kind == "food" or Core.sits(it.id) or nil
+		local to = sit and seated or out -- (what you sit down for comes last, wherever it is on your list)
+		to[#to + 1] = { key = "item" .. it.id, item = it.id, kind = it.kind, slot = slot, name = name or "?", on = "player", left = left,
+			exp = left and now + left or nil, auto = it.auto, sit = sit }
+	end
+	local s = Core.auras(me)
+	local function food(it)
+		fedDone = true
+		local e = Core.fed(me)
+		local left = leftOf(e)
+		if e and not soon(left, e.dur) then return end
+		local id = it and it.id or Core.bagFood()
+		if not id then return end
+		local eating = Core.itemSpell(id) -- (its Use: "Food", "Nutritious Food": the buff while you eat)
+		if Core.find(me, namesOf("meal", { ns.FOOD_SPELL })) or (eating and Core.find(me, { [eating] = true })) then return end
+		add(it or { id = id, kind = "food", auto = true }, left)
+	end
+	for _, it in ipairs(db.items) do
+		local kind, imbues, on, late = Core.itemKind(it.id)
+		if kind then it.kind = kind end -- (one saved before its kind could be told: a food or a scroll as an elixir)
+		if not late and Core.count(it.id) > 0 then
+			if it.kind == "weapon" then
+				imbues = imbues and true or false
+				for hand = 1, 2 do
+					local wants = it.hand == nil or it.hand == hand
+					local there
+					if hand == 1 then there = ask(GetInventoryItemID, "player", 16) ~= nil else there = Core.offHandWeapon() end
+					local room = hand .. (imbues and Core.isForever() and " imbue" or "")
+					if wants and there and not hands[room] and goesOn(on, hand == 1 and 16 or 17) then
+						hands[room] = true
+						local list = Core.weaponEnchants(hand)
+						if list then
+							local left
+							for _, e in ipairs(list) do
+								if e.imbue == nil or e.imbue == imbues then left = math.max(left or 0, e.left) end
+							end
+							if not left or soon(left, 1800) then add(it, left, hand == 1 and 16 or 17) end
+						end
+					end
+				end
+			elseif it.kind == "food" then
+				if not fedDone and not hidden and s then food(it) end
+			elseif s and not s.partial and not (hidden and s.sure) then
+				-- an elixir: its buff has the name or the ID of its spell, or the name it was seen to give
+				local spell, id = Core.itemSpell(it.id)
+				local e = (id and s.id[id]) or (spell and s.name[spell]) or (db.itemAura[it.id] and s.name[db.itemAura[it.id]]) or nil
+				if e and e.exp ~= 0 and e.exp <= now then e = nil end
+				if not e and spell then e = Core.find(me, { [spell] = true }) end
+				local left = leftOf(e)
+				local drinking = e and Core.sits(it.id) and (e.dur or 0) > 0 and e.dur <= 60 -- (not its buff yet)
+				if not drinking and (not e or soon(left, e.dur)) then add(it, left) end
+			end
+		end
+	end
+	if not fedDone and db.autoFood and not hidden and s then food(nil) end
+	for _, need in ipairs(seated) do out[#out + 1] = need end
+end
+
+-- Why nothing shows now: "dead", "taxi", "mounted", "resting" or nil
+function Core.quiet()
+	if yes(ask(UnitIsDeadOrGhost, "player")) then return "dead" end
+	if yes(ask(UnitOnTaxi, "player")) then return "taxi" end
+	if db.hideMounted and yes(ask(IsMounted)) then return "mounted" end
+	if db.hideResting and yes(ask(IsResting)) then return "resting" end
+	return nil
+end
+
+-- Everything missing now: { mine = { needs }, others = { needs }, hidden = the game hides the auras, quiet = why
+-- nothing shows }. others: each need with its entries, never you. Out of a fight.
+function Core.look()
+	local out = { mine = {}, others = {} }
+	out.quiet = Core.quiet()
+	if out.quiet then return out end
+	if incomplete then Core.forgetGroup() end
+	local members, me = {}, Core.group()[1]
+	for _, m in ipairs(Core.group()) do
+		if m.me or ((db.party and not Core.inRaid()) or (db.raid and Core.inRaid())) then
+			Core.auras(m)
+			if buffable(m) and Core.visible(m) then members[#members + 1] = m end
+		end
+	end
+	local hidden = Core.hidden()
+	out.hidden = hidden
+	out.eating = Core.eating(me)
+	local needs = {}
+	for _, b in ipairs(Core.classBuffs()) do
+		if Core.wanted(b) then
+			if b.blessing then
+				blessingNeeds(b, members, hidden, needs)
+			elseif not b.party then
+				local need = ownNeed(b, me, hidden)
+				if need then needs[#needs + 1] = need end
+			else
+				local spell = Core.buffSpell(b)
+				if spell and not (b.needs and Core.count(b.needs) <= 0) then
+					local set, entries = buffNames(b), {}
+					for _, m in ipairs(members) do
+						if not inList(b.skip, m.class) then
+							local e, known = Core.find(m, set)
+							if answers(b, m, e, known, hidden) then entries[#entries + 1] = entryFor(b, b, m, e, hidden) end
+						end
+					end
+					if #entries > 0 then
+						planGroup(b, b.group, entries, Core.isForever() and "all" or "sub")
+						needs[#needs + 1] = makeNeed(b, spell, entries, set)
+					end
+				end
+			end
+		end
+	end
+	for _, need in ipairs(needs) do
+		if need.entries then
+			local others = {}
+			for _, en in ipairs(need.entries) do
+				if en.m.me then
+					if db.mine then out.mine[#out.mine + 1] = single(need, en) end
+				else
+					others[#others + 1] = en
+				end
+			end
+			if #others > 0 then
+				need.entries = others
+				out.others[#out.others + 1] = need
+			end
+		elseif db.mine then
+			out.mine[#out.mine + 1] = need
+		end
+	end
+	if db.mine then itemNeeds(me, hidden, out.mine) end
+	return out
+end
+
+-- The buffs that go in a fight (Ice Barrier) that you know and track: among yours as a fight starts.
+function Core.combatNeeds()
+	local out = {}
+	if not db.mine then return out end
+	for _, b in ipairs(Core.classBuffs()) do
+		if b.combat and Core.wanted(b) then
+			local spell = Core.buffSpell(b)
+			local name = Core.spellName(spell)
+			out[#out + 1] = { key = b.key, b = b, spell = spell, name = name, cast = name, on = "player", names = buffNames(b), combat = true }
+		end
+	end
+	return out
+end
+
+-- In a fight: is a need's buff on its unit now? true, false, or nil when the game does not say. (Ice Barrier can break
+-- any time: what your cast tells is not enough for it.)
+function Core.done(need, unit)
+	if need.pet then return yes(ask(UnitExists, "pet")) and not yes(ask(UnitIsDead, "pet")) end
+	if need.lack then return Core.carried(need.b) end
+	if need.weapon or need.slot then
+		local list = Core.weaponEnchants(need.weapon or (need.slot == 17 and 2 or 1))
+		if not list then return nil end
+		for _, e in ipairs(list) do if e.left > (need.left or 0) + 1 then return true end end
+		return false
+	end
+	if not need.names then return nil end
+	local hidden = Core.hidden()
+	if hidden and need.combat then return nil end
+	local m = Core.memberOf(unit or "player")
+	if not m then return nil end
+	if need.b and need.b.form then
+		local on = Core.inForm(need.names)
+		if on ~= nil then return on end
+	end
+	local e, known = Core.find(m, need.names, need.blessing ~= nil or (need.b ~= nil and not need.b.party and not need.b.any))
+	if e then return need.exp == nil or e.exp == 0 or e.exp > need.exp + 1 end
+	if hidden or not known then return nil end
+	return false
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Your casts
+
+local sent = {}  -- [cast] = { to = the name of its target ("": none, nil: the game hides it), time }
+local lastTry    -- the last thing one of our buttons was asked to cast: { key, name, member, time }
+local tasting    -- an item you track was just used: which new buff comes of it
+
+-- A button of ours was pressed for a need on a unit
+function Core.tried(need, unit)
+	if not need or need.item then
+		if need and need.sit then satTill = GetTime() + 1.5 end
+		lastTry = nil
+		return
+	end
+	local m = Core.memberOf(unit or "player")
+	lastTry = m and { key = need.key, name = need.name, m = m, time = GetTime(), make = need.make } or nil
+end
+
+local REFUSED = { "SPELL_FAILED_AURA_BOUNCED", "SPELL_FAILED_LOWLEVEL", "SPELL_FAILED_NO_PET", "ERR_NO_PET", "PETTAME_NOPETAVAILABLE",
+	"SPELL_FAILED_ALREADY_HAVE_PET" }
+local NO_ROOM = { "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "SPELL_FAILED_TOO_MANY_OF_ITEM" } -- (the bags are full; the one you may have is in the bank)
+local NO_SIGHT = { "SPELL_FAILED_LINE_OF_SIGHT", "SPELL_FAILED_OUT_OF_RANGE", "ERR_SPELL_OUT_OF_RANGE" }
+local PET_DEAD = { "ERR_PET_SPELL_DEAD", "PETTAME_DEAD" }
+local function oneOf(list, msg)
+	for _, k in ipairs(list) do if _G[k] == msg then return true end end
+	return false
+end
+
+-- The game refused the cast: a stronger one is on them already, they are too low for it, you have no pet to call. That
+-- one is not offered again for a while. A dead pet you called: Revive Pet is offered in its place. Someone behind a wall:
+-- the key and the raid's buttons go on with the next one.
+local function onError(_, msg)
+	if secret(msg) or type(msg) ~= "string" or not lastTry or GetTime() - lastTry.time > 3 then return end
+	if lastTry.key == "pet" and oneOf(PET_DEAD, msg) and petDead <= GetTime() then
+		petDead = GetTime() + 600
+		lastTry = nil
+		ns.Buttons.queue()
+	elseif oneOf(REFUSED, msg) or (lastTry.key == "pet" and oneOf(PET_DEAD, msg)) then
+		blocked[lastTry.m.key .. "|" .. lastTry.key] = GetTime() + 600
+		Core.log("refused: " .. lastTry.key .. " (" .. msg .. ")")
+		lastTry = nil
+		ns.Buttons.queue()
+	elseif oneOf(NO_SIGHT, msg) then
+		if not lastTry.m.me then behind[lastTry.m.key] = GetTime() + 5 end
+		lastTry = nil
+		ns.Buttons.queue()
+	elseif lastTry.make and oneOf(NO_ROOM, msg) then -- (the key goes on with the rest)
+		blocked[lastTry.m.key .. "|" .. lastTry.key] = GetTime() + 60
+		lastTry = nil
+		ns.Buttons.queue()
+	end
+end
+
+-- The member your cast of the spell went on. nil: not one of your group, or not known (the game may hide the name):
+-- nobody is taken to have it then, unless one of our buttons cast it.
+local function targetOf(castGUID, spell)
+	local s = not secret(castGUID) and castGUID and sent[castGUID] or nil
+	local name = s and s.to
+	if not name then
+		return lastTry and lastTry.name == spell and GetTime() - lastTry.time < 3 and lastTry.m or nil
+	end
+	if name == "" then return Core.group()[1] end
+	for _, m in ipairs(Core.group()) do
+		if m.name and (m.name == name or name:find(m.name .. "-", 1, true) == 1) then return m end
+	end
+	return nil
+end
+
+local function onCast(unit, castGUID, spellID)
+	if unit ~= "player" or secret(spellID) or type(spellID) ~= "number" then return end
+	local name = Core.spellName(spellID)
+	if not name then return end
+	tasting = nil -- (the next buff on you may be this cast's)
+	satTill = seatFood(name) and GetTime() + (Core.hidden() and 30 or 1.5) or 0
+	local to = targetOf(castGUID, name)
+	if not secret(castGUID) and castGUID then sent[castGUID] = nil end
+	local me = Core.group()[1]
+	for _, b in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do
+		notePick(b, name)
+		if b.blessing then
+			for _, bl in pairs(ns.BLESSINGS) do
+				if Core.spellName(bl.spell) == name then
+					if to then noteOn(to, name, spellID) end
+				elseif Core.spellName(bl.group.ranks[1]) == name and to then
+					for _, m in ipairs(Core.group()) do if m.class == to.class and Core.visible(m) then noteOn(m, name, spellID) end end
+				end
+			end
+		elseif b.carry then
+			if b.make and Core.buffSpell(b) == spellID then made[b.key] = GetTime() + 2 end
+		elseif not b.pet and not b.weapon then
+			if b.group and Core.spellName(b.group.ranks[1]) == name then
+				for _, m in ipairs(Core.group()) do
+					if Core.visible(m) and (Core.isForever() or (to and m.sub == to.sub)) then noteOn(m, name, spellID) end
+				end
+			elseif buffNames(b)[name] then
+				if b.family and not b.party and Core.hidden() and seen[me.key] then -- (a new armor takes the old one's place)
+					for n in pairs(buffNames(b)) do seen[me.key].name[n] = nil end
+				end
+				if not b.party then noteOn(me, name, spellID) elseif to then noteOn(to, name, spellID) end
+			end
+		end
+	end
+	-- a food: remembered, and the name of the buff it gives
+	local function tasteOf(id, food)
+		if Core.hidden() then return end
+		local before = {}
+		local s = Core.auras(me)
+		for _, e in ipairs(s and s.list or {}) do before[e.name] = e.exp end
+		tasting = { id = id, food = food, before = before, till = GetTime() + (food and 14 or 2) }
+	end
+	for _, f in ipairs(bagFoods()) do
+		if f.spell == spellID then
+			db.lastFood = f.id
+			tasteOf(f.id, true)
+			break
+		end
+	end
+	-- an item you track: its spell
+	for _, it in ipairs(db.items) do
+		local spell, id = Core.itemSpell(it.id)
+		if spell and it.kind == "elixir" and (id == spellID or spell == name) then
+			noteOn(me, name, spellID)
+			tasteOf(it.id, false)
+		end
+	end
+	ns.Buttons.castNoted(name)
+	ns.Buttons.queue()
+end
+
+-- Every class's own buffs and a camp's: never what a food or an elixir gave
+local function classNames()
+	local ids = {}
+	local function add(list) for _, id in ipairs(list or {}) do ids[#ids + 1] = id end end
+	for _, list in pairs(ns.CLASS_BUFFS) do
+		for _, b in ipairs(list) do
+			add({ b.spell })
+			add(b.family)
+			add(b.group and b.group.ranks)
+		end
+	end
+	for _, bl in pairs(ns.BLESSINGS) do add({ bl.spell, bl.group.ranks[1] }) end
+	for _, c in pairs(ns.CAMP) do add({ c.aura }) end
+	return namesOf("every class", ids)
+end
+
+-- After an item you track: the new buff it gave, when that is not the name of its spell.
+local function taste()
+	if not tasting then return end
+	if GetTime() > tasting.till or Core.hidden() then
+		tasting = nil
+		return
+	end
+	local me = Core.group()[1]
+	local s = Core.auras(me)
+	local spell, id = Core.itemSpell(tasting.id)
+	local others = classNames()
+	for _, e in ipairs(s and s.list or {}) do
+		if e.mine and not others[e.name] and (e.dur or 0) >= 120 and (tasting.before[e.name] == nil or e.exp > tasting.before[e.name] + 5) then
+			if e.id ~= id and e.name ~= spell and not (tasting.food and Core.isWellFed(e)) then
+				if tasting.food then db.fedNames[e.name] = true else db.itemAura[tasting.id] = e.name end
+				Core.log("item " .. tasting.id .. " gives " .. e.name)
+			end
+			tasting = nil
+			return
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The items you track
+
+-- Tracks an item (its place in the list is yours: dragged in the window). true, or false and why not.
+function Core.addItem(id)
+	for _, it in ipairs(db.items) do
+		if it.id == id then return false, L("Bu zaten listede.", "It is in the list already.") end
+	end
+	if #db.items >= ns.MAX_ITEMS then return false, L("Liste dolu (" .. ns.MAX_ITEMS .. ").", "The list is full (" .. ns.MAX_ITEMS .. ").") end
+	if not Core.itemSpell(id) then return false, L("Bu kullanılan bir eşya değil.", "That is not an item you use.") end
+	local kind = Core.itemKind(id)
+	if not kind and not Core.english() and ask(function()
+		return (select(6, ((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant)(id)))
+	end) == 0 then
+		kind = "elixir" -- (a consumable whose text we cannot read: you know what it is for)
+	end
+	if not kind then
+		return false, L("Bu eşya uzun süreli bir buff vermiyor (ya da metni henüz yüklenmedi; bir daha dene).",
+			"This item gives no lasting buff (or its text has not loaded yet; try again).")
+	end
+	db.items[#db.items + 1] = { id = id, kind = kind }
+	ns.Buttons.queue()
+	return true
+end
+
+function Core.removeItem(id)
+	for i, it in ipairs(db.items) do
+		if it.id == id then
+			table.remove(db.items, i)
+			ns.Buttons.queue()
+			return
+		end
+	end
+end
+
+-- The food, elixirs and oils in your bags that you do not track yet
+function Core.itemsToAdd(max)
+	local out, had = {}, {}
+	for _, it in ipairs(db.items) do had[it.id] = true end
+	eachBagItem(function(id)
+		if not had[id] and #out < max and Core.itemKind(id) then out[#out + 1] = id end
+	end)
+	return out
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Start, events
+
+local eventFrame = CreateFrame("Frame")
+local handlers = {}
+local function on(event, fn)
+	if handlers[event] == nil then
+		if not pcall(eventFrame.RegisterEvent, eventFrame, event) then return end -- (not in this client)
+	end
+	handlers[event] = fn
+end
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+	local fn = handlers[event]
+	if not fn then return end
+	local ok, err = pcall(fn, ...)
+	if not ok then Core.report(event, err) end
+end)
+
+-- Whose settings: by the character's own ID. (Its name and realm are no key on WoW Forever, where the game is to stop
+-- telling the realm.) Should the game not tell the ID once: the one last used under this name.
+local function nameKey() return (ask(UnitName, "player") or "?") .. "-" .. (ask(GetRealmName) or "") end
+function Core.charKey()
+	local id = ask(UnitGUID, "player")
+	if id then return id end
+	for k, c in pairs(ns.root.chars) do if type(c) == "table" and c.who == nameKey() then return k end end
+	return nameKey()
+end
+
+local function learned()
+	knows, tops, names = {}, {}, {}
+	fedIcon = nil
+	ns.Buttons.queue()
+end
+
+-- Docks Forever shows missing buffs too: said once at login while both do.
+local function docksToo()
+	if type(DocksForeverDB) ~= "table" or type(DocksForeverDB.chars) ~= "table" or not _G.DocksForeverBuffBar then return end
+	local d = DocksForeverDB.chars[nameKey()]
+	if type(d) == "table" and d.showBuffs ~= false and next(ns.CLASS_BUFFS[Core.playerClass()] or {}) then
+		Print(L("Docks Forever da eksik buff'ları gösteriyor. İkisi birden çıkmasın diye oradan kapat: /docks > Uyarılar > Eksik buff'lar.",
+			"Docks Forever shows missing buffs too. To see them once, turn it off there: /docks > Warnings > Missing buffs."))
+	end
+end
+
+local function start()
+	BuffUpForeverDB = type(BuffUpForeverDB) == "table" and BuffUpForeverDB or {}
+	local root = BuffUpForeverDB
+	root.chars = type(root.chars) == "table" and root.chars or {}
+	ns.root = root
+	local key = Core.charKey()
+	root.chars[key] = type(root.chars[key]) == "table" and root.chars[key] or {}
+	db = root.chars[key]
+	db.who = nameKey()
+	for old, new in pairs({ vertical = "layout", groupVertical = "groupLayout" }) do -- (before the layouts: only a column)
+		if db[old] and db[new] == nil then db[new] = "column" end
+		db[old] = nil
+	end
+	copyDefaults(db, ns.DEFAULTS)
+	ns.db = db
+	-- the interface language: the one you chose, else Turkish on a Turkish client
+	ns.lang = (root.lang == "tr" or root.lang == "en") and root.lang or (ask(GetLocale) == "trTR" and "tr" or "en")
+	ns.realLetters = root.realLetters and true or false
+	ns.setBindingNames()
+	ns.Buttons.build(db)
+
+	local queue = ns.Buttons.queue
+	on("UNIT_AURA", function(unit)
+		if secret(unit) or type(unit) ~= "string" or byUnit[unit] == nil then return end -- (only you and your group)
+		Core.changed(unit)
+		if unit == "player" then taste() end
+		queue()
+	end)
+	local function regroup()
+		Core.forgetGroup()
+		Core.group()
+		Core.forgetAuras()
+		queue()
+	end
+	on("GROUP_ROSTER_UPDATE", regroup)
+	on("PLAYER_ENTERING_WORLD", function()
+		blocked = {}
+		regroup()
+	end)
+	on("UNIT_NAME_UPDATE", function(unit) if not secret(unit) and byUnit[unit] then regroup() end end)
+	on("UNIT_CONNECTION", function() queue() end)
+	on("UNIT_LEVEL", function() queue() end)
+	on("UNIT_PET", function(unit)
+		if secret(unit) or unit ~= "player" then return end
+		petDead = 0
+		blocked[Core.group()[1].key .. "|pet"] = nil
+		queue()
+	end)
+	on("UPDATE_SHAPESHIFT_FORM", function() queue() end)
+	on("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then queue() end end)
+	on("WEAPON_ENCHANT_CHANGED", function() queue() end)
+	on("BAG_UPDATE_DELAYED", function()
+		Core.bagsTouched()
+		queue()
+		ns.Window.bagsChanged()
+	end)
+	on("GET_ITEM_INFO_RECEIVED", function() ns.Window.bagsChanged() end)
+	on("SPELLS_CHANGED", learned)
+	on("PLAYER_UPDATE_RESTING", function() queue() end)
+	on("PLAYER_MOUNT_DISPLAY_CHANGED", function() queue() end)
+	on("PLAYER_STARTED_MOVING", Core.stoodUp)
+	on("PLAYER_DEAD", function()
+		Core.died()
+		queue()
+	end)
+	on("PLAYER_ALIVE", function() queue() end)
+	on("PLAYER_UNGHOST", function() queue() end)
+	on("UNIT_SPELLCAST_SENT", function(unit, target, castGUID)
+		if unit ~= "player" or secret(castGUID) or not castGUID then return end
+		sent[castGUID] = { to = not secret(target) and (type(target) == "string" and target or "") or nil, time = GetTime() }
+	end)
+	on("UNIT_SPELLCAST_SUCCEEDED", onCast)
+	on("UI_ERROR_MESSAGE", onError)
+	on("ADDON_RESTRICTION_STATE_CHANGED", function() -- the game hides the auras from now on, or shows them again
+		Core.forgetAuras()
+		queue()
+	end)
+	on("PLAYER_REGEN_DISABLED", function() ns.Buttons.fightStarts() end) -- the last moment a button may change
+	on("PLAYER_REGEN_ENABLED", function()
+		for k, s in pairs(sent) do if GetTime() - s.time > 10 then sent[k] = nil end end -- (casts that never went off)
+		Core.forgetAuras()
+		ns.Buttons.fightEnds()
+	end)
+	on("UPDATE_BINDINGS", function() ns.Buttons.keyChanged() end)
+	on("ADDON_ACTION_BLOCKED", function(addon, what)
+		if addon == ADDON then Core.log("blocked: " .. tostring(what)) end
+	end)
+	Core.group()
+	queue()
+	if C_Timer then C_Timer.After(8, docksToo) end
+end
+on("PLAYER_LOGIN", start)
+
+-- ---------------------------------------------------------------------------------------------
+-- /bu
+
+-- What the addon sees, for a screenshot: the client, whether the auras can be read, your buffs, the items you track, the
+-- weapon, the frames.
+function Core.reportLines()
+	local out = {}
+	local function add(s) out[#out + 1] = s end
+	add("v" .. ns.VERSION .. " · " .. (Core.isForever() and "WoW Forever" or "Classic Era") .. " · " .. tostring(GetBuildInfo and GetBuildInfo() or "?")
+		.. " · " .. Core.playerClass())
+	add(L("Buff'lar okunabiliyor: ", "Buffs can be read: ") .. (Core.hidden() and L("hayır (oyun gizliyor)", "no (the game hides them)") or L("evet", "yes")))
+	for _, b in ipairs(Core.classBuffs()) do
+		local spell = Core.buffSpell(b)
+		if spell then
+			local top = b.ranks and Core.topIndex(b.ranks)
+			add("- " .. tostring(Core.spellName(spell)) .. (top and (" " .. L("rütbe", "rank") .. " " .. top .. "/" .. #b.ranks) or "")
+				.. (Core.wanted(b) and "" or L(" (kapalı)", " (off)")))
+		end
+	end
+	local big = ns.Buttons.shown
+	if big then
+		add(tostring(Core.buffLabel(big.b)) .. " > " .. (big.read and L("okunuyor", "read") or L("oyun çiziyor", "drawn by the game"))
+			.. (big.cooling and L(" (bekleme süresinde)", " (on cooldown)") or ""))
+	end
+	local me = Core.group()[1]
+	local s = Core.auras(me)
+	for i, e in ipairs(s and s.list or {}) do
+		add(i .. ". " .. tostring(e.name) .. " · id " .. tostring(e.id) .. " · " .. (e.exp == 0 and "+" or Parser.fmtTime(e.exp - GetTime())))
+	end
+	for _, it in ipairs(db.items) do
+		local kind, imbues, on, late = Core.itemKind(it.id)
+		add("* " .. tostring(Core.itemInfo(it.id)) .. " x" .. Core.count(it.id) .. " · " .. (late and "..." or tostring(kind)) .. (imbues and " imbue" or "")
+			.. (on and " " .. on or "") .. " · " .. tostring((Core.itemSpell(it.id))) .. (db.itemAura[it.id] and " > " .. db.itemAura[it.id] or ""))
+	end
+	for hand = 1, 2 do
+		local list = Core.weaponEnchants(hand)
+		local t = {}
+		for _, e in ipairs(list or {}) do t[#t + 1] = Parser.fmtTime(e.left) .. (e.imbue and " imbue" or "") end
+		add((hand == 1 and L("Ana el: ", "Main hand: ") or L("Yan el: ", "Off hand: ")) .. (list == nil and "?" or #t == 0 and "-" or table.concat(t, ", ")))
+	end
+	for _, m in ipairs(Core.group()) do
+		if not m.me then
+			local f = ns.Buttons.frameOf(m.unit)
+			add(m.unit .. ": " .. L("çerçeve ", "frame ") .. tostring(f and ((f.GetDebugName and ask(f.GetDebugName, f)) or (f.GetName and f:GetName()) or "?") or "-"))
+		end
+	end
+	return out
+end
+
+SLASH_BUFFUPFOREVER1, SLASH_BUFFUPFOREVER2 = "/bu", "/buffupforever"
+SlashCmdList = SlashCmdList or {}
+SlashCmdList.BUFFUPFOREVER = function(msg)
+	if not db then return end
+	local cmd, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+	if cmd == "" then
+		ns.Window.toggle()
+	elseif cmd == "kim" or cmd == "who" then
+		ns.Window.toggle(3)
+	elseif cmd == "lang" or cmd == "dil" then
+		if rest == "tr" or rest == "en" then
+			ns.root.lang = rest
+			Print(rest == "tr" and "Dil: Türkçe. /reload ile uygulanır." or "Language: English. Applies after /reload.")
+		else
+			Print("/bu lang tr | en")
+		end
+	elseif cmd == "harf" then
+		ns.root.realLetters = not ns.root.realLetters
+		Print(L("ş, ğ, ı harfleri: ", "The letters ş, ğ, ı: ") .. (ns.root.realLetters and L("olduğu gibi", "as they are") or "s, g, i") .. " (/reload)")
+	elseif cmd == "reset" then
+		ns.Buttons.resetPlaces()
+		Print(L("Düğmeler ilk yerlerine döndü.", "The buttons are back in their first place."))
+	elseif cmd == "lock" or cmd == "kilit" then
+		db.locked = not db.locked
+		Print(db.locked and L("Yerleri kilitli.", "Their place is locked.") or L("Yerleri açık: Alt + sürükle.", "Their place is unlocked: Alt + drag."))
+	elseif cmd == "rapor" or cmd == "report" then
+		for _, s in ipairs(Core.reportLines()) do Print(s) end
+	elseif cmd == "log" then
+		for _, s in ipairs(ns.root.log or {}) do Print(s) end
+	else
+		Print(L("/bu: pencere · /bu kim: kimde ne var · /bu lock: yerlerini kilitle · /bu reset: ilk yerleri · /bu lang tr|en · /bu rapor",
+			"/bu: the window · /bu who: who has what · /bu lock: lock their place · /bu reset: first place · /bu lang tr|en · /bu report"))
+	end
+end
+
+function BuffUpForever_OnAddonCompartmentClick() ns.Window.toggle() end

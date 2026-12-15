@@ -1,0 +1,41 @@
+# Changelog
+
+## 0.1.0
+
+- First version, grown out of Docks Forever's missing buffs. For WoW Forever 1.60.1 and Classic Era 1.15.9.
+- Your own missing buffs as buttons on the screen, with no frame and only while missing; a click casts it on you. Your
+  party's as small icons beside each one's party frame (the game's own, raid-style too), faded while out of reach; a
+  low level player gets the highest rank that lands.
+- A raid on one button for each buff, with how many miss it; each click goes to the next one within reach. The same
+  buttons take party members whose frame is not the game's, or your whole party if you like that better.
+- Group versions and Greater Blessings when three or more miss a buff and its reagent is in the bags. On WoW Forever they
+  go on the whole raid around you, on Classic Era on one subgroup.
+- One key for the next missing buff (the window's General tab, or Esc > Key Bindings > Buff Up Forever). It is written on
+  the button it casts next. In a fight it casts only Ice Barrier.
+- A buff's button comes back in its last 5 minutes with the time left (0 to 15 minutes; a short buff only in its last
+  fifth).
+- Ice Barrier joins your buttons as a fight starts and stays until it ends, with its cooldown. Once that is over, the
+  shield and WoW Forever's Frigid Power show at its button, big, with the time left: in a fight too, drawn by the game's
+  own aura container. Out of a fight they show at once.
+- What a class carries: a button while the bags have no mana gem, Healthstone or Soulstone (a click makes one, and so does
+  the one key after the buffs), and no Ankh, Rebirth seed or Flash Powder (a reminder to buy some). Symbol of Divinity and
+  Blinding Powder can be turned on.
+- Pets and demons, weapon imbues, food, elixirs, scrolls, poisons and weapon oils. The items you track are yours to choose
+  and order; they wait in cities and inns, or show only in dungeons.
+- Food by itself: while you are not Well Fed and no food of your list is in the bags, the one you ate last is offered,
+  else the best one for your class and level (WoW Forever's Nutritious Food too). Gone as a fight starts.
+- Food and drinks come last, on the screen and for the one key, wherever they are on your list. While you eat or drink the
+  key casts nothing and says so: any cast would have you stand up.
+- Who has what: a table of your group and its buffs with the time left, the last ones seen while the game hides them.
+- WoW Forever: a camp's buff at least as strong as yours is not offered over; a cast the game refuses as weaker or too
+  high for its target is not offered again for 10 minutes; someone behind a wall is left out for 5 seconds. In battlegrounds, where buffs are hidden from addons, only
+  what is certain is offered.
+- WoW Forever's scrolls that imbue a weapon are told apart from elixirs and oils: each is offered only while the weapon you
+  hold takes it and has no imbue.
+- Four layouts for your buttons and for the group's, picked on the window's Look tab or in Edit Mode: a row, a column, a
+  list (icon, name and what is wrong: missing, the time left, how many miss it) and "next first" (the buff the one key
+  casts next big and with its name, the rest small beside it). Each has its own place; a column and a list start beside
+  your character.
+- Two skins: the game's bag buttons, and the icons and bars of the game's Cooldown Manager.
+- Moving with Alt + drag or in the game's Edit Mode, each with its own size and a place for each Edit Mode layout.
+- Settings are each character's own. English and Turkish.

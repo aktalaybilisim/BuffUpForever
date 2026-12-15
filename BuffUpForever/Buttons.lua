@@ -1,0 +1,1540 @@
+local ADDON, ns = ...
+
+-- What is on the screen: your own missing buffs as buttons (nothing around them, hidden while none is missing), your
+-- party's as small icons beside each one's party frame, a raid's on one button for each buff with how many miss it, and
+-- the hidden button the one key presses. All of them cast on a click: secure buttons. In a fight the game lets none of
+-- them change, come or go (only fade), so they stay as they were when it started and are laid out when it ends. A buff
+-- that goes in a fight (Ice Barrier) comes among yours as one starts and stays until it ends, with its cooldown; that
+-- over, the buffs it gave you show there, big.
+local Buttons = {}
+ns.Buttons = Buttons
+
+local Core, Parser, T, L, secret = ns.Core, ns.Parser, ns.T, ns.L, ns.secret
+local db
+local GetTime = GetTime
+
+local SIZE, GAP, EDGE, NAME_H = 36, 5, 2, 12 -- EDGE: room around a bar's buttons (nothing drawn there: the mover's)
+local LIST_S, LIST_W, LIST_GAP, STRIP_H = 26, 190, 3, 18 -- a list's rows: icon, width, between two, the strip's height
+local BIG, SMALL, SMALL_GAP, BESIDE = 52, 22, 4, 7 -- "next first": the next one's icon, the others', what is between them
+local PS, PGAP = 20, 2                        -- a party member's icons
+local DIM, FAR = 0.35, 0.45                   -- on its unit by now (in a fight); out of reach
+local GREEN, GREY, ORANGE = { 0.4, 1, 0.4 }, { 0.7, 0.7, 0.7 }, { 1, 0.6, 0.2 }
+local GOLD, WHITE, PALE = { 1, 0.82, 0 }, { 1, 1, 1 }, { 1, 0.85, 0.54 }
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+local mine, group  -- the two bars
+local rows = {}    -- [1..4]: the icons beside party1..party4's frame
+local nextButton   -- what the one key presses
+local queued = false
+local editMode     -- the game's Edit Mode is open
+local inFight = false
+
+local function locked() return InCombatLockdown() and true or false end
+
+-- ---------------------------------------------------------------------------------------------
+-- The skins. "game": WoW Forever's own slot (the bag bar's frame, else the action bars'), the old quick slot look on a
+-- client without it. "cooldown": the icons of the game's own Cooldown Manager.
+
+local COOL = { mask = "UI-HUD-CoolDownManager-Mask", over = "UI-HUD-CoolDownManager-IconOverlay", bar = "UI-HUD-CoolDownManager-Bar-BG",
+	swipe = "Interface\\HUD\\UI-HUD-CoolDownManager-Icon-Swipe" }
+
+local function atlasExists(name)
+	if not (C_Texture and C_Texture.GetAtlasInfo) then return false end
+	local ok, info = pcall(C_Texture.GetAtlasInfo, name)
+	return ok and info ~= nil
+end
+
+local function setAtlas(tex, atlas)
+	return atlas ~= nil and tex.SetAtlas ~= nil and pcall(tex.SetAtlas, tex, atlas) == true
+end
+
+local PARTS = { slot = "UI-HUD-ActionBar-IconFrame-Slot", over = "UI-HUD-ActionBar-IconFrame-Mouseover",
+	mask = "UI-HUD-ActionBar-IconFrame-Mask" }
+local skin -- { atlas, w, h, dx, dy (shares of the button), slot, over, mask }; false: none
+
+local function copySlotFrame(name)
+	local src = _G[name]
+	local tex = src and src.GetNormalTexture and src:GetNormalTexture()
+	local atlas = tex and tex.GetAtlas and tex:GetAtlas()
+	if type(atlas) ~= "string" or atlas == "" then return nil end
+	local bw, bh = src:GetSize()
+	local w, h = tex:GetSize()
+	if not (type(bw) == "number" and bw > 0 and type(bh) == "number" and bh > 0 and type(w) == "number" and w > 0) then return nil end
+	if w / bw > 2.5 or w / bw < 0.8 then return nil end
+	local dx, dy = 0, 0
+	local cx, cy = src:GetCenter()
+	local tx, ty = tex:GetCenter()
+	if cx and tx then dx, dy = (tx - cx) / bw, (ty - cy) / bh end
+	return { atlas = atlas, w = w / bw, h = (h or w) / bh, dx = dx, dy = dy }
+end
+
+local function findSkin()
+	if skin == nil then
+		skin = copySlotFrame("CharacterBag0Slot") or copySlotFrame("MainMenuBarBackpackButton") or false
+		if not skin and atlasExists("UI-HUD-ActionBar-IconFrame") then
+			skin = { atlas = "UI-HUD-ActionBar-IconFrame", w = 1, h = 1, dx = 0, dy = 0 }
+		end
+		if skin then
+			for k, atlas in pairs(PARTS) do
+				if atlasExists(atlas) then skin[k] = atlas end
+			end
+		end
+	end
+	return skin or nil
+end
+
+local function fontString(parent, object, justify)
+	local f = parent:CreateFontString(nil, "OVERLAY")
+	f:SetFontObject(object)
+	f:SetJustifyH(justify or "LEFT")
+	return f
+end
+
+-- The skins this client has: { key, its name }
+function Buttons.skins()
+	local out = { { "game", L("Oyun", "Game") } }
+	if atlasExists(COOL.mask) and atlasExists(COOL.over) then out[2] = { "cooldown", "Cooldown" } end
+	return out
+end
+function Buttons.skinNow()
+	local has = Buttons.skins()[2]
+	return has and db.skin == has[1] and has[1] or "game"
+end
+
+local function newCooldown(b, numbersOnly)
+	local cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+	cd:SetAllPoints(b.icon)
+	if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+	if cd.EnableMouse then cd:EnableMouse(false) end
+	if numbersOnly then
+		if cd.SetDrawSwipe then cd:SetDrawSwipe(false) end
+		if cd.SetDrawBling then cd:SetDrawBling(false) end
+		if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(false) end
+	end
+	return cd
+end
+
+-- The game's countdown numbers, small enough for a small icon (then false when the client does not let us: none there)
+local function smallNumbers(cd, small)
+	if not cd.numbers then
+		if not small then return true end
+		local f = cd.GetCountdownFontString and cd:GetCountdownFontString()
+		local path, size, flags
+		if f and f.GetFont then path, size, flags = f:GetFont() end
+		if type(path) ~= "string" or type(size) ~= "number" then return false end
+		cd.numbers = { f, path, size, flags }
+	end
+	local n = cd.numbers
+	if cd.small ~= small then
+		cd.small = small
+		n[1]:SetFont(n[2], small and math.min(n[3], 11) or n[3], n[4])
+	end
+	return true
+end
+
+-- Cut the corners of a texture with the button's mask, or not
+local function masked(b, tex, on)
+	if (b.cut[tex] or false) == on then return end
+	b.cut[tex] = on
+	if on then tex:AddMaskTexture(b.mask) else tex:RemoveMaskTexture(b.mask) end
+end
+
+-- The textures of a button; b.box is the square its icon fills
+local function regions(b)
+	b.cut = {}
+	b.bg = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints(b.box)
+	b.frame = b:CreateTexture(nil, "OVERLAY", nil, -2)
+	b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+	b.hl:SetBlendMode("ADD")
+	b.hl:SetAllPoints(b.icon)
+end
+
+-- Puts a skin on them, the icon `size` px. Nothing a fight protects: it may change in one.
+local function dress(b, size, skinName)
+	if b.skin == skinName and b.size == size then return end
+	b.skin, b.size = skinName, size
+	local cool = skinName == "cooldown"
+	local s = not cool and not b.plain and findSkin() or nil
+	if b.box ~= b then b.box:SetSize(size, size) end
+
+	local mask = cool and COOL.mask or s and s.mask
+	if mask and not b.mask and b.CreateMaskTexture then
+		b.mask = b:CreateMaskTexture()
+		if b.mask then b.mask:SetAllPoints(b.icon) end
+	end
+	local cut = mask ~= nil and b.mask ~= nil and setAtlas(b.mask, mask)
+	if b.mask then
+		masked(b, b.icon, cut)
+		masked(b, b.hl, cut and cool)
+	end
+	local c = cut and 0 or 0.07
+	b.icon:SetTexCoord(c, 1 - c, c, 1 - c)
+
+	b.bg:ClearAllPoints()
+	b.bg:SetShown(not cool)
+	if s then
+		b.bg:SetAllPoints(b.box)
+		if not setAtlas(b.bg, s.slot) then b.bg:SetColorTexture(0.06, 0.05, 0.04, 1) end
+	else
+		b.bg:SetPoint("TOPLEFT", b.box, "TOPLEFT", -1, 1)
+		b.bg:SetPoint("BOTTOMRIGHT", b.box, "BOTTOMRIGHT", 1, -1)
+		b.bg:SetColorTexture(0, 0, 0, b.plain and 0.85 or 1)
+	end
+
+	b.frame:ClearAllPoints()
+	b.frame:SetShown(cool or s ~= nil)
+	if cool then -- (its art reaches over the icon by these shares in the game)
+		setAtlas(b.frame, COOL.over)
+		local dx, dy = math.floor(size * (size >= 50 and 0.18 or 0.2) + 0.5), math.floor(size * (size >= 50 and 0.16 or 0.17) + 0.5)
+		b.frame:SetPoint("TOPLEFT", b.box, "TOPLEFT", -dx, dy)
+		b.frame:SetPoint("BOTTOMRIGHT", b.box, "BOTTOMRIGHT", dx, -dy)
+	elseif s then
+		setAtlas(b.frame, s.atlas)
+		b.frame:SetPoint("CENTER", b.box, "CENTER", s.dx * size, s.dy * size)
+		b.frame:SetSize(s.w * size, s.h * size)
+	end
+
+	if cool or b.plain then
+		b.hl:SetColorTexture(1, 1, 1, cool and 0.18 or 0.25)
+	elseif not (s and setAtlas(b.hl, s.over)) then
+		b.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+	end
+
+	if b.cd and b.cd.SetSwipeTexture and (cool or b.cd.cool) then
+		b.cd.cool = cool
+		b.cd:SetSwipeTexture(cool and COOL.swipe or "Interface\\Buttons\\WHITE8X8")
+		b.cd:SetSwipeColor(0, 0, 0, 0.7)
+	end
+
+	if b.strip then
+		local t = b.strip
+		local art = cool and atlasExists(COOL.bar)
+		t:ClearAllPoints()
+		if art and setAtlas(t, COOL.bar) then -- (the Cooldown Manager's bars: their art has a shadow around it)
+			t:SetPoint("TOPLEFT", b.box, "RIGHT", 0, STRIP_H / 2 + 2)
+			t:SetPoint("BOTTOMRIGHT", b, "RIGHT", 3, -STRIP_H / 2 - 6)
+		else
+			t:SetColorTexture(0.055, 0.04, 0.025, 0.82)
+			t:SetPoint("TOPLEFT", b.box, "CENTER", 0, STRIP_H / 2)
+			t:SetPoint("BOTTOMRIGHT", b, "RIGHT", 0, -STRIP_H / 2)
+		end
+		for _, e in ipairs(b.edges) do e:SetShown(b.kind == "list" and not cool) end
+	end
+end
+
+-- An icon in a skin, to look at (the window's choice of one)
+function Buttons.sample(parent, size, skinName, icon)
+	local b = CreateFrame("Frame", nil, parent)
+	b:SetSize(size, size)
+	b.box = b
+	regions(b)
+	b.icon:SetTexture(icon or QUESTION)
+	dress(b, size, skinName)
+	return b
+end
+
+-- What a button is: one of a "row" or a "column", a row of the "list", and where the next one comes first the "big" one
+-- and the "small" ones. Out of combat.
+local ICON = { row = SIZE, column = SIZE, list = LIST_S, big = BIG, small = SMALL }
+local function shape(b, kind)
+	if b.kind == kind then return end
+	b.kind = kind
+	local list, words = kind == "list", kind == "list" or kind == "big"
+	b:SetSize(list and LIST_W or ICON[kind], ICON[kind])
+	b.size = nil
+	dress(b, ICON[kind], Buttons.skinNow())
+	b.strip:SetShown(list)
+	for _, e in ipairs(b.edges) do e:SetShown(list and b.skin == "game") end
+	-- the word by it (which hand, "Group"): under it in a row, to its right in a column
+	b.label:SetShown(kind == "row" or kind == "column")
+	b.label:ClearAllPoints()
+	b.label:SetJustifyH(kind == "column" and "LEFT" or "CENTER")
+	b.label:SetWidth(kind == "column" and 70 or SIZE + GAP)
+	if kind == "column" then b.label:SetPoint("LEFT", b, "RIGHT", 5, 0) else b.label:SetPoint("TOP", b, "BOTTOM", 0, -1) end
+	-- its name, and in a list what is wrong with it
+	b.name:SetShown(words)
+	b.state:SetShown(list)
+	b.name:ClearAllPoints()
+	b.name:SetFontObject(list and GameFontHighlightSmall or GameFontHighlight)
+	b.name:SetJustifyH("LEFT")
+	if list then
+		b.name:SetPoint("LEFT", b.box, "RIGHT", 7, 0)
+		b.name:SetPoint("RIGHT", b.state, "LEFT", -6, 0)
+	else
+		b.name:SetPoint("TOPLEFT", b.box, "TOPRIGHT", BESIDE, -5)
+		b.name:SetWidth(190)
+	end
+	b.count:SetFontObject(kind == "small" and NumberFontNormalSmall or NumberFontNormal)
+	b.count:SetJustifyH(kind == "small" and "CENTER" or "RIGHT")
+	b.count:ClearAllPoints()
+	if kind == "small" then b.count:SetPoint("BOTTOM", b.box, "BOTTOM", 0, 0) else b.count:SetPoint("BOTTOMRIGHT", b.box, "BOTTOMRIGHT", -2, 2) end
+end
+
+-- A button of a bar
+local function makeButton(name, parent)
+	local b = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+	-- both edges: the game acts on the one its "cast on key down" option picks; our own handlers act on the up one
+	b:RegisterForClicks("AnyUp", "AnyDown")
+	b.box = CreateFrame("Frame", nil, b)
+	b.box:SetPoint("LEFT", b, "LEFT", 0, 0)
+	b.box:EnableMouse(false)
+	regions(b)
+	-- a list's: the dark strip behind the words, with the game skin's bronze lines
+	b.strip = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+	b.edges = {}
+	for i, e in ipairs({ { "TOP", 0.56, 0.46, 0.25 }, { "BOTTOM", 0.36, 0.28, 0.14 } }) do
+		local t = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+		t:SetColorTexture(e[2], e[3], e[4], 1)
+		t:SetHeight(1)
+		t:SetPoint(e[1] .. "LEFT", b.strip, e[1] .. "LEFT", 0, 0)
+		t:SetPoint(e[1] .. "RIGHT", b.strip, e[1] .. "RIGHT", 0, 0)
+		b.edges[i] = t
+	end
+	b.cd = newCooldown(b)
+	b.time = newCooldown(b, true) -- how long a buff about to end still lasts, in the game's countdown numbers
+	local over = CreateFrame("Frame", nil, b)
+	over:SetAllPoints(b)
+	over:SetFrameLevel((b:GetFrameLevel() or 1) + 4)
+	over:EnableMouse(false)
+	b.count = fontString(over, NumberFontNormal, "RIGHT")
+	b.key = fontString(over, NumberFontNormalSmall or NumberFontNormal, "RIGHT")
+	b.key:SetPoint("TOPRIGHT", b.box, "TOPRIGHT", -2, -3)
+	b.label = fontString(over, GameFontHighlightSmall, "CENTER")
+	b.name = fontString(over, GameFontHighlightSmall, "LEFT")
+	b.state = fontString(over, GameFontHighlightSmall, "RIGHT")
+	b.state:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+	for _, f in ipairs({ b.label, b.name, b.state }) do if f.SetWordWrap then f:SetWordWrap(false) end end
+	shape(b, "row")
+	b:SetAttribute("shift-type2", "") -- Shift + right click is ours: it stops tracking
+	b:Hide()
+	return b
+end
+
+-- An icon beside a party frame: like the game's own small buff icons.
+local function makeIcon(name)
+	local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+	b:SetSize(PS, PS)
+	b:RegisterForClicks("AnyUp", "AnyDown")
+	b.box, b.plain = b, true
+	regions(b)
+	dress(b, PS, Buttons.skinNow())
+	b.small = fontString(b, NumberFontNormalSmall or NumberFontNormal, "CENTER") -- the minutes a buff about to end still lasts
+	b.small:SetPoint("BOTTOM", b, "BOTTOM", 0, 0)
+	b:SetAttribute("shift-type2", "")
+	b:Hide()
+	return b
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- What a button does (out of combat only). "*": with any modifier held ("type1" alone is a plain click only, and the
+-- one key may be bound with Shift, Ctrl or Alt).
+
+local ATTRS = { "*type1", "*spell1", "*item1", "*unit1", "*target-slot1", "*type2", "*spell2", "*unit2" }
+local function assign(b, need)
+	local sig = need and table.concat({ tostring(need.item), tostring(need.castID or need.cast), tostring(need.on or need.unit), tostring(need.slot),
+		tostring(need.other) }, "|") or ""
+	if b.sig == sig then return end
+	b.sig = sig
+	for _, a in ipairs(ATTRS) do b:SetAttribute(a, nil) end
+	if not need or need.idle then return end
+	if need.item then
+		b:SetAttribute("*type1", "item")
+		b:SetAttribute("*item1", "item:" .. need.item)
+		if need.slot then b:SetAttribute("*target-slot1", need.slot) else b:SetAttribute("*unit1", "player") end
+		return
+	end
+	b:SetAttribute("*type1", "spell")
+	b:SetAttribute("*spell1", need.castID or need.cast)
+	b:SetAttribute("*unit1", need.on or need.unit or "player")
+	if need.weapon then b:SetAttribute("*target-slot1", 16) end -- (an imbue, should the game ask which weapon)
+	if need.other then
+		b:SetAttribute("*type2", "spell")
+		b:SetAttribute("*spell2", need.other)
+		b:SetAttribute("*unit2", "player")
+	end
+end
+
+local function clear(cd)
+	if cd.Clear then cd:Clear() else cd:SetCooldown(0, 0) end
+end
+
+local function gameNumbers()
+	if not GetCVar then return false end
+	local ok, v = pcall(GetCVar, "countdownForCooldowns")
+	return ok and (v == "1" or v == 1 or v == true)
+end
+
+-- The cooldown of what it casts. Hidden from addons in a fight (WoW Forever): the game's duration object instead.
+local function showCooldown(b)
+	local need = b.need
+	if not need or not b.cd then return end
+	if need.idle then return clear(b.cd) end
+	local start, dur, hidden
+	if need.item then start, dur = Core.itemCooldown(need.item) else start, dur, hidden = Core.spellCooldown(need.spell) end
+	local fits = smallNumbers(b.cd, b.size < SIZE)
+	if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not (fits and gameNumbers())) end
+	if hidden then
+		local d = Core.spellCooldownDuration(need.spell)
+		if d and b.cd.SetCooldownFromDurationObject then pcall(b.cd.SetCooldownFromDurationObject, b.cd, d, true) end
+	elseif type(start) == "number" and type(dur) == "number" and start > 0 and dur > 1.6 then
+		b.cd:SetCooldown(start, dur)
+	else
+		clear(b.cd)
+	end
+end
+
+-- Which hand it goes on, or that it is the group version
+local function labelOf(need)
+	if need.group then return L("Grup", "Group") end
+	if need.kind == "weapon" and Core.offHandWeapon() then return need.slot == 17 and L("Yan el", "Off hand") or L("Ana el", "Main") end
+	return ""
+end
+
+-- A list's word for what is wrong, and its color. on: its buff is on you by now (in a fight); nil: not known
+local function stateOf(need, on)
+	if on or (on == nil and need.combat and inFight) then return "", WHITE end
+	if need.far then return L("uzakta", "out of reach"), GREY end
+	if (need.missing or 0) > 0 then return L(need.missing .. " eksik", need.missing .. " missing"), PALE end
+	local left = need.exp and need.exp - GetTime() or 0
+	if left > 0 then return Parser.fmtTime(left), ORANGE end
+	if need.pet then return need.b.revive == need.spell and L("pet ölü", "pet is dead") or L("pet yok", "no pet"), PALE end
+	if need.lack then return L("çantada yok", "not in bags"), PALE end
+	if need.slot == 17 then return L("yan elde yok", "not on off hand"), PALE end
+	if need.slot or need.weapon then
+		return Core.offHandWeapon() and L("ana elde yok", "not on main hand") or L("silahta yok", "not on weapon"), PALE
+	end
+	return L("eksik", "missing"), PALE
+end
+
+-- How long the buff about to end still lasts: in the game's numbers on the icon (set again only when its end moves: an
+-- aura event comes many times a second), in a list's state, in minutes on a small icon
+local function showTime(b)
+	local need = b.need
+	local ends = need and b.kind ~= "list" and b.kind ~= "small" and need.exp or nil
+	if not (ends == b.ends or (ends and b.ends and math.abs(ends - b.ends) < 0.5)) then
+		b.ends = ends
+		if ends then b.time:SetCooldown(GetTime(), math.max(0.1, ends - GetTime())) else clear(b.time) end
+	end
+	if not need then return end
+	if b.kind == "list" then
+		local s, c = stateOf(need, b.on)
+		b.state:SetText(T(s))
+		b.state:SetTextColor(c[1], c[2], c[3])
+		b.count:SetText("")
+	elseif b.kind == "small" and not need.number then
+		b.count:SetText(need.exp and Parser.fmtTime(need.exp - GetTime()):gsub(":%d+$", "m") or "")
+	else
+		b.count:SetText(need.number and tostring(need.number) or "")
+	end
+end
+
+-- The one key's name on the button it presses next ("": not this one); in a list that one's name is gold
+local function showKey(b, label)
+	local on = label ~= ""
+	b.key:SetText((b.kind == "list" or b.kind == "small") and "" or label)
+	local c = on and b.kind == "list" and GOLD or WHITE
+	b.name:SetTextColor(c[1], c[2], c[3])
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Tooltips
+
+local function line(s, c)
+	c = c or { 1, 1, 1 }
+	GameTooltip:AddLine(T(s), c[1], c[2], c[3], true)
+end
+
+local function colored(m)
+	local name = m.me and L("sen", "you") or m.name or m.unit
+	local c = (C_ClassColor and C_ClassColor.GetClassColor and m.class and Core.ask(C_ClassColor.GetClassColor, m.class))
+		or (RAID_CLASS_COLORS and m.class and RAID_CLASS_COLORS[m.class])
+	if type(c) == "table" and c.r then
+		return string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5), name)
+	end
+	return name
+end
+Buttons.colored = colored
+
+local function lasts(left)
+	return L("Bitmesine ", "Ends in ") .. Parser.fmtTime(left) .. L(" var", "")
+end
+
+local function footer(need, bar)
+	if need.blessing then line(L("Hangi sınıfa hangi blessing: /bu", "Which blessing for each class: /bu"), GREY) end
+	if need.auto then
+		line(L("Shift + sağ tık: yemek kendiliğinden çıkmasın", "Shift + right click: no food by itself"), GREY)
+	elseif need.item then
+		line(L("Shift + sağ tık: bu eşyayı takip etme", "Shift + right click: stop tracking this item"), GREY)
+	elseif need.lack then
+		line(L("Shift + sağ tık: bunu takip etme", "Shift + right click: stop tracking this"), GREY)
+	else
+		line(L("Shift + sağ tık: bu buff'ı takip etme", "Shift + right click: stop tracking this buff"), GREY)
+	end
+	if bar and not db.locked then line(L("Alt + sürükle: düğmeleri taşı", "Alt + drag: move the buttons"), { 0.5, 0.5, 0.5 }) end
+end
+
+local function groupLine(need)
+	local s = L("Sol tık: grup buff'ı", "Left click: the group version")
+	if need.reagent then s = s .. " (" .. (Core.itemInfo(need.reagent) or "?") .. ": " .. Core.count(need.reagent) .. ")" end
+	line(s, GREEN)
+end
+
+local function mineTip(b)
+	local need = b.need
+	if not need then return end
+	GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(need.title or need.cast or need.name or "?", 1, 0.82, 0)
+	if need.lack then
+		line(L("Çantanda yok", "Not in your bags"))
+	elseif need.combat then
+		line(L("Savaşta hep burada, savaş bitene kadar", "Always here in a fight, until it ends"))
+	elseif need.left and need.exp then
+		line(lasts(need.exp - GetTime()))
+	elseif need.pet then
+		line(need.b.revive == need.spell and L("Petin ölü", "Your pet is dead") or L("Petin yok", "You have no pet"))
+	elseif need.slot or need.weapon then
+		line((need.slot == 17) and L("Yan elinde eksik", "Missing on your off hand") or L("Ana elinde eksik", "Missing on your main hand"))
+	else
+		line(L("Sende eksik", "Missing on you"))
+	end
+	if need.idle then
+		line(need.name .. L(" için gerekir; reagent satıcısında bulunur", " needs it; reagent vendors sell it"), GREY)
+	elseif need.make then
+		line(L("Sol tık: yap (", "Left click: make it (") .. need.name .. ")", GREEN)
+	elseif need.item then
+		line(L("Sol tık: kullan (çantada ", "Left click: use it (") .. Core.count(need.item) .. L(")", " in your bags)"), GREEN)
+	elseif need.group then
+		groupLine(need)
+	else
+		line(need.pet and L("Sol tık: çağır", "Left click: cast it") or L("Sol tık: kendine at", "Left click: cast it on you"), GREEN)
+	end
+	if need.other then line(L("Sağ tık: ", "Right click: ") .. need.other, GREEN) end
+	footer(need, true)
+	GameTooltip:Show()
+end
+
+local function partyTip(b)
+	local need = b.need
+	local m = need and Core.memberOf(b.unit)
+	if not m then return end
+	GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(need.cast or need.name or "?", 1, 0.82, 0)
+	line((need.left and need.exp) and (colored(m) .. ": " .. lasts(need.exp - GetTime())) or (L("Eksik: ", "Missing on: ") .. colored(m)))
+	if need.far then
+		line(L("Menzil dışında", "Out of reach"), ORANGE)
+	elseif need.group then
+		groupLine(need)
+	else
+		line(L("Sol tık: at", "Left click: cast it"), GREEN)
+	end
+	footer(need)
+	GameTooltip:Show()
+end
+
+local function groupTip(b)
+	local need = b.need
+	if not need then return end
+	GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(need.name or "?", 1, 0.82, 0)
+	local missing, ending = {}, {}
+	for _, en in ipairs(b.entries or {}) do
+		local s = colored(en.m) .. (en.far and L(" (uzakta)", " (out of reach)") or "")
+		if en.left then ending[#ending + 1] = s .. " " .. Parser.fmtTime(en.exp - GetTime()) else missing[#missing + 1] = s end
+	end
+	local function names(title, list)
+		if #list == 0 then return end
+		local more = #list - 12
+		line(title .. " (" .. #list .. "): " .. table.concat(list, ", ", 1, math.min(#list, 12)) .. (more > 0 and " +" .. more or ""))
+	end
+	names(L("Eksik", "Missing on"), missing)
+	names(L("Bitmek üzere", "About to end on"), ending)
+	if need.far then
+		line(L("Menzilde kimse yok", "Nobody within reach"), ORANGE)
+	elseif need.group then
+		groupLine(need)
+	else
+		local m = Core.memberOf(need.on)
+		line(L("Sol tık: at (", "Left click: cast it on ") .. (m and colored(m) or "?") .. L(")", ""), GREEN)
+	end
+	footer(need, true)
+	GameTooltip:Show()
+end
+
+-- Shift + right click: that buff or item is not tracked any more.
+function Buttons.untrack(need)
+	if need.auto then
+		db.autoFood = false
+		Core.Print(L("Yemek artık kendiliğinden çıkmaz (geri: /bu > Eşyalar)", "Food no longer shows by itself (back: /bu > Items)"))
+	elseif need.item then
+		Core.Print(L("Artık takip edilmiyor: ", "No longer tracked: ") .. (need.name or "?") .. L(" (geri: /bu > Eşyalar)", " (back: /bu > Items)"))
+		Core.removeItem(need.item)
+	else
+		db.track[need.key] = false
+		Core.Print(L("Artık takip edilmiyor: ", "No longer tracked: ") .. (need.b and need.b.label and Core.buffLabel(need.b) or need.name or "?")
+			.. L(" (geri: /bu > Buff'lar)", " (back: /bu > Buffs)"))
+	end
+	GameTooltip:Hide()
+	Buttons.queue()
+	ns.Window.refresh()
+end
+
+local function onClick(b, button, down)
+	if b.need and button == "RightButton" and IsShiftKeyDown() and not down and not locked() then Buttons.untrack(b.need) end
+end
+
+local function wire(b, tip)
+	b.tip = tip
+	b:SetScript("OnEnter", tip)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	b:HookScript("OnClick", onClick)
+	b:SetScript("PreClick", function(self, button) -- (before the cast: the game may refuse it at once)
+		if button == "LeftButton" and self.need then Core.tried(self.need, self.unit or self.need.unit) end
+	end)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Where the bars are: for this character, and for each of its Edit Mode layouts.
+
+-- The layouts. Each has a place of its own: ENDING is what its key in db.places ends with.
+Buttons.LAYOUTS = { "row", "column", "list", "next" }
+local ENDING = { row = "", column = "V", list = "L", next = "N" }
+function Buttons.layoutName(way)
+	return way == "column" and L("Sütun", "Column") or way == "list" and L("Liste", "List") or way == "next" and L("Sıradaki", "Next first")
+		or L("Sıra", "Row")
+end
+
+-- A bar's first place (until you move it): point and offsets in UIParent's units, and an x in its own. A row and "next
+-- first" are over the action bars (there the big one in the middle); a column and a list beside your character (yours
+-- left, the group's right), not over it.
+local NEXT_W = EDGE * 2 + BIG + BESIDE + 5 * (SMALL + SMALL_GAP) - SMALL_GAP
+local FIRST = {
+	mine = { "BOTTOM", 0, 310 }, group = { "BOTTOM", 0, 376 }, mineV = { "CENTER", -190, 0 }, groupV = { "CENTER", 190, 0 },
+	mineL = { "CENTER", -200, 0 }, groupL = { "CENTER", 200, 0 },
+	mineN = { "BOTTOM", 0, 310, (NEXT_W - BIG) / 2 - EDGE }, groupN = { "BOTTOM", 0, 386, (NEXT_W - BIG) / 2 - EDGE },
+}
+local SCALE = { mine = "scale", group = "groupScale" }
+local LAYOUT = { mine = "layout", group = "groupLayout" }
+
+function Buttons.layoutOf(key)
+	local way = db[LAYOUT[key]]
+	return ENDING[way] and way or "row"
+end
+function Buttons.setLayout(key, way)
+	db[LAYOUT[key]] = way
+	Buttons.place() -- (in a fight both wait for its end)
+	Buttons.layout()
+end
+
+local function placeKey(key) return key .. ENDING[Buttons.layoutOf(key)] end
+local function firstPlace(key, s)
+	local f = FIRST[placeKey(key)]
+	return f[1], f[2] / s + (f[4] or 0), f[3] / s
+end
+
+-- The action bar buttons' size on the screen, as a scale of ours
+local function actionScale()
+	local b, ui = _G.ActionButton1, UIParent
+	if b and b.GetWidth and b.GetEffectiveScale and ui.GetEffectiveScale then
+		local ok, w, es, us = pcall(function() return b:GetWidth(), b:GetEffectiveScale(), ui:GetEffectiveScale() end)
+		if ok and type(w) == "number" and type(es) == "number" and type(us) == "number" and w > 0 and es > 0 and us > 0 then
+			return w * es / us / SIZE
+		end
+	end
+	return 1
+end
+
+-- A bar's size as a share of the game's action bar buttons: 50% to 150% in steps of 5%
+function Buttons.share(key)
+	return math.floor((tonumber(db[SCALE[key]]) or 1) / actionScale() * 20 + 0.5) / 20
+end
+
+function Buttons.setShare(key, share)
+	if locked() then return end
+	share = math.max(0.5, math.min(1.5, math.floor((tonumber(share) or 1) * 20 + 0.5) / 20))
+	db[SCALE[key]] = share * actionScale()
+	Buttons.place()
+	Buttons.layout()
+end
+
+local function layoutName()
+	local lem = ns.LibEditMode
+	if not (lem and lem.GetActiveLayoutName) then return nil end
+	local ok, name = pcall(lem.GetActiveLayoutName, lem)
+	if ok and type(name) == "string" and name ~= "" then return name end
+end
+
+local function posOf(key)
+	key = placeKey(key)
+	local P, layout = db.places, layoutName()
+	local of = layout and type(P.layouts) == "table" and P.layouts[layout]
+	return type(of) == "table" and of[key] or P[key]
+end
+
+local function setPos(key, p, layout)
+	key = placeKey(key)
+	local P = db.places
+	layout = layout or layoutName()
+	if layout then
+		if type(P.layouts) ~= "table" then P.layouts = {} end
+		if type(P.layouts[layout]) ~= "table" then P.layouts[layout] = {} end
+		P.layouts[layout][key] = p
+	else
+		P[key] = p
+	end
+end
+
+local function placeBar(bar)
+	local key = bar.barKey
+	local s = tonumber(db[SCALE[key]]) or 1
+	bar:SetScale(s)
+	bar:ClearAllPoints()
+	local p = posOf(key)
+	local point, x, y = firstPlace(key, s)
+	if type(p) == "table" and p[1] then
+		bar:SetPoint(p[1], UIParent, p[2] or p[1], (tonumber(p[3]) or 0) / s, (tonumber(p[4]) or 0) / s)
+	else
+		bar:SetPoint(point, UIParent, point, x, y)
+	end
+	local d = bar.lemDefault -- (Edit Mode's Reset Position, in the bar's own units)
+	if d then d.point, d.x, d.y = point, x, y end
+end
+
+function Buttons.place()
+	if not mine or locked() then return end
+	placeBar(mine)
+	placeBar(group)
+end
+
+function Buttons.resetPlaces()
+	if db then db.places = {} end
+	Buttons.place()
+end
+
+-- Every character's places in layout `from`: copied to layout `to`, or moved there (nil: dropped).
+local function layoutPlaces(from, to, copy)
+	if type(from) ~= "string" then return end
+	for _, c in pairs(ns.root.chars) do
+		local all = type(c) == "table" and type(c.places) == "table" and c.places.layouts
+		local of = type(all) == "table" and all[from]
+		if type(of) == "table" then
+			if copy then
+				local new = {}
+				for k, p in pairs(of) do new[k] = { p[1], p[2], p[3], p[4] } end
+				if to then all[to] = new end
+			else
+				all[from] = nil
+				if to then all[to] = of end
+			end
+		end
+	end
+end
+
+-- Moving leaves nothing on the screen: hold Alt and a cover over the bar takes the mouse. In the game's Edit Mode the
+-- game's own box moves it (LibEditMode); without that the cover does it there, tinted and named. Never in a fight.
+local covers = {}
+
+local function stopMove(bar)
+	if not bar.moving then return end
+	bar.moving = nil
+	bar:StopMovingOrSizing()
+	if bar.SetUserPlaced then bar:SetUserPlaced(false) end -- its place is in our own settings
+	local p, _, rel, x, y = bar:GetPoint()
+	local s = bar:GetScale() or 1
+	setPos(bar.barKey, { p, rel, (x or 0) * s, (y or 0) * s })
+	Buttons.updateCovers()
+end
+
+function Buttons.updateCovers()
+	for _, c in ipairs(covers) do
+		local own = editMode and not c.bar.lem
+		local on = c.bar.moving or (not (editMode and c.bar.lem) and not locked() and (editMode or (IsAltKeyDown() and not db.locked)))
+		c.tint:SetShown(own and true or false)
+		c.name:SetShown(own and true or false)
+		c:SetShown(on and true or false)
+	end
+end
+
+local function buildCover(bar, name)
+	local c = CreateFrame("Button", nil, bar)
+	c.bar = bar
+	c:SetAllPoints(bar)
+	c:SetFrameLevel((bar:GetFrameLevel() or 1) + 50)
+	c:RegisterForDrag("LeftButton")
+	c:SetScript("OnDragStart", function()
+		if locked() or (db.locked and not editMode) then return end
+		bar:SetMovable(true)
+		bar:StartMoving()
+		bar.moving = true
+	end)
+	c:SetScript("OnDragStop", function() stopMove(bar) end)
+	local hl = c:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints(c)
+	hl:SetColorTexture(1, 0.82, 0.35, 0.14)
+	c.tint = c:CreateTexture(nil, "ARTWORK")
+	c.tint:SetAllPoints(c)
+	c.tint:SetColorTexture(0.25, 0.55, 1, 0.3)
+	c.name = fontString(c, GameFontHighlightSmall, "CENTER")
+	c.name:SetPoint("CENTER", c, "CENTER", 0, 0)
+	c.name:SetText(T(name))
+	c:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(T(name), 1, 0.82, 0)
+		line(L("Sürükle: taşı", "Drag: move them"))
+		GameTooltip:Show()
+	end)
+	c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- Alt let go while the game was not in front (Alt + Tab): the key-up never came
+	c:SetScript("OnUpdate", function(self)
+		if not bar.moving and (locked() or not (editMode or IsAltKeyDown())) then self:Hide() end
+	end)
+	c:Hide()
+	covers[#covers + 1] = c
+	bar.cover = c
+end
+
+local function addToEditMode(bar, name)
+	local lem = ns.LibEditMode
+	if not (lem and lem.AddFrame and lem.SettingType and EditModeManagerFrame) then return end
+	local key = bar.barKey
+	local point, x, y = firstPlace(key, tonumber(db[SCALE[key]]) or 1)
+	bar.lemDefault = { point = point, x = x, y = y }
+	local ways = {}
+	for i, way in ipairs(Buttons.LAYOUTS) do ways[i] = { text = T(Buttons.layoutName(way)), value = way } end
+	local ok, err = pcall(function()
+		lem:AddFrame(bar, function(_, layout, point, x, y)
+			if type(point) ~= "string" then return end
+			local k = bar:GetScale() or 1
+			setPos(key, { point, point, (x or 0) * k, (y or 0) * k }, layout)
+		end, bar.lemDefault, T(name))
+		bar.lem = true
+		lem:AddFrameSettings(bar, { {
+			kind = lem.SettingType.Dropdown,
+			name = T(L("Diziliş", "Layout")),
+			default = "row",
+			values = ways,
+			get = function() return Buttons.layoutOf(key) end,
+			set = function(_, v)
+				Buttons.setLayout(key, v)
+				ns.Window.refresh()
+			end,
+			disabled = locked,
+		}, {
+			kind = lem.SettingType.Slider,
+			name = T(L("Boyut", "Size")),
+			desc = T(L("Oyunun aksiyon barı düğmelerine göre", "As a share of the game's action bar buttons")),
+			default = math.floor(1 / actionScale() * 20 + 0.5) * 5,
+			minValue = 50,
+			maxValue = 150,
+			valueStep = 5,
+			formatter = function(v)
+				v = math.floor((tonumber(v) or 0) + 0.5)
+				return L("%" .. v, v .. "%")
+			end,
+			get = function() return math.floor(Buttons.share(key) * 100 + 0.5) end,
+			set = function(_, v) Buttons.setShare(key, (tonumber(v) or 100) / 100) end,
+			disabled = locked,
+		} })
+		lem:AddFrameSettingsButtons(bar, { {
+			text = T(L("Buff Up Forever ayarları", "Buff Up Forever settings")),
+			click = function() ns.Window.toggle(4) end,
+		} })
+	end)
+	if not ok then Core.report("Edit Mode", err) end
+end
+
+local function hookEditMode()
+	local lem = ns.LibEditMode
+	if lem and lem.RegisterCallback and EditModeManagerFrame then
+		local ok, err = pcall(function()
+			lem:RegisterCallback("layout", function() Buttons.place() end)
+			lem:RegisterCallback("create", function(name, _, source)
+				layoutPlaces(source, name, true)
+				Buttons.place()
+			end)
+			lem:RegisterCallback("rename", function(old, new) layoutPlaces(old, new) end)
+			lem:RegisterCallback("delete", function(name) layoutPlaces(name, nil) end)
+		end)
+		if not ok then Core.report("Edit Mode", err) end
+	end
+	if EventRegistry and EventRegistry.RegisterCallback then
+		EventRegistry:RegisterCallback("EditMode.Enter", function()
+			editMode = true
+			Buttons.updateCovers()
+			Buttons.layout() -- (an empty bar shows there too, to be moved)
+		end, Buttons)
+		EventRegistry:RegisterCallback("EditMode.Exit", function()
+			editMode = false
+			for _, c in ipairs(covers) do stopMove(c.bar) end
+			Buttons.updateCovers()
+			Buttons.layout()
+		end, Buttons)
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The bars
+
+-- Where the next one comes first: the one the key casts now (test), else the list's own first
+local function nextFirst(key, list, test)
+	if Buttons.layoutOf(key) ~= "next" then return list end
+	for i, need in ipairs(list) do
+		if i > 1 and test(need) then
+			local out = { need }
+			for _, other in ipairs(list) do if other ~= need then out[#out + 1] = other end end
+			return out
+		end
+	end
+	return list
+end
+
+-- Where the i-th button of a layout is, from the first one's corner
+local function cell(way, i)
+	if way == "column" then return 0, (i - 1) * (SIZE + GAP) end
+	if way == "list" then return 0, (i - 1) * (LIST_S + LIST_GAP) end
+	if way == "row" then return (i - 1) * (SIZE + GAP), 0 end
+	if i == 1 then return 0, 0 end
+	return BIG + BESIDE + (i - 2) * (SMALL + SMALL_GAP), BIG - SMALL
+end
+
+-- The buffs a fight spell gives you (Ice Barrier: its shield, and WoW Forever's Frigid Power), big, with the time left:
+-- at its button once the countdown there is over, at once while that button is not on the screen. WoW Forever hides your buffs from addons in a fight, but draws the ones
+-- an addon names (its aura container; it does not tell us which are on). Elsewhere, on Classic Era, they can be read.
+-- Nothing here takes the mouse: a click goes to the button under it.
+local shown -- { b = the spell's entry, host =, spots = { a place for each }, arts = { what is drawn there }, read =, castAt =, till = }
+
+local function art(parent)
+	local a = CreateFrame("Frame", nil, parent)
+	a:SetAllPoints(parent)
+	a:EnableMouse(false)
+	a.box = a
+	regions(a)
+	a.cd = newCooldown(a)
+	if a.cd.SetReverse then a.cd:SetReverse(true) end -- (darker as it runs out, like the game's own buffs)
+	if a.cd.SetDrawBling then a.cd:SetDrawBling(false) end -- (no flash as one ends)
+	if a.cd.SetHideCountdownNumbers then a.cd:SetHideCountdownNumbers(false) end
+	dress(a, BIG, Buttons.skinNow())
+	return a
+end
+
+local function buildShown()
+	local b
+	for _, entry in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do if entry.show then b = entry end end
+	if not b then return end
+	local host = CreateFrame("Frame", "BuffUpForeverShown", UIParent)
+	host:SetSize(BIG * 2 + GAP, BIG)
+	host:SetFrameStrata("MEDIUM")
+	host:SetFrameLevel((mine:GetFrameLevel() or 1) + 20) -- (over the buttons, under the cover that moves them)
+	host:EnableMouse(false)
+	host:SetAlpha(0) -- (faded, never hidden: the game's container keeps its auras up to date)
+	shown = { b = b, host = host, spots = {}, arts = {} }
+	Buttons.shown = shown
+	for i = 1, #b.show do
+		local spot = CreateFrame("Frame", nil, host)
+		spot:SetSize(BIG, BIG)
+		spot:SetPoint("LEFT", host, "LEFT", (i - 1) * (BIG + GAP), 0)
+		spot:EnableMouse(false)
+		shown.spots[i] = spot
+	end
+	if not Core.isForever() then
+		shown.read = true
+		return
+	end
+	local box
+	local ok, err = pcall(function()
+		box = CreateFrame("AuraContainer", nil, host, "CustomAuraContainerTemplate")
+		box:SetAllPoints(host)
+		box:SetUnit("player")
+		for i, ids in ipairs(b.show) do
+			local only = {}
+			for _, id in ipairs(ids) do only[id] = true end
+			box:AddAuraSlot("buff" .. i, "HELPFUL", { candidateFilters = { includeSpellIDs = only }, initializeFrame = function(f)
+				f:SetAllPoints(shown.spots[i]) -- (its own anchors cannot change in a fight: its place's do)
+				f:EnableMouse(false)
+				local a = art(f)
+				f:SetIcon(a.icon)
+				f:SetDurationCooldown(a.cd)
+				shown.arts[i] = a
+			end })
+		end
+	end)
+	if ok and #shown.arts == #b.show then return end
+	-- a client without it: what can be read (out of a fight), and what your casts tell
+	Core.log("no aura container: " .. tostring(err))
+	if box then pcall(box.Hide, box) end
+	shown.arts, shown.read = {}, true
+end
+
+-- Their place: at the spell's button when that is the last one (in a fight it is), else after the last one. "Next
+-- first" has the next one big in the middle and the rest to its right: there they go to its left.
+local function placeShown(way, list)
+	if not shown then return end
+	local n, at = math.min(#list, #mine.buttons), nil
+	for i = 1, n do if list[i].key == shown.b.key then at = i end end
+	local host, one, two = shown.host, shown.spots[1], shown.spots[2]
+	host:SetScale(mine:GetScale() or 1)
+	host:ClearAllPoints()
+	if two then two:ClearAllPoints() end
+	if way == "next" then
+		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE - (n > 0 and at ~= 1 and BIG + BESIDE or 0), -EDGE)
+		if two then two:SetPoint("RIGHT", one, "LEFT", -BESIDE, 0) end
+		return
+	end
+	if at ~= n then at = nil end
+	local x, y = cell(way, at or n + 1)
+	if way == "list" and at then y = y + LIST_S + LIST_GAP end -- (under its row: the row has its name)
+	if way == "row" then y = y - (BIG - SIZE) / 2 end
+	host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x, -(EDGE + y))
+	if two then two:SetPoint("LEFT", one, "RIGHT", GAP, 0) end
+end
+
+-- When the spell's cooldown is over (shown.till). Not the global one, nor a lockout (you were interrupted): those hide
+-- nothing. Where the numbers are hidden your own cast tells, and the game that it is on none at all.
+local function readCooldown(spell)
+	local now = GetTime()
+	if shown.castAt and now - shown.castAt < 1 then return end -- (the game's word may still be the one before the cast)
+	local start, dur, hidden, active = Core.spellCooldown(spell)
+	if not hidden then
+		shown.till = type(start) == "number" and type(dur) == "number" and dur > shown.b.cooldown / 2 and start + dur or 0
+	elseif secret(active) or type(active) ~= "boolean" then
+		shown.till = shown.till or 0
+	elseif not active then
+		shown.till = 0
+	elseif not shown.till then
+		shown.till = now + shown.b.cooldown -- (a /reload in a battleground: when it began is not known)
+	end
+end
+
+-- On or not, now. It may change in a fight: nothing here is secure. (Not missing but on you: also where your buttons are
+-- off, in a city or an inn.)
+local function showShown()
+	if not shown then return end
+	local spell = db.mine and Core.wanted(shown.b) and Core.buffSpell(shown.b)
+	if spell then readCooldown(spell) end
+	local counts = false -- (its button is there, with the countdown)
+	for _, b in ipairs(mine.buttons) do if b.need and b.need.key == shown.b.key and b:IsVisible() then counts = true end end
+	shown.cooling = counts and GetTime() < (shown.till or 0)
+	local quiet = not locked() and Buttons.last and Buttons.last.quiet
+	local on = spell and not shown.cooling and not editMode and (not quiet or quiet == "resting")
+	shown.host:SetAlpha(on and 1 or 0)
+	if not shown.read then return end
+	local me = Core.group()[1]
+	for i, ids in ipairs(shown.b.show) do
+		local e = on and Core.find(me, Core.namesOf("show." .. shown.b.key .. i, ids), true)
+		local left = e and Core.leftOf(e)
+		local a = shown.arts[i]
+		if left and left > 0 and type(e.dur) == "number" and e.dur > 0 then
+			if not a then
+				a = art(shown.spots[i])
+				a.icon:SetTexture(Core.spellIcon(ids[1]) or QUESTION)
+				shown.arts[i] = a
+			end
+			if a.exp ~= e.exp then
+				a.exp = e.exp
+				a.cd:SetCooldown(e.exp - e.dur, e.dur)
+			end
+			a:Show()
+		elseif a then
+			a:Hide()
+		end
+	end
+end
+
+-- The skin on them. The game may keep an addon from its own aura frames while it hides the auras: then later.
+local function dressShown()
+	if not shown then return end
+	local now = Buttons.skinNow()
+	for _, a in pairs(shown.arts) do
+		if a.skin ~= now and not pcall(dress, a, BIG, now) then a.skin = nil end
+	end
+end
+
+-- The needs on a bar's buttons, in its layout; none: hidden. Out of combat.
+local function put(bar, list)
+	local way = Buttons.layoutOf(bar.barKey)
+	local n = 0
+	for i, b in ipairs(bar.buttons) do
+		local need = list[i]
+		b.need, b.on = need, nil
+		assign(b, need)
+		if need then
+			n = i
+			shape(b, way ~= "next" and way or i == 1 and "big" or "small")
+			b:ClearAllPoints()
+			local x, y = cell(way, i)
+			b:SetPoint("TOPLEFT", bar, "TOPLEFT", EDGE + x, -(EDGE + y))
+			local item = need.item or need.lack
+			b.icon:SetTexture((item and select(4, Core.itemInfo(item))) or Core.spellIcon(need.group or need.spell) or QUESTION)
+			b.icon:SetDesaturated(need.far and true or false)
+			b:SetAlpha(need.far and FAR or 1)
+			local label = labelOf(need)
+			b.label:SetText(T(label))
+			b.label:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+			b.name:SetText(T((need.title or need.cast or need.name or "?") .. (b.kind == "big" and label ~= "" and " |cff66ff66" .. label .. "|r" or "")))
+			showKey(b, "")
+			b:Show()
+			showCooldown(b)
+			showTime(b)
+			if GameTooltip:IsOwned(b) then b.tip(b) end
+		else
+			b.entries, b.unit = nil, nil
+			b:Hide()
+		end
+	end
+	bar.list = list
+	local cells = math.max(n, 1)
+	if way == "column" then
+		bar:SetSize(EDGE * 2 + SIZE, EDGE * 2 + cells * (SIZE + GAP) - GAP)
+	elseif way == "list" then
+		bar:SetSize(EDGE * 2 + LIST_W, EDGE * 2 + cells * (LIST_S + LIST_GAP) - LIST_GAP)
+	elseif way == "next" then -- (as wide for one as for many: the big one stays where it is)
+		bar:SetSize(NEXT_W, EDGE * 2 + BIG)
+	else
+		bar:SetSize(EDGE * 2 + cells * (SIZE + GAP) - GAP, EDGE * 2 + SIZE + NAME_H)
+	end
+	if bar == mine then placeShown(way, list) end
+	if n > 0 or (editMode and (bar.lem or bar.cover)) then return bar:Show() end
+	stopMove(bar) -- (the last one came while you were dragging: hidden, the drag would never end)
+	bar:Hide()
+end
+
+-- The chosen skin on every button, now (a fight does not stop it: only textures change)
+function Buttons.setSkin(name)
+	db.skin = name
+	if not mine then return end
+	local now = Buttons.skinNow()
+	for _, bar in ipairs({ mine, group }) do
+		for _, b in ipairs(bar.buttons) do dress(b, b.size, now) end
+	end
+	for _, row in ipairs(rows) do
+		for _, b in ipairs(row) do dress(b, b.size, now) end
+	end
+	dressShown()
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Your party's, beside their frames
+
+local FRAMES = {}
+for i = 1, 5 do FRAMES[#FRAMES + 1] = "CompactPartyFrameMember" .. i end
+for i = 1, 4 do FRAMES[#FRAMES + 1] = "PartyMemberFrame" .. i end
+for i = 1, 40 do FRAMES[#FRAMES + 1] = "CompactRaidFrame" .. i end
+for g = 1, 8 do
+	for m = 1, 5 do FRAMES[#FRAMES + 1] = "CompactRaidGroup" .. g .. "Member" .. m end
+end
+
+local function unitOf(f)
+	local u = f.unitToken -- (WoW Forever's party frame: steady; its unit is the pet while in a vehicle)
+	if type(u) ~= "string" or secret(u) then u = f.unit end
+	if (type(u) ~= "string" or secret(u)) and f.GetAttribute then u = f:GetAttribute("unit") end
+	if type(u) == "string" and not secret(u) then return u end
+end
+
+local function isFrameOf(f, unit)
+	if type(f) ~= "table" or not f.IsVisible then return false end
+	local ok, yes = pcall(function()
+		if not f:IsVisible() then return false end
+		local u = unitOf(f)
+		return u ~= nil and (u == unit or Core.ask(UnitIsUnit, u, unit) == true)
+	end)
+	return ok and yes == true
+end
+
+-- The game's frame of a party member now on the screen (its party frame, or the raid-style one). nil: none (hidden, or
+-- another addon's frames): that one's missing buffs go on the group's buttons.
+function Buttons.frameOf(unit)
+	for i = 1, 5 do
+		local f = _G[FRAMES[i]]
+		if f and isFrameOf(f, unit) then return f, true end
+	end
+	if type(PartyFrame) == "table" then
+		for i = 1, 4 do
+			local f = PartyFrame["MemberFrame" .. i]
+			if f and isFrameOf(f, unit) then return f end
+		end
+	end
+	for i = 6, #FRAMES do
+		local f = _G[FRAMES[i]]
+		if f and isFrameOf(f, unit) then return f, i > 9 end
+	end
+	return nil
+end
+
+-- Do the raid-style frames stand side by side? Then there is no room to their right: the icons go under them.
+local function sideBySide(f)
+	local ok, yes = pcall(function()
+		local top, left = f:GetTop(), f:GetLeft()
+		if type(top) ~= "number" or type(left) ~= "number" then return false end
+		for i = 1, #FRAMES do
+			local o = _G[FRAMES[i]]
+			if o and o ~= f and o.IsVisible and o:IsVisible() and math.abs((o:GetTop() or 0) - top) < 2 and (o:GetLeft() or left) > left then return true end
+		end
+		return false
+	end)
+	return ok and yes == true
+end
+
+-- Out of combat. frames: [unit] = { frame, raid-style }; needs: [unit] = its needs
+local function layoutParty(frames, needs)
+	for k = 1, 4 do
+		local unit, row = "party" .. k, rows[k]
+		local at, list = frames[unit], needs[unit] or {}
+		local f = at and at[1]
+		local under = f and at[2] and #list > 0 and sideBySide(f)
+		local dx = 3
+		local away = f and f.NotPresentIcon -- (WoW Forever's phase or summon icon, right of the frame)
+		if type(away) == "table" and away.IsShown and away:IsShown() then dx = dx + 28 end
+		for i, b in ipairs(row) do
+			local need = f and list[i] or nil
+			b.need, b.unit = need, need and unit or nil
+			assign(b, need)
+			if need then
+				b.icon:SetTexture(Core.spellIcon(need.spell) or QUESTION)
+				b.icon:SetDesaturated(need.far and true or false)
+				b:SetAlpha(need.far and FAR or 1)
+				b.small:SetText(need.exp and Parser.fmtTime(need.exp - GetTime()):gsub(":%d+$", "m") or "")
+				b:ClearAllPoints()
+				if under then
+					b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", (i - 1) * (PS + PGAP), -2)
+				else
+					b:SetPoint("LEFT", f, "RIGHT", dx + (i - 1) * (PS + PGAP), 0)
+				end
+				local strata, level = f:GetFrameStrata(), f:GetFrameLevel()
+				if type(strata) == "string" then b:SetFrameStrata(strata) end
+				b:SetFrameLevel((type(level) == "number" and level or 0) + 10)
+				b:Show()
+				if GameTooltip:IsOwned(b) then partyTip(b) end
+			else
+				b:Hide()
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The one key
+
+-- On cooldown longer than the global one? (Not known: no.)
+local function cooling(need)
+	local start, dur, hidden
+	if need.item then start, dur = Core.itemCooldown(need.item) else start, dur, hidden = Core.spellCooldown(need.spell) end
+	if hidden or type(start) ~= "number" or type(dur) ~= "number" then return false end
+	return dur > 2 and start + dur > GetTime() + 0.5
+end
+
+-- The need the key casts now, of a look (Core.look). None while you eat or drink: you would stand up.
+local function pickNext(look)
+	if look.eating then return nil end
+	local others, own = {}, {}
+	for _, need in ipairs(look.mine) do if not cooling(need) then own[#own + 1] = need end end
+	for _, need in ipairs(look.others) do
+		local en = not cooling(need) and Core.aim(need, need.entries)
+		if en then
+			others[#others + 1] = { unit = en.on, left = en.left, need = Core.single(need, en) }
+		end
+	end
+	local n = Parser.nextNeed(own, others, db.keyItems)
+	return n and (n.need or n)
+end
+
+local function setNext(need)
+	nextButton.need = need
+	nextButton.unit = need and need.unit
+	assign(nextButton, need)
+end
+
+local function say(s)
+	if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(T(s), 1, 0.82, 0) else Core.Print(s) end
+end
+
+-- Why nothing shows, in words; nil: nothing is missing
+function Buttons.reason(look)
+	look = look or Buttons.last
+	if not look then return nil end
+	if look.quiet == "dead" then return L("Ölüsün", "You are dead") end
+	if look.quiet == "taxi" then return L("Uçuştasın", "You are on a flight") end
+	if look.quiet == "mounted" then return L("Binektesin (ayarlardan kapalı)", "You are riding (off in the settings)") end
+	if look.quiet == "resting" then return L("Şehirde ya da handasın (ayarlardan kapalı)", "You are in a city or an inn (off in the settings)") end
+	if look.hidden then
+		return L("Oyun şu an buff'ları eklentilerden gizliyor; yalnız kesin bilinenler çıkar",
+			"The game hides the buffs from addons now; only what is sure shows")
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Layout
+
+local function keyLabel()
+	local ok, key = pcall(GetBindingKey, ns.NEXT_COMMAND)
+	return ok and Parser.shortKey(key) or ""
+end
+
+-- Everything again. Out of combat.
+function Buttons.layout()
+	if not mine or locked() then return end
+	local look = Core.look()
+	Buttons.last = look
+	local n = pickNext(look)
+	local function casts(need) -- (the key's, among the group's buttons)
+		return n ~= nil and n.party and n.unit ~= nil and need.key == n.key and need.cast == n.cast and need.on == n.on
+	end
+	put(mine, nextFirst("mine", look.mine, function(need) return need == n end))
+	-- the others: beside their frames in a party, on the group's buttons in a raid (or without a frame there)
+	local raid = Core.inRaid()
+	local frames, byUnit, bar = {}, {}, {}
+	if not raid and not db.partyOnBar then
+		for k = 1, 4 do
+			local unit = "party" .. k
+			if Core.memberOf(unit) then
+				local f, compact = Buttons.frameOf(unit)
+				if f then frames[unit], byUnit[unit] = { f, compact }, {} end
+			end
+		end
+	end
+	for _, need in ipairs(look.others) do
+		local rest = {}
+		for _, en in ipairs(need.entries) do
+			local list = byUnit[en.m.unit]
+			if list then
+				if #list < ns.MAX_PARTY then list[#list + 1] = Core.single(need, en) end
+			else
+				rest[#rest + 1] = en
+			end
+		end
+		if #rest > 0 and #bar < ns.MAX_GROUP then
+			local one = Core.single(need, Core.aim(need, rest) or rest[1])
+			local missing = 0
+			for _, en in ipairs(rest) do if not en.left then missing = missing + 1 end end
+			one.number, one.missing, one.rest = missing > 0 and missing or #rest, missing, rest
+			bar[#bar + 1] = one
+		end
+	end
+	bar = nextFirst("group", bar, casts)
+	for i, b in ipairs(group.buttons) do
+		b.entries = bar[i] and bar[i].rest or nil
+		b.unit = bar[i] and bar[i].unit or nil
+	end
+	put(group, bar)
+	layoutParty(frames, byUnit)
+	setNext(n)
+	if n then -- the key's name on the button it presses next
+		local label = keyLabel()
+		if label ~= "" then
+			for _, b in ipairs(mine.buttons) do if b.need == n then showKey(b, label) end end
+			for _, b in ipairs(group.buttons) do if b.need and casts(b.need) then showKey(b, label) end end
+		end
+	end
+	dressShown()
+	showShown()
+	ns.Window.looked()
+end
+
+local function layoutSafe()
+	local ok, err = pcall(Buttons.layout)
+	if not ok then Core.report("Layout", err) end
+end
+
+-- In a fight nothing may move: a button whose buff is on its unit by now fades.
+local function dim()
+	local function one(b, unit)
+		local need = b.need
+		if not need or not b:IsShown() then return end
+		if unit and unit ~= "player" and Core.ask(UnitExists, unit) == false then
+			b:SetAlpha(0) -- (left the group in the fight: the icon cannot be hidden before it ends)
+			return
+		end
+		local on = Core.done(need, unit)
+		if b.kind then
+			b.on = on
+			showTime(b)
+		end
+		if on == nil then
+			if need.combat then b:SetAlpha(1) end -- (on you or not, the game does not say: bright)
+			return
+		end
+		b:SetAlpha(on and DIM or (need.far and FAR or 1))
+	end
+	for _, b in ipairs(mine.buttons) do one(b, "player") end
+	for _, b in ipairs(group.buttons) do one(b, b.unit) end
+	for _, row in ipairs(rows) do
+		for _, b in ipairs(row) do one(b, b.unit) end
+	end
+	showShown()
+end
+
+-- Something changed: a new look soon (in a group the auras change many times a second); in a fight only the fading.
+function Buttons.queue()
+	if not mine or queued then return end
+	queued = true
+	C_Timer.After(locked() and 0.1 or 0.3, function()
+		queued = false
+		if locked() then
+			local ok, err = pcall(dim)
+			if not ok then Core.report("Fight", err) end
+		else
+			layoutSafe()
+		end
+	end)
+end
+
+-- You cast a spell (its name). In a fight the button of a buff fades at once.
+function Buttons.castNoted(name)
+	if not mine then return end
+	if shown and name == Core.spellName(shown.b.spell) then
+		shown.castAt = GetTime()
+		shown.till = shown.castAt + shown.b.cooldown
+		showShown()
+	end
+	if locked() then dim() end
+end
+
+-- A fight starts, the last moment the buttons may change: the buffs that go in one come among yours, and the key casts
+-- the first of them; with none it does nothing until the fight ends (it would cast one buff over and over).
+function Buttons.fightStarts()
+	if not mine then return end
+	for _, c in ipairs(covers) do
+		stopMove(c.bar)
+		c:Hide()
+	end
+	inFight = true
+	if locked() then return end
+	local add = Buttons.last and Buttons.last.quiet == "dead" and {} or Core.combatNeeds()
+	setNext(add[1])
+	local list, has = {}, {}
+	for _, need in ipairs(add) do has[need.key] = true end
+	for _, need in ipairs(mine.list or {}) do
+		if not need.sit and not has[need.key] then list[#list + 1] = need end -- (nobody eats in a fight)
+	end
+	if #add == 0 then
+		if #list < #(mine.list or {}) then put(mine, list) end
+		for _, bar in ipairs({ mine, group }) do
+			for _, b in ipairs(bar.buttons) do showKey(b, "") end
+		end
+		return Buttons.queue()
+	end
+	for _, need in ipairs(add) do -- (last: the buffs it gives show big at its button)
+		if #list >= ns.MAX_MINE then table.remove(list) end
+		list[#list + 1] = need
+	end
+	local function first(need) return need.key == add[1].key end
+	put(mine, nextFirst("mine", list, first))
+	for _, b in ipairs(group.buttons) do showKey(b, "") end
+	local label = keyLabel()
+	for _, b in ipairs(mine.buttons) do if b.need and first(b.need) then showKey(b, label) end end
+	dim()
+	Buttons.queue() -- (once more in the fight: WoW Forever hides the auras from then on)
+end
+
+function Buttons.fightEnds()
+	inFight = false
+	if not mine then
+		if db then Buttons.build(db) end -- (a /reload in the fight)
+		return
+	end
+	Buttons.place() -- (after a /reload in the fight they are not in their place yet)
+	layoutSafe()
+	Buttons.queue()
+end
+
+function Buttons.keyChanged()
+	Buttons.queue()
+	ns.Window.refresh()
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Build (at login)
+
+local function buildBar(key, name, prefix, max, tip)
+	local bar = CreateFrame("Frame", name, UIParent)
+	bar.barKey = key
+	bar:SetSize(EDGE * 2 + SIZE, EDGE * 2 + SIZE + NAME_H)
+	bar:SetFrameStrata("MEDIUM")
+	bar:SetMovable(true)
+	bar:SetClampedToScreen(true)
+	if bar.SetDontSavePosition then bar:SetDontSavePosition(true) end
+	bar:EnableMouse(false) -- (nothing drawn between the buttons: a click there goes to the world)
+	bar.buttons = {}
+	for i = 1, max do
+		bar.buttons[i] = makeButton(prefix .. i, bar)
+		wire(bar.buttons[i], tip)
+	end
+	bar:Hide()
+	return bar
+end
+
+function Buttons.build(settings)
+	db = settings
+	if locked() then return end -- (none can be made now: when the fight ends)
+	mine = buildBar("mine", "BuffUpForeverBar", "BuffUpForeverMine", ns.MAX_MINE, mineTip)
+	group = buildBar("group", "BuffUpForeverGroupBar", "BuffUpForeverGroup", ns.MAX_GROUP, groupTip)
+	Buttons.mine, Buttons.group, Buttons.rows = mine, group, rows
+	for k = 1, 4 do
+		rows[k] = {}
+		for i = 1, ns.MAX_PARTY do
+			rows[k][i] = makeIcon("BuffUpForeverParty" .. k .. "_" .. i)
+			wire(rows[k][i], partyTip)
+		end
+	end
+	local names = { mine = L("Buff Up Forever", "Buff Up Forever"), group = L("Buff Up Forever · Grup", "Buff Up Forever · Group") }
+	for _, bar in ipairs({ mine, group }) do
+		buildCover(bar, names[bar.barKey])
+		addToEditMode(bar, names[bar.barKey])
+	end
+	buildShown()
+	Buttons.place()
+	hookEditMode()
+
+	-- The one key's button: never on the screen. It casts as the key comes up, so a key, the mouse wheel and
+	-- "/click BuffUpForeverNext" all work.
+	nextButton = CreateFrame("Button", "BuffUpForeverNext", UIParent, "SecureActionButtonTemplate")
+	Buttons.next = nextButton
+	nextButton:SetAttribute("useOnKeyDown", false)
+	nextButton:RegisterForClicks("AnyUp")
+	nextButton:Hide()
+	nextButton:SetScript("PreClick", function(self)
+		if not locked() then
+			local ok, look = pcall(Core.look)
+			if not ok then return Core.report("Key", look) end
+			Buttons.last = look
+			setNext(pickNext(look))
+		end
+		if self.need then Core.tried(self.need, self.need.unit) end
+	end)
+	nextButton:SetScript("PostClick", function(self)
+		if not self.need and not locked() then
+			say(Buttons.last and Buttons.last.eating and L("Yiyip içiyorsun: bitince basabilirsin", "You are eating or drinking: press it after")
+				or Buttons.reason() or L("Eksik buff yok", "No buff is missing"))
+		end
+		Buttons.queue()
+	end)
+
+	local watch, waited, checked = CreateFrame("Frame"), 0, 0
+	for _, e in ipairs({ "MODIFIER_STATE_CHANGED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN" }) do pcall(watch.RegisterEvent, watch, e) end
+	watch:SetScript("OnEvent", function(_, event)
+		if event == "MODIFIER_STATE_CHANGED" then return Buttons.updateCovers() end
+		for _, b in ipairs(mine.buttons) do if b.need and b:IsShown() then showCooldown(b) end end
+		showShown()
+	end)
+	-- once a second: who is within reach and what is about to end change without an event; in a fight only the time left
+	watch:SetScript("OnUpdate", function(_, elapsed)
+		if shown and shown.cooling then -- (a cooldown ends without an event)
+			checked = checked + (elapsed or 0)
+			if checked >= 0.2 then
+				checked = 0
+				showShown()
+			end
+		end
+		waited = waited + (elapsed or 0)
+		if waited < 1 then return end
+		waited = 0
+		if locked() then
+			for _, bar in ipairs({ mine, group }) do
+				for _, b in ipairs(bar.buttons) do if b.need and b.need.exp and b:IsShown() then showTime(b) end end
+			end
+		elseif not queued then
+			layoutSafe()
+		end
+	end)
+end
