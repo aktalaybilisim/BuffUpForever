@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - Edit Mode has magnets: the buttons land on the grid, on the middle and the edges of the screen, against the game's bars
   and against each other, with the game's red line where they will land. The game's own Snap box there turns it off. The
