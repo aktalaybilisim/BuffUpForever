@@ -398,9 +398,9 @@ local function buildItems(page)
 		L("Listendeki yemeklerden biri çantandaysa o çıkar. Yoksa en son yediğin, o da yoksa sınıfına en uygun olan.",
 			"A food on your list comes first. With none of those in your bags: the one you ate last, else the best one for your class."))
 		.label:SetWidth(PAGE_W - 40) -- (the row is its own)
-	settingCheck(page, 0, y - 50, "water", L("Yemeğin yanında su da çıksın (manan tam değilse)", "Water beside the food, while your mana is not full"),
-		L("Çantandaki en iyi su. Yemeği kullanınca ikisi birlikte başlar; yerken de düğmesinden ya da tek tuşla içebilirsin.",
-			"The best water in your bags. Using the food starts both; while you eat, its button or the one key has you drink too."))
+	settingCheck(page, 0, y - 50, "water", L("Su da çıksın: yemeğin yanında ve manan azalınca", "Water too: beside the food, and when your mana is low"),
+		L("Çantandaki en iyi su. Yemeği kullanınca ikisi birlikte başlar; yerken de düğmesinden ya da tek tuşla içebilirsin. Manan beşte bire inince ya da eksik bir buff'a yetmeyince yemek olmadan da çıkar (savaş dışında).",
+			"The best water in your bags. Using the food starts both; while you eat, its button or the one key has you drink too. Also without food when a fifth of your mana is left or it is too little for a missing buff (not in a fight)."))
 		.label:SetWidth(PAGE_W - 40)
 
 	function page.refresh()
@@ -732,8 +732,8 @@ local function keyButton(page, x, y, w)
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
 	tooltip(b, L("Sıradaki eksik buff'ı at", "Cast the next missing buff"),
-		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar, sonra Ice Barrier. İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Yerken basarsan kalkmazsın. Savaşta Ice Barrier gibi savaş buff'ını atar.",
-			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end, then Ice Barrier. Elixirs, scrolls and oils come after these, food and water last. Pressed while you eat it does not have you stand up. In a fight it casts your fight buff (Ice Barrier)."),
+		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar, sonra Ice Barrier. İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın. Savaşta Ice Barrier'ı, o beklemedeyken savaş başında eksik olan buff'larını birer kez atar.",
+			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end, then Ice Barrier. Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up. In a fight it casts Ice Barrier, and while that is on cooldown each buff of yours that was missing as the fight began, once."),
 		L("Tıkla, sonra bir tuşa bas (Shift, Ctrl, Alt ya da fare tekerleği ile de olur).", "Click it, then press a key (Shift, Ctrl, Alt and the mouse wheel work too)."),
 		L("Sağ tık: tuşu sil · Esc: vazgeç", "Right click: clear the key · Esc: cancel"))
 	controls[#controls + 1] = b

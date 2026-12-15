@@ -375,25 +375,37 @@ local foods, foodsLate, waters
 local sitting = {} -- [the spell of a food or drink seen in your bags] = "food", "drink" or "both": the buff while you eat or drink it
 local CONJURED = (type(ITEM_CONJURED) == "string" and ITEM_CONJURED or "Conjured Item"):lower()
 function Core.bagsTouched() foods = nil end
+-- What an item is to eat or drink: { id, min, food = true or water = true, ... }, false: neither. Second: not known yet.
+local function edible(id)
+	local kind, _, _, late = Core.itemKind(id)
+	local use, spell = Core.itemSpell(id)
+	if not (use and Core.sits(id)) then return false, late end
+	local drinks = Core.drinks(id)
+	local text = Core.itemText(id)
+	sitting[use] = not drinks and "food" or (text or ""):find("%f[%a]eating%f[%A]") and "both" or "drink"
+	if kind ~= "food" and (kind or sitting[use] ~= "drink") then return false, late or not text end
+	local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+	local out = { id = id, spell = spell, min = type(min) == "number" and min or 0 }
+	if kind == "food" then
+		out.food, out.rank = true, Parser.foodRank(text, ns.FOOD_STATS, ns.FOOD_WEIGHTS[Core.playerClass()])
+	else
+		out.mana, out.conjured = Parser.mana(text) or 0, (text or ""):find(CONJURED, 1, true) ~= nil
+	end
+	return out, late or not text
+end
+local edibles = {} -- [item] = what edible() said, once it is known (its text does not change: read once, not with each loot)
 local function bagFoods()
 	if foods and not (foodsLate and GetTime() >= foodsLate) then return foods end
 	foods, waters, foodsLate = {}, {}, nil
 	eachBagItem(function(id)
-		local kind, _, _, late = Core.itemKind(id)
-		if late then foodsLate = GetTime() + 2 end
-		local use, spell = Core.itemSpell(id)
-		if not (use and Core.sits(id)) then return end
-		local drinks = Core.drinks(id)
-		local text = Core.itemText(id)
-		sitting[use] = not drinks and "food" or (text or ""):find("%f[%a]eating%f[%A]") and "both" or "drink"
-		if kind ~= "food" and (kind or sitting[use] ~= "drink") then return end
-		local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
-		min = type(min) == "number" and min or 0
-		if kind == "food" then
-			foods[#foods + 1] = { id = id, spell = spell, min = min,
-				rank = Parser.foodRank(text, ns.FOOD_STATS, ns.FOOD_WEIGHTS[Core.playerClass()]) }
-		else
-			waters[#waters + 1] = { id = id, min = min, mana = Parser.mana(text) or 0, conjured = (text or ""):find(CONJURED, 1, true) ~= nil }
+		local e, late = edibles[id], nil
+		if e == nil then
+			e, late = edible(id)
+			if late then foodsLate = GetTime() + 2 else edibles[id] = e end
+		end
+		if e then
+			local list = e.food and foods or waters
+			list[#list + 1] = e
 		end
 	end)
 	return foods
@@ -434,6 +446,54 @@ function Core.thirsty()
 	local have, most = ask(UnitPower, "player", 0), ask(UnitPowerMax, "player", 0)
 	if type(have) ~= "number" or type(most) ~= "number" then return true end
 	return have < most
+end
+
+-- Is your mana low: a fifth or less, the game's own mark for its "Low Mana" warning? WoW Forever hides how much you have.
+-- There that warning tells (the game's floating combat text, when it is on), and your spells do: the game says whether you
+-- have the mana for one, so with none for a spell that takes a fifth or less of it all, it is low.
+local LOW, HOLD = 0.2, 20 -- HOLD: seconds it counts as low after (what comes back by itself does not take the water away)
+local dear -- { most = all your mana, the dearest spells you know that take LOW of it or less }
+local lowTill = 0
+local function dearSpells(most)
+	if dear and dear.most == most and dear[1] then return dear end -- (none: looked for again, Clearcasting makes them all free)
+	dear = { most = most }
+	local book, bank = C_SpellBook or {}, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+	local all = {}
+	for line = 1, ask(book.GetNumSpellBookSkillLines) or 0 do
+		local info = ask(book.GetSpellBookSkillLineInfo, line)
+		local from, n = type(info) == "table" and info.itemIndexOffset or 0, type(info) == "table" and info.numSpellBookItems or 0
+		for slot = from + 1, from + n do
+			local it = ask(book.GetSpellBookItemInfo, slot, bank)
+			local id = type(it) == "table" and not it.isPassive and not it.isOffSpec and it.spellID
+			local costs = id and ask(C_Spell and C_Spell.GetSpellPowerCost, id)
+			for _, c in ipairs(type(costs) == "table" and costs or {}) do
+				if not secret(c.cost) and c.type == 0 and c.cost > 0 and c.cost <= most * LOW then all[#all + 1] = { id = id, cost = c.cost } end
+			end
+		end
+	end
+	table.sort(all, function(a, b) return a.cost > b.cost end)
+	for i = 1, math.min(#all, 3) do dear[i] = all[i].id end
+	return dear
+end
+local function warned()
+	local f = _G.CombatText
+	if type(f) ~= "table" or not yes(ask(f.IsEventRegistered, f, "UNIT_POWER_UPDATE")) then return false end
+	return not secret(f.lowMana) and f.lowMana ~= nil and f.lowMana ~= false
+end
+function Core.lowMana()
+	if NO_MANA[Core.playerClass()] then return false end
+	local have, most = ask(UnitPower, "player", 0), ask(UnitPowerMax, "player", 0)
+	local low = false
+	if type(most) == "number" and most > 0 then
+		if type(have) == "number" then
+			low = have <= most * LOW
+		else
+			low = warned()
+			for _, id in ipairs(low and {} or dearSpells(most)) do low = low or Core.noPower({ spell = id }) end
+		end
+	end
+	if low then lowTill = GetTime() + HOLD end
+	return GetTime() < lowTill
 end
 
 -- Are you eating or drinking? (Any cast would have you stand up.) Second and third: which of them. satTill: you are for
@@ -857,7 +917,7 @@ local function entryFor(b, def, m, e, hidden)
 		local top = Core.topIndex(def.ranks)
 		local i = top and (m.me and top or Parser.rankFor(def.levels, top, levelOf(m)))
 		if not i then return nil end -- (none of the ranks lands on them)
-		en.cast = Core.rankName(def.ranks, i)
+		en.cast, en.rank = Core.rankName(def.ranks, i), def.ranks[i]
 		local camp = def.camp and ns.CAMP[def.camp]
 		local s = camp and def.points and Core.isForever() and seen[m.key]
 		local on = s and s.id[camp.aura]
@@ -905,6 +965,13 @@ local function makeNeed(b, spell, entries, set)
 	return need
 end
 
+-- Have you too little mana (rage...) now for what a need casts? (WoW Forever hides how much you have, not this.)
+function Core.noPower(need)
+	if need.item or need.idle or not need.spell then return false end
+	local _, short = ask(C_Spell and C_Spell.IsSpellUsable or IsUsableSpell, need.group or need.rank or need.spell)
+	return yes(short)
+end
+
 -- A need's next cast for a list of entries: the first within reach that misses it, else the first about to end.
 function Core.aim(need, entries)
 	local first, later
@@ -919,7 +986,7 @@ end
 -- One member's entry as a need of its own (your button, a button beside a party frame)
 local function single(need, en)
 	return { key = need.key, b = need.b, spell = en.group or need.spell, name = en.name, names = need.names, cast = en.cast, on = en.on,
-		unit = en.m.unit, left = en.left, exp = en.exp, group = en.group, reagent = en.reagent, far = en.far, party = true,
+		rank = en.rank, unit = en.m.unit, left = en.left, exp = en.exp, group = en.group, reagent = en.reagent, far = en.far, party = true,
 		blessing = need.blessing, entries = need.entries }
 end
 Core.single = single
@@ -1067,18 +1134,21 @@ function Core.itemsHere()
 end
 
 -- What you sit down for, in order. Beside the food goes a water (db.water), unless one you track is missing or the food
--- gives mana too; also while you eat any food. One use of the food takes the drink along (with).
-local function seat(list, me)
+-- gives mana too; also while you eat any food, and without one when your mana is low or a missing buff takes more than
+-- you have (short). One use of the food takes the drink along (with).
+local function seat(list, me, short)
 	local _, eats, drinks = Core.eating(me)
 	local food, at, drink
+	if drinks then lowTill = 0 end
+	local low = not drinks and db.water and Core.lowMana()
 	for i, n in ipairs(list) do
 		if n.drink then drink = drink or n elseif n.kind == "food" and not food then food, at = n, i end
 	end
-	if db.water and not drink and not drinks and (food or eats) and Core.thirsty() then
+	if db.water and not drink and not drinks and (food or eats or short or low) and Core.thirsty() then
 		local id = Core.bagWater()
 		if id then
 			drink = { key = "water", item = id, kind = "water", name = Core.itemInfo(id) or "?", on = "player", auto = true, sit = true, drink = true,
-				beside = true }
+				beside = true, short = short, low = low }
 			table.insert(list, (at or 0) + 1, drink)
 		end
 	end
@@ -1088,7 +1158,7 @@ end
 
 -- The food, elixirs and weapon oils you track: the ones in your bags whose buff is missing. Food also by itself
 -- (db.autoFood): when none on your list is in the bags, the best one there.
-local function itemNeeds(me, hidden, out)
+local function itemNeeds(me, hidden, out, short)
 	if (#db.items == 0 and not db.autoFood and not db.water) or not Core.itemsHere() then return end
 	local now = GetTime()
 	local fedDone, hands, sits = false, {}, {}
@@ -1149,7 +1219,7 @@ local function itemNeeds(me, hidden, out)
 		end
 	end
 	if not fedDone and db.autoFood and not hidden and s then food(nil) end
-	for _, need in ipairs(seat(sits, me)) do out[#out + 1] = need end
+	for _, need in ipairs(seat(sits, me, short)) do out[#out + 1] = need end
 end
 
 -- Why nothing shows now: "dead", "taxi", "mounted", "resting" or nil
@@ -1222,7 +1292,15 @@ function Core.look()
 			out.mine[#out.mine + 1] = need
 		end
 	end
-	if db.mine then itemNeeds(me, hidden, out.mine) end
+	if db.mine then
+		local short = false
+		for _, need in ipairs(out.mine) do short = short or Core.noPower(need) end
+		for _, need in ipairs(out.others) do
+			local en = Core.aim(need, need.entries)
+			short = short or (en ~= nil and Core.noPower(single(need, en)))
+		end
+		itemNeeds(me, hidden, out.mine, short)
+	end
 	return out
 end
 
@@ -1395,7 +1473,7 @@ local function onCast(unit, castGUID, spellID)
 		end
 	end
 	ns.Buttons.castNoted(name)
-	ns.Buttons.queue()
+	ns.Buttons.queue(true)
 end
 
 -- Every class's own buffs and a camp's: never what a food or an elixir gave
@@ -1512,7 +1590,7 @@ end
 
 local function learned()
 	knows, tops, names = {}, {}, {}
-	fedIcon = nil
+	fedIcon, dear = nil, nil
 	ns.Buttons.queue()
 end
 
@@ -1552,7 +1630,7 @@ local function start()
 		if secret(unit) or type(unit) ~= "string" or byUnit[unit] == nil then return end -- (only you and your group)
 		Core.changed(unit)
 		if unit == "player" then taste() end
-		queue()
+		queue(unit == "player")
 	end)
 	local function regroup()
 		Core.forgetGroup()
@@ -1643,6 +1721,19 @@ function Core.reportLines()
 		add(tostring(Core.buffLabel(big.b)) .. " > " .. (big.read and L("okunuyor", "read") or L("oyun çiziyor", "drawn by the game"))
 			.. (big.cooling and L(" (bekleme süresinde)", " (on cooldown)") or ""))
 	end
+	-- the game's own measure of what addons take of a frame (60 frames a second: 16.7 ms each)
+	local metric, prof = Enum and Enum.AddOnProfilerMetric, C_AddOnProfiler
+	if metric and prof then
+		local function ms(v) return type(v) == "number" and ("%.2f ms"):format(v) or "?" end
+		add(L("Yük: ortalama ", "Load: on average ") .. ms(ask(prof.GetAddOnMetric, ADDON, metric.SessionAverageTime))
+			.. L(", en uzun ", ", longest ") .. ms(ask(prof.GetAddOnMetric, ADDON, metric.PeakTime))
+			.. L(", 10 ms üstü ", ", over 10 ms ") .. tostring(ask(prof.GetAddOnMetric, ADDON, metric.CountTimeOver10Ms) or "?") .. L(" kez", " times"))
+		local t = {}
+		for _, r in ipairs(ask(prof.GetTopKAddOnsForMetric, metric.CountTimeOver10Ms, 4) or {}) do
+			if type(r) == "table" and not secret(r.metricValue) then t[#t + 1] = tostring(r.addOnName) .. " " .. tostring(r.metricValue) end
+		end
+		if #t > 0 then add(L("10 ms üstü en çok: ", "Most often over 10 ms: ") .. table.concat(t, ", ")) end
+	end
 	local me = Core.group()[1]
 	local s = Core.auras(me)
 	for i, e in ipairs(s and s.list or {}) do
@@ -1651,7 +1742,7 @@ function Core.reportLines()
 	local water, mana = Core.bagWater(), ask(UnitPower, "player", 0)
 	if water then
 		add(L("Su: ", "Water: ") .. tostring(Core.itemInfo(water)) .. " · mana " .. (mana and (mana .. "/" .. tostring(ask(UnitPowerMax, "player", 0)))
-			or L("gizli", "hidden")) .. (db.water and "" or L(" (kapalı)", " (off)")))
+			or L("gizli", "hidden")) .. (Core.lowMana() and L(" (az)", " (low)") or "") .. (db.water and "" or L(" (kapalı)", " (off)")))
 	end
 	for _, it in ipairs(db.items) do
 		local kind, imbues, on, late = Core.itemKind(it.id)

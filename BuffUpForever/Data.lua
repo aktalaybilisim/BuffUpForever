@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.1.2"
+ns.VERSION = "0.1.3"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -44,7 +44,8 @@ ns.DEFAULTS = {
 	itemsWhere = "out", -- when the food, elixirs and oils you track show: "always", "out" (not in a city or an inn),
 	                    -- "instance" (only in a dungeon, raid or battleground)
 	autoFood = true,    -- no food of your list in the bags: the best one there for your class is offered
-	water = true,       -- beside a food the best water in the bags, for who has mana: you drink it as you eat
+	water = true,       -- the best water in the bags, for who has mana: beside a food (you drink it as you eat), and when
+	                    -- your mana is low
 	keyItems = false,   -- the one key uses your food, elixirs and oils too
 	locked = false,     -- Alt + drag does not move the buttons
 	scale = 1,          -- your buttons' size (1: 36 px)

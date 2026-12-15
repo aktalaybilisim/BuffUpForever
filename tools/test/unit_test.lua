@@ -89,6 +89,13 @@ case(nxt({ gem, oil, meal, barrier }, {}, true), "barrier", "Ice Barrier before 
 case(nxt({ oil, meal, gem }, {}, true), "gem", "a mana gem before your items and food")
 case(nxt({ ankh }, {}, true), nil, "an Ankh is not cast")
 case(nxt({ ankh, meal }, {}, true), "meal", "and is not in the way")
+case(P.fightMacro("Ice Barrier", {}), nil, "a fight, nothing else missing: no macro")
+case(P.fightMacro("Ice Barrier", { "Arcane Intellect", "Ice Armor" }),
+	"/cast [@player] Ice Barrier\n/castsequence [@player] reset=combat Arcane Intellect, Ice Armor, null", "Ice Barrier, then the others once")
+local long = {}
+for i = 1, 20 do long[i] = "A Spell With A Long Name " .. i end
+case(#P.fightMacro("Ice Barrier", long) <= 255, true, "no longer than a macro may be")
+case(P.fightMacro("Ice Barrier", long):sub(-6), ", null", "and it still ends")
 case(P.sits("use: restores 1392 health over 30 sec. must remain seated while eating."), true, "you sit down for food")
 case(P.sits("use: restores 1392 health over 30 sec. if you spend at least 10 sec eating, you will become well fed"), true, "also where the text only speaks of eating")
 case(P.sits("use: restores 2934 mana over 30 sec. must remain seated while drinking."), true, "and for a drink")

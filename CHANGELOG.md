@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.3
+
+- In a fight the one key goes on behind Ice Barrier: while that is on cooldown it casts each of your buffs that was
+  missing as the fight began, once. It did nothing but try Ice Barrier again.
+- Out of a fight the key no longer waits for Ice Barrier's cooldown: it goes on with what comes after it. With "Next
+  first" Ice Barrier stays the big one meanwhile: no mana gem, scroll or food takes its place.
+- A button fades while you have too little mana for its spell; its tooltip says so. The one key passes over that spell and
+  goes on, to your food and water last. The water then shows without food too, also while you are Well Fed.
+- Low mana: with a fifth of it left, the mark of the game's own "Low Mana" warning, the best water in your bags shows, not in
+  a fight. WoW Forever hides how much mana you have; there that warning and the spells you cannot pay for tell.
+- What you cast leaves the screen, and the big Ice Barrier comes, at once: it took a third of a second out of a fight.
+- The text of the food and water in your bags is read once, not again with each loot. /bu report shows how much time the
+  addon takes, by the game's own measure, and which addons take the most.
+- The big Ice Barrier and Frigid Power have their middle on the middle of the button they take the place of, in a fight
+  too. While they show, a mana gem, a scroll or food is a small icon beside them and no longer pushes them aside; a buff
+  of yours that is missing still comes big, with the two to its left.
+
 ## 0.1.2
 
 - The one key casts every buff before it uses an item: yours, your group's, the ones about to end, Ice Barrier, then a

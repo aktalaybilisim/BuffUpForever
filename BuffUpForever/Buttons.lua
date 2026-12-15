@@ -17,7 +17,7 @@ local SIZE, GAP, EDGE, NAME_H = 36, 5, 2, 12 -- EDGE: room around a bar's button
 local LIST_S, LIST_W, LIST_GAP, STRIP_H = 26, 190, 3, 18 -- a list's rows: icon, width, between two, the strip's height
 local BIG, SMALL, SMALL_GAP, BESIDE = 52, 22, 4, 7 -- "next first": the next one's icon, the others', what is between them
 local PS, PGAP = 20, 2                        -- a party member's icons
-local DIM, FAR = 0.35, 0.45                   -- on its unit by now (in a fight); out of reach
+local DIM, FAR = 0.35, 0.45                   -- on its unit by now (in a fight); out of reach, or no mana for it
 local GREEN, GREY, ORANGE = { 0.4, 1, 0.4 }, { 0.7, 0.7, 0.7 }, { 1, 0.6, 0.2 }
 local GOLD, WHITE, PALE = { 1, 0.82, 0 }, { 1, 1, 1 }, { 1, 0.85, 0.54 }
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
@@ -25,7 +25,7 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local mine, group  -- the two bars
 local rows = {}    -- [1..4]: the icons beside party1..party4's frame
 local nextButton   -- what the one key presses
-local queued = false
+local queued, due = false, 0 -- a new look is on its way; when it comes
 local editMode     -- the game's Edit Mode is open
 local inFight = false
 
@@ -334,12 +334,16 @@ end
 local ATTRS = { "*type1", "*spell1", "*item1", "*macrotext1", "*unit1", "*target-slot1", "*type2", "*spell2", "*unit2" }
 local function assign(b, need)
 	local sig = need and table.concat({ tostring(need.item), tostring(need.castID or need.cast), tostring(need.on or need.unit), tostring(need.slot),
-		tostring(need.other), tostring(need.with) }, "|") or ""
+		tostring(need.other), tostring(need.with), tostring(need.macro) }, "|") or ""
 	if b.sig == sig then return end
 	b.sig = sig
 	for _, a in ipairs(ATTRS) do b:SetAttribute(a, nil) end
 	if not need or need.idle then return end
-	if need.with then -- a food and what you drink with it: neither is on the global cooldown, one press uses both
+	if need.macro then -- (the one key in a fight)
+		b:SetAttribute("*type1", "macro")
+		b:SetAttribute("*macrotext1", need.macro)
+		return
+	elseif need.with then -- a food and what you drink with it: neither is on the global cooldown, one press uses both
 		b:SetAttribute("*type1", "macro")
 		b:SetAttribute("*macrotext1", "/use item:" .. need.item .. "\n/use item:" .. need.with)
 		return
@@ -358,6 +362,13 @@ local function assign(b, need)
 		b:SetAttribute("*spell2", need.other)
 		b:SetAttribute("*unit2", "player")
 	end
+end
+
+-- Faded: who it is for is out of reach, or you have no mana for it
+local function shade(b, need)
+	local weak = (need.far or Core.noPower(need)) and true or false
+	b.icon:SetDesaturated(weak)
+	b:SetAlpha(weak and FAR or 1)
 end
 
 local function clear(cd)
@@ -405,7 +416,7 @@ local function stateOf(need, on)
 	if left > 0 then return Parser.fmtTime(left), ORANGE end
 	if need.pet then return need.b.revive == need.spell and L("pet ölü", "pet is dead") or L("pet yok", "no pet"), PALE end
 	if need.lack then return L("çantada yok", "not in bags"), PALE end
-	if need.kind == "water" then return L("mana eksik", "mana not full"), PALE end
+	if need.kind == "water" then return need.low and L("mana az", "mana is low") or L("mana eksik", "mana not full"), PALE end
 	if need.slot == 17 then return L("yan elde yok", "not on off hand"), PALE end
 	if need.slot or need.weapon then
 		return Core.offHandWeapon() and L("ana elde yok", "not on main hand") or L("silahta yok", "not on weapon"), PALE
@@ -469,7 +480,7 @@ end
 local function footer(need, bar)
 	if need.blessing then line(L("Hangi sınıfa hangi blessing: /bu", "Which blessing for each class: /bu"), GREY) end
 	if need.kind == "water" then
-		line(L("Shift + sağ tık: yemeğin yanında su çıkmasın", "Shift + right click: no water beside the food"), GREY)
+		line(L("Shift + sağ tık: su kendiliğinden çıkmasın", "Shift + right click: no water by itself"), GREY)
 	elseif need.auto then
 		line(L("Shift + sağ tık: yemek kendiliğinden çıkmasın", "Shift + right click: no food by itself"), GREY)
 	elseif need.item then
@@ -496,7 +507,9 @@ local function mineTip(b)
 	if need.lack then
 		line(L("Çantanda yok", "Not in your bags"))
 	elseif need.kind == "water" then
-		line(L("Manan tam değil: yemekle birlikte iç", "Your mana is not full: drink it as you eat"))
+		line(need.low and L("Manan azaldı: iç", "Your mana is low: drink")
+			or need.short and L("Eksik bir buff'a manan yetmiyor: önce iç", "Not enough mana for a missing buff: drink first")
+			or L("Manan tam değil: yemekle birlikte iç", "Your mana is not full: drink it as you eat"))
 	elseif need.combat then
 		line(L("Savaşta hep burada, savaş bitene kadar", "Always here in a fight, until it ends"))
 	elseif need.left and need.exp then
@@ -521,6 +534,7 @@ local function mineTip(b)
 		line(need.pet and L("Sol tık: çağır", "Left click: cast it") or L("Sol tık: kendine at", "Left click: cast it on you"), GREEN)
 	end
 	if need.other then line(L("Sağ tık: ", "Right click: ") .. need.other, GREEN) end
+	if Core.noPower(need) then line(L("Manan yetmiyor", "Not enough mana"), ORANGE) end
 	footer(need, true)
 	GameTooltip:Show()
 end
@@ -539,6 +553,7 @@ local function partyTip(b)
 	else
 		line(L("Sol tık: at", "Left click: cast it"), GREEN)
 	end
+	if Core.noPower(need) then line(L("Manan yetmiyor", "Not enough mana"), ORANGE) end
 	footer(need)
 	GameTooltip:Show()
 end
@@ -568,6 +583,7 @@ local function groupTip(b)
 		local m = Core.memberOf(need.on)
 		line(L("Sol tık: at (", "Left click: cast it on ") .. (m and colored(m) or "?") .. L(")", ""), GREEN)
 	end
+	if Core.noPower(need) then line(L("Manan yetmiyor", "Not enough mana"), ORANGE) end
 	footer(need, true)
 	GameTooltip:Show()
 end
@@ -576,7 +592,7 @@ end
 function Buttons.untrack(need)
 	if need.kind == "water" then
 		db.water = false
-		Core.Print(L("Yemeğin yanında su artık çıkmaz (geri: /bu > Eşyalar)", "No water beside the food any more (back: /bu > Items)"))
+		Core.Print(L("Su artık kendiliğinden çıkmaz (geri: /bu > Eşyalar)", "Water no longer shows by itself (back: /bu > Items)"))
 	elseif need.auto then
 		db.autoFood = false
 		Core.Print(L("Yemek artık kendiliğinden çıkmaz (geri: /bu > Eşyalar)", "Food no longer shows by itself (back: /bu > Items)"))
@@ -915,7 +931,25 @@ end
 -- at its button once the countdown there is over, at once while that button is not on the screen. WoW Forever hides your buffs from addons in a fight, but draws the ones
 -- an addon names (its aura container; it does not tell us which are on). Elsewhere, on Classic Era, they can be read.
 -- Nothing here takes the mouse: a click goes to the button under it.
-local shown -- { b = the spell's entry, host =, spots = { a place for each }, arts = { what is drawn there }, read =, castAt =, till = }
+local shown -- { b = the spell's entry, host =, spots = { a place for each }, arts = { what is drawn there }, read =, castAt =, till =, over = }
+local PAIR = 4 -- between the two of them, side by side with their middle on a button's
+
+-- Do the two go over the spell's button, their middle on its middle? (A fight, or where the game hides the buffs: the
+-- button is there whether the shield is on you or not.)
+local function pairOver(way, list)
+	if not shown or not shown.spots[2] or not Core.isForever() or not (inFight or Core.hidden()) then return false end -- (Classic Era: one only)
+	return list[1] ~= nil and list[1].key == shown.b.key and (way == "next" or (way ~= "list" and #list == 1))
+end
+
+-- "Next first", the shield on you and only a mana gem, a scroll or food missing: the big place stays the shield's, those
+-- are small beside it.
+local function keepsPlace(way, list)
+	if way ~= "next" or not shown or not list[1] or inFight then return false end
+	for _, need in ipairs(list) do
+		if not (need.item or need.lack) then return false end
+	end
+	return Core.find(Core.group()[1], Core.namesOf("show." .. shown.b.key .. 1, shown.b.show[1]), true) ~= nil
+end
 
 local function art(parent)
 	local a = CreateFrame("Frame", nil, parent)
@@ -923,6 +957,11 @@ local function art(parent)
 	a:EnableMouse(false)
 	a.box = a
 	regions(a)
+	a.fill = a:CreateTexture(nil, "BACKGROUND", nil, 0) -- (over the button's middle, that would show between the two)
+	a.fill:SetColorTexture(0, 0, 0, 1)
+	a.fill:SetPoint("TOPRIGHT", a, "TOPLEFT", 3, -3)
+	a.fill:SetPoint("BOTTOMLEFT", a, "BOTTOMLEFT", -PAIR - 3, 3)
+	a.fill:Hide()
 	a.cd = newCooldown(a)
 	if a.cd.SetReverse then a.cd:SetReverse(true) end -- (darker as it runs out, like the game's own buffs)
 	if a.cd.SetDrawBling then a.cd:SetDrawBling(false) end -- (no flash as one ends)
@@ -980,7 +1019,8 @@ local function buildShown()
 end
 
 -- Their place: at the spell's button when that is the last one (in a fight it is), else after the last one. "Next
--- first" has the next one big in the middle and the rest to its right: there they go to its left.
+-- first" has the next one big in the middle and the rest to its right: there they go to its left. With no button on the
+-- screen, or over the spell's own (pairOver), their middle is where the first button's is.
 local function placeShown(way, list)
 	if not shown then return end
 	local n, at = math.min(#list, #mine.buttons), nil
@@ -989,6 +1029,16 @@ local function placeShown(way, list)
 	host:SetScale(mine:GetScale() or 1)
 	host:ClearAllPoints()
 	if two then two:ClearAllPoints() end
+	shown.over = pairOver(way, list)
+	local fill = shown.arts[1] and shown.arts[1].fill
+	if fill then pcall(fill.SetShown, fill, shown.over) end -- (the game may keep us from its aura frames while it hides the auras)
+	if shown.keeps then n = 0 end
+	if shown.over or (n == 0 and way ~= "list" and two and Core.isForever()) then
+		local first = way == "next" and BIG or SIZE
+		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + (first + PAIR) / 2, -EDGE + (BIG - first) / 2)
+		two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0)
+		return
+	end
 	if way == "next" then
 		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE - (n > 0 and at ~= 1 and BIG + BESIDE or 0), -EDGE)
 		if two then two:SetPoint("RIGHT", one, "LEFT", -BESIDE, 0) end
@@ -998,6 +1048,7 @@ local function placeShown(way, list)
 	local x, y = cell(way, at or n + 1)
 	if way == "list" and at then y = y + LIST_S + LIST_GAP end -- (under its row: the row has its name)
 	if way == "row" then y = y - (BIG - SIZE) / 2 end
+	if n == 0 and way ~= "list" then x = (SIZE - BIG) / 2 end
 	host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x, -(EDGE + y))
 	if two then two:SetPoint("LEFT", one, "RIGHT", GAP, 0) end
 end
@@ -1031,6 +1082,9 @@ local function showShown()
 	local quiet = not locked() and Buttons.last and Buttons.last.quiet
 	local on = spell and not shown.cooling and not editMode and (not quiet or quiet == "resting")
 	shown.host:SetAlpha(on and 1 or 0)
+	for _, b in ipairs(mine.buttons) do -- (the name beside the big one would stick out from under them)
+		b.name:SetAlpha(on and shown.over and b.need and b.need.key == shown.b.key and 0 or 1)
+	end
 	if not shown.read then return end
 	local me = Core.group()[1]
 	for i, ids in ipairs(shown.b.show) do
@@ -1066,21 +1120,25 @@ end
 -- The needs on a bar's buttons, in its layout; none: hidden. Out of combat.
 local function put(bar, list)
 	local way = Buttons.layoutOf(bar.barKey)
+	local keeps = bar == mine and keepsPlace(way, list)
+	if bar == mine and shown then shown.keeps = keeps end
+	-- the small ones make room for the two
+	local aside = bar == mine and way == "next" and Core.isForever() and (keeps or pairOver(way, list)) and (BIG + PAIR) / 2 or 0
 	local n = 0
 	for i, b in ipairs(bar.buttons) do
 		local need = list[i]
-		b.need, b.on = need, nil
+		b.need, b.on, b.cast = need, nil, nil
 		assign(b, need)
 		if need then
 			n = i
-			shape(b, way ~= "next" and way or i == 1 and "big" or "small")
+			shape(b, way ~= "next" and way or i == 1 and not keeps and "big" or "small")
 			b:ClearAllPoints()
-			local x, y = cell(way, i)
+			local x, y = cell(way, keeps and i + 1 or i)
+			if i > 1 or keeps then x = x + aside end
 			b:SetPoint("TOPLEFT", bar, "TOPLEFT", EDGE + x, -(EDGE + y))
 			local item = need.item or need.lack
 			b.icon:SetTexture((item and select(4, Core.itemInfo(item))) or Core.spellIcon(need.group or need.spell) or QUESTION)
-			b.icon:SetDesaturated(need.far and true or false)
-			b:SetAlpha(need.far and FAR or 1)
+			shade(b, need)
 			local label = labelOf(need)
 			b.label:SetText(T(label))
 			b.label:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
@@ -1200,12 +1258,11 @@ local function layoutParty(frames, needs)
 		if type(away) == "table" and away.IsShown and away:IsShown() then dx = dx + 28 end
 		for i, b in ipairs(row) do
 			local need = f and list[i] or nil
-			b.need, b.unit = need, need and unit or nil
+			b.need, b.unit, b.cast = need, need and unit or nil, nil
 			assign(b, need)
 			if need then
 				b.icon:SetTexture(Core.spellIcon(need.spell) or QUESTION)
-				b.icon:SetDesaturated(need.far and true or false)
-				b:SetAlpha(need.far and FAR or 1)
+				shade(b, need)
 				b.small:SetText(need.exp and Parser.fmtTime(need.exp - GetTime()):gsub(":%d+$", "m") or "")
 				b:ClearAllPoints()
 				if under then
@@ -1236,9 +1293,9 @@ local function cooling(need)
 	return dur > 2 and start + dur > GetTime() + 0.5
 end
 
--- The need the key casts now, of a look (Core.look). What is on cooldown is passed over, but not Ice Barrier: the key
--- waits for it, so no scroll and no food comes before it. While you eat only a drink, while you drink only a food: for
--- anything else you would stand up.
+-- The need the key casts now, of a look (Core.look); what is on cooldown or takes more mana than you have is passed over
+-- (with nothing else to do it waits at the spell). While you eat only a drink, while you drink only a food: for anything
+-- else you would stand up.
 local function pickNext(look)
 	if look.eating then
 		for _, need in ipairs(db.keyItems and look.mine or {}) do
@@ -1248,15 +1305,19 @@ local function pickNext(look)
 		end
 		return nil
 	end
-	local others, own = {}, {}
-	for _, need in ipairs(look.mine) do if need.combat or not cooling(need) then own[#own + 1] = need end end
-	for _, need in ipairs(look.others) do
-		local en = not cooling(need) and Core.aim(need, need.entries)
-		if en then
-			others[#others + 1] = { unit = en.on, left = en.left, need = Core.single(need, en) }
+	local function pick(poor)
+		local others, own = {}, {}
+		for _, need in ipairs(look.mine) do
+			if not cooling(need) and (poor or not Core.noPower(need)) then own[#own + 1] = need end
 		end
+		for _, need in ipairs(look.others) do
+			local en = not cooling(need) and Core.aim(need, need.entries)
+			local one = en and Core.single(need, en)
+			if one and (poor or not Core.noPower(one)) then others[#others + 1] = { unit = en.on, left = en.left, need = one } end
+		end
+		return Parser.nextNeed(own, others, db.keyItems)
 	end
-	local n = Parser.nextNeed(own, others, db.keyItems)
+	local n = pick(false) or pick(true)
 	return n and (n.need or n)
 end
 
@@ -1302,7 +1363,13 @@ function Buttons.layout()
 	local function casts(need) -- (the key's, among the group's buttons)
 		return n ~= nil and n.party and n.unit ~= nil and need.key == n.key and need.cast == n.cast and need.on == n.on
 	end
-	put(mine, nextFirst("mine", look.mine, function(need) return need == n end))
+	local front = n -- (the big one of "next first")
+	if n and (n.item or n.make) then -- a buff on cooldown or short of mana: the key goes on, but no mana gem, scroll or food takes its place
+		local buffs = {}
+		for _, need in ipairs(look.mine) do if not (need.item or need.lack) then buffs[#buffs + 1] = need end end
+		front = Parser.nextNeed(buffs) or n
+	end
+	put(mine, nextFirst("mine", look.mine, function(need) return need == front end))
 	-- the others: beside their frames in a party, on the group's buttons in a raid (or without a frame there)
 	local raid = Core.inRaid()
 	local frames, byUnit, bar = {}, {}, {}
@@ -1358,6 +1425,25 @@ local function layoutSafe()
 	if not ok then Core.report("Layout", err) end
 end
 
+-- In a fight: what the key casts now. Its macro (Parser.fightMacro) does it by itself, this only follows it.
+local passed = {} -- [the name of a spell you cast in this fight] = true
+local function fightNext()
+	local main = nextButton.need
+	if main and main.rest and GetTime() < (shown and shown.till or 0) then
+		for _, need in ipairs(main.rest) do if not passed[need.cast] then return need end end
+	end
+	return main
+end
+
+-- The key's name on that button. (A small icon has no room for it: then it stays.)
+local function markFight()
+	local at = inFight and fightNext()
+	if not at then return end
+	for _, b in ipairs(mine.buttons) do if b.need and b.need.key == at.key and b.kind == "small" then at = nextButton.need end end
+	local label = keyLabel()
+	for _, b in ipairs(mine.buttons) do if b.need then showKey(b, b.need.key == at.key and label or "") end end
+end
+
 -- In a fight nothing may move: a button whose buff is on its unit by now fades.
 local function dim()
 	local function one(b, unit)
@@ -1372,11 +1458,9 @@ local function dim()
 			b.on = on
 			showTime(b)
 		end
-		if on == nil then
-			if need.combat then b:SetAlpha(1) end -- (on you or not, the game does not say: bright)
-			return
-		end
-		b:SetAlpha(on and DIM or (need.far and FAR or 1))
+		-- what was seen on its unit stays faded where the game says nothing any more; not Ice Barrier, it can break unseen
+		if on ~= nil or need.combat then b.cast = on end
+		if b.cast then b:SetAlpha(DIM) else shade(b, need) end
 	end
 	for _, b in ipairs(mine.buttons) do one(b, "player") end
 	for _, b in ipairs(group.buttons) do one(b, b.unit) end
@@ -1384,17 +1468,27 @@ local function dim()
 		for _, b in ipairs(row) do one(b, b.unit) end
 	end
 	showShown()
+	markFight()
 end
 
--- Something changed: a new look soon (in a group the auras change many times a second); in a fight only the fading.
-function Buttons.queue()
-	if not mine or queued then return end
-	queued = true
-	C_Timer.After(locked() and 0.1 or 0.3, function()
+local function dimSafe()
+	local ok, err = pcall(dim)
+	if not ok then Core.report("Fight", err) end
+end
+
+-- Something changed: a new look soon (in a group the auras change many times a second), at once for what you cast and for
+-- what comes on you (own); in a fight only the fading.
+function Buttons.queue(own)
+	if not mine then return end
+	local wait = locked() and 0.1 or own and 0.03 or 0.3
+	local at = GetTime() + wait
+	if queued and due <= at then return end
+	queued, due = true, at
+	C_Timer.After(wait, function()
+		if not queued then return end -- (one asked for later came sooner)
 		queued = false
 		if locked() then
-			local ok, err = pcall(dim)
-			if not ok then Core.report("Fight", err) end
+			dimSafe()
 		else
 			layoutSafe()
 		end
@@ -1404,6 +1498,7 @@ end
 -- You cast a spell (its name). In a fight the button of a buff fades at once.
 function Buttons.castNoted(name)
 	if not mine then return end
+	if inFight then passed[name] = true end
 	if shown and name == Core.spellName(shown.b.spell) then
 		shown.castAt = GetTime()
 		shown.till = shown.castAt + shown.b.cooldown
@@ -1413,17 +1508,17 @@ function Buttons.castNoted(name)
 end
 
 -- A fight starts, the last moment the buttons may change: the buffs that go in one come among yours, and the key casts
--- the first of them; with none it does nothing until the fight ends (it would cast one buff over and over).
+-- the first of them, and while that cools down each other one that is missing now, once; with none it does nothing until
+-- the fight ends (it would cast one buff over and over).
 function Buttons.fightStarts()
 	if not mine then return end
 	for _, c in ipairs(covers) do
 		stopMove(c.bar)
 		c:Hide()
 	end
-	inFight = true
+	inFight, passed = true, {}
 	if locked() then return end
 	local add = Buttons.last and Buttons.last.quiet == "dead" and {} or Core.combatNeeds()
-	setNext(add[1])
 	local list, has = {}, {}
 	for _, need in ipairs(add) do has[need.key] = true end
 	for _, need in ipairs(mine.list or {}) do
@@ -1431,6 +1526,20 @@ function Buttons.fightStarts()
 		local after = need.sit or (#add > 0 and (need.item or need.make))
 		if not after and not has[need.key] then list[#list + 1] = need end
 	end
+	local key
+	if add[1] then
+		local rest, names = {}, {}
+		for _, need in ipairs(list) do
+			if need.cast and not (need.left or need.idle or need.pet or need.weapon) then
+				rest[#rest + 1], names[#names + 1] = need, need.cast
+			end
+		end
+		key = {} -- (its own copy: Ice Barrier's button casts only Ice Barrier)
+		for k, v in pairs(add[1]) do key[k] = v end
+		key.macro = Parser.fightMacro(key.cast, names)
+		key.rest = key.macro and rest
+	end
+	setNext(key)
 	if #add == 0 then
 		if #list < #(mine.list or {}) then put(mine, list) end
 		for _, bar in ipairs({ mine, group }) do
@@ -1442,11 +1551,8 @@ function Buttons.fightStarts()
 		if #list >= ns.MAX_MINE then table.remove(list) end
 		list[#list + 1] = need
 	end
-	local function first(need) return need.key == add[1].key end
-	put(mine, nextFirst("mine", list, first))
+	put(mine, nextFirst("mine", list, function(need) return need.key == add[1].key end))
 	for _, b in ipairs(group.buttons) do showKey(b, "") end
-	local label = keyLabel()
-	for _, b in ipairs(mine.buttons) do if b.need and first(b.need) then showKey(b, label) end end
 	dim()
 	Buttons.queue() -- (once more in the fight: WoW Forever hides the auras from then on)
 end
@@ -1524,7 +1630,8 @@ function Buttons.build(settings)
 			Buttons.last = look
 			setNext(pickNext(look))
 		end
-		if self.need then Core.tried(self.need, self.need.unit) end
+		local need = inFight and fightNext() or self.need
+		if need then Core.tried(need, need.unit) end
 	end)
 	nextButton:SetScript("PostClick", function(self)
 		if not self.need and not locked() then
@@ -1542,6 +1649,7 @@ function Buttons.build(settings)
 		showShown()
 	end)
 	-- once a second: who is within reach and what is about to end change without an event; in a fight only the time left
+	-- and whether you have the mana
 	watch:SetScript("OnUpdate", function(_, elapsed)
 		if shown and shown.cooling then -- (a cooldown ends without an event)
 			checked = checked + (elapsed or 0)
@@ -1554,9 +1662,7 @@ function Buttons.build(settings)
 		if waited < 1 then return end
 		waited = 0
 		if locked() then
-			for _, bar in ipairs({ mine, group }) do
-				for _, b in ipairs(bar.buttons) do if b.need and b.need.exp and b:IsShown() then showTime(b) end end
-			end
+			dimSafe()
 		elseif not queued then
 			layoutSafe()
 		end

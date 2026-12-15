@@ -453,6 +453,36 @@ local function useItem(id, slot)
 	return true
 end
 
+-- A macro's lines, as the game runs them. /cast: not on cooldown, nor after another one of the same press (the global
+-- cooldown). /castsequence (Blizzard's CastSequenceManager.lua): it goes on only when its cast went off.
+local function runMacro(text)
+	if #text > 255 then error("a macro of " .. #text .. " letters") end
+	local gone = false
+	local function try(name, unit)
+		if gone or name == "null" then return false end
+		if (G.cdStart or 0) > 0 and G.cdStart + G.cdDur > G.clock and (not G.cdOf or G.cdOf == name) then return refuse("Not ready") end
+		gone = cast(name, unit) and true or false
+		return gone
+	end
+	for l in text:gmatch("[^\n]+") do
+		local item, seq, spell = l:match("^/use item:(%d+)$"), l:match("^/castsequence %[@player%] reset=combat (.+)$"), l:match("^/cast %[@player%] (.+)$")
+		if item then
+			useItem(tonumber(item))
+		elseif seq then
+			local steps = {}
+			for name in (seq .. ", "):gmatch("(.-), ") do steps[#steps + 1] = name end
+			G.sequence = G.sequence or {}
+			local at = G.sequence[seq] or 1
+			if try(steps[at], "player") then at = at % #steps + 1 end
+			G.sequence[seq] = at
+		elseif spell then
+			try(spell, "player")
+		else
+			error("a macro line the game does not know: " .. l)
+		end
+	end
+end
+
 -- A click on a secure button as the game does it: PreClick, the action of its attributes, OnClick, PostClick, on each
 -- edge it is registered for.
 local function click(b, button, modifier)
@@ -473,7 +503,7 @@ local function click(b, button, modifier)
 			local kind = get("type")
 			if kind == "spell" then cast(get("spell"), get("unit"))
 			elseif kind == "item" then useItem(tonumber(get("item"):match("%d+")), get("target-slot"))
-			elseif kind == "macro" then for id in get("macrotext"):gmatch("/use item:(%d+)") do useItem(tonumber(id)) end end
+			elseif kind == "macro" then runMacro(get("macrotext")) end
 		end
 		if rawget(b, "_OnClick") then b._OnClick(b, button, down) end
 		if rawget(b, "_PostClick") then b._PostClick(b, button, down) end
@@ -487,7 +517,7 @@ local function fight(on)
 		fire("PLAYER_REGEN_DISABLED")
 		G.combat = true
 	else
-		G.combat = false
+		G.combat, G.sequence = false, nil
 		fire("PLAYER_REGEN_ENABLED")
 	end
 	if G.client == "forever" then fire("ADDON_RESTRICTION_STATE_CHANGED", 0, on and 1 or 0) end
@@ -601,6 +631,7 @@ local function newGame(o)
 	end
 	UnitPowerMax = function(_, kind)
 		if kind == 0 and G.mana then return G.mana[2] end
+		if kind == 0 and G.pool then return G.pool[2] end
 		if forever then return SECRET end
 		return G.power
 	end
@@ -655,8 +686,22 @@ local function newGame(o)
 				local s, d, on = cooldown(id)
 				return { startTime = s, duration = d, isActive = on }
 			end,
-			IsSpellUsable = function(id) return id ~= 6673 or G.power >= 10, false end,
+			IsSpellUsable = function(id) -- (G.broke: no mana for anything; G.pool: { how much, hidden; the most }, G.costs: [spell] = mana)
+				if G.broke or (G.pool and (G.costs[id] or 0) > G.pool[1]) then return false, true end
+				return id ~= 6673 or G.power >= 10, false
+			end,
 			GetSpellCooldownDuration = function(id) return { of = id } end,
+			GetSpellPowerCost = function(id) if G.costs and G.costs[id] then return { { type = 0, cost = G.costs[id], minCost = G.costs[id] } } end end,
+		}
+		C_SpellBook = {
+			GetNumSpellBookSkillLines = function() return G.costs and 1 or 0 end,
+			GetSpellBookSkillLineInfo = function() local n = 0 for _ in pairs(G.costs) do n = n + 1 end return { itemIndexOffset = 0, numSpellBookItems = n } end,
+			GetSpellBookItemInfo = function(slot)
+				local ids = {}
+				for id in pairs(G.costs) do ids[#ids + 1] = id end
+				table.sort(ids)
+				return ids[slot] and { spellID = ids[slot], isPassive = false, isOffSpec = false }
+			end,
 		}
 		C_UnitAuras = { GetAuraDataByIndex = function(u, i)
 			G.reads = (G.reads or 0) + 1

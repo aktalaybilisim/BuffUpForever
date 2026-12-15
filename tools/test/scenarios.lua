@@ -169,7 +169,7 @@ do
 	changed("player")
 	fight(true)
 	is(mine(), "Arcane Intellect>player | Ice Barrier>player", "a fight starts: Ice Barrier comes among yours")
-	is(BuffUpForeverNext:GetAttribute("*spell1"), "Ice Barrier", "the key casts it now")
+	is(BuffUpForeverNext:GetAttribute("*macrotext1"), "/cast [@player] Ice Barrier\n/castsequence [@player] reset=combat Arcane Intellect, null", "the key casts it now, then the other")
 	click(BuffUpForeverMine1)
 	wait(0.5)
 	expect(BuffUpForeverMine1:IsShown() and BuffUpForeverMine1._alpha == 0.35, "Arcane Intellect cast in the fight: its button fades")
@@ -1076,21 +1076,314 @@ do
 	cools("Ice Barrier", 30)
 	ns.Buttons.queue()
 	wait(1)
-	local n = #G.casts
-	is(BuffUpForeverNext.need and BuffUpForeverNext.need.key, "barrier", "on cooldown: the key waits for it")
-	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "and it stays the big one")
-	click(BuffUpForeverMine3)
-	wait(2)
-	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:901", "the scroll's own button works at any time")
+	is(BuffUpForeverNext.need and BuffUpForeverNext.need.key, "gem", "it broke and is on cooldown: the key goes on")
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "but the gem does not take its place: Ice Barrier stays the big one")
+	expect(BuffUpForeverMine1.box._w == 52 and BuffUpForeverMine2.box._w == 22, "big, the gem small")
+	for _ = 1, 2 do
+		click(BuffUpForeverNext)
+		wait(2)
+	end
+	is(mine(), "Ice Barrier>player | item:901", "the gem made, the scroll read: still")
+	G.bags[3].n = 0
 	take("player", "Agility")
+	fire("BAG_UPDATE_DELAYED")
 	changed("player")
 	wait(30)
+	local n = #G.casts
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "the cooldown is over: Ice Barrier first again")
 	for _ = 1, 4 do
 		click(BuffUpForeverNext)
 		wait(2)
 	end
-	is(table.concat(G.casts, " | ", n + 2), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "the key: Ice Barrier, the gem, the scroll, food")
+	is(table.concat(G.casts, " | ", n + 1), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "the key: Ice Barrier, the gem, the scroll, food")
 	clean("items last")
+end
+
+print("-- no mana: faded")
+do
+	local ns, G = newGame({ class = "MAGE", level = 52, locale = "enUS", known = plus(MAGE, 11426, 10053), bags = { { 901, 5 } },
+		party = { { name = "Ali", class = "PRIEST" } } })
+	local one, two, three = BuffUpForeverMine1, BuffUpForeverMine2, BuffUpForeverMine3
+	local ali = BuffUpForeverParty1_1
+	give("player", 1459)
+	give("player", 7302)
+	changed("player")
+	wait(1)
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:901", "with mana")
+	expect(one._alpha == 1 and not one.icon._grey and two._alpha == 1 and ali._alpha == 1, "bright")
+	G.broke = true
+	wait(1.5)
+	expect(one._alpha == 0.45 and one.icon._grey and two._alpha == 0.45 and two.icon._grey, "no mana: faded")
+	expect(ali._alpha == 0.45 and ali.icon._grey, "your party's too")
+	expect(three._alpha == 1 and not three.icon._grey, "food costs none: bright")
+	expect(tip(two):find("Not enough mana", 1, true), "its tooltip says why")
+	G.broke = false
+	wait(1.5)
+	expect(one._alpha == 1 and not one.icon._grey and ali._alpha == 1 and not tip(two):find("Not enough mana", 1, true), "mana again: bright")
+	take("player", "Arcane Intellect")
+	changed("player")
+	wait(1)
+	fight(true)
+	is(mine(), "Arcane Intellect>player | Ice Barrier>player", "a fight")
+	click(one)
+	wait(2)
+	G.broke = true
+	wait(1.5)
+	expect(one._alpha == 0.35 and two._alpha == 0.45 and two.icon._grey, "no mana in it: Ice Barrier faded; what you cast stays faded as cast")
+	G.broke = false
+	wait(1.5)
+	expect(one._alpha == 0.35 and two._alpha == 1 and not two.icon._grey, "and bright again")
+	fight(false)
+	clean("no mana")
+end
+
+print("-- no mana for a spell: the key goes on")
+do
+	local ns, G = newGame({ class = "MAGE", level = 52, locale = "enUS", known = plus(MAGE, 11426, 10053), bags = { { 901, 5 }, { 1645, 5 } } })
+	local key, host = BuffUpForeverNext, BuffUpForeverShown
+	ns.db.keyItems = true
+	give("player", 1459)
+	give("player", 7302)
+	give("player", 19705)
+	changed("player")
+	wait(1)
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player", "Well Fed, with mana: no water")
+	G.broke = true
+	wait(1.5)
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:1645", "no mana for a missing buff: the water, Well Fed or not")
+	expect(tip(BuffUpForeverMine3):find("Not enough mana for a missing buff", 1, true), "its tooltip says why")
+	click(key)
+	is(table.concat(G.casts, " | "), "item:1645", "the key: you drink")
+	wait(2)
+	G.broke = false
+	wait(1)
+	click(key)
+	is(#G.casts, 1, "mana again, still drinking: you stay seated")
+	take("player", "Drink")
+	changed("player")
+	wait(1)
+	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player", "over, with mana: no water")
+	click(key)
+	is(G.casts[2], "Ice Barrier>player", "the key goes on with the buffs")
+
+	-- a buff missing: "next first" keeps it big; food too when you are not Well Fed
+	take("player", "Ice Barrier")
+	take("player", "Arcane Intellect")
+	take("player", "Well Fed")
+	cools(nil, 0)
+	ns.Buttons.setLayout("mine", "next")
+	G.broke = true
+	changed("player")
+	wait(1.5)
+	expect(BuffUpForeverMine1.need.key == "intellect" and BuffUpForeverMine1.box._w == 52 and BuffUpForeverMine1._alpha == 0.45, "the buff stays the big one, faded")
+	expect(key.need and key.need.item == 901 and key.need.with == 1645, "the key: the food and the water with it")
+	ns.db.keyItems = false
+	wait(1.5)
+	expect(key.need and key.need.key == "intellect", "the key uses no items: it waits at the spell")
+	clean("no mana, the key")
+
+	-- nothing to drink; a friend's buff
+	ns, G = newGame({ class = "MAGE", level = 52, locale = "enUS", known = { 1459 }, bags = {}, party = { { name = "Ali", class = "PRIEST" } } })
+	ns.db.keyItems = true
+	give("player", 1459)
+	changed("player")
+	G.broke = true
+	wait(1.5)
+	is(mine(), "", "no water in the bags: none shown")
+	expect(BuffUpForeverNext.need and BuffUpForeverNext.need.key == "intellect", "the key waits at the spell")
+	G.bags[1] = { id = 1645, n = 5 }
+	fire("BAG_UPDATE_DELAYED")
+	wait(1.5)
+	is(mine(), "item:1645", "too little mana for a friend's buff: the water")
+	click(BuffUpForeverNext)
+	is(table.concat(G.casts, " | "), "item:1645", "the key has you drink")
+	clean("no mana, a friend")
+end
+
+print("-- low mana: the best water")
+do
+	local function drinkers(o)
+		o.class, o.level, o.locale, o.known = o.class or "MAGE", 52, "enUS", { 1459, 7302 }
+		o.bags = { { 1645, 5 }, { 3772, 5 }, { 8079, 5 } }
+		local ns, G = newGame(o)
+		give("player", 1459)
+		give("player", 7302)
+		give("player", 19705)
+		changed("player")
+		wait(1)
+		return ns, G
+	end
+	-- WoW Forever hides how much there is: a spell you cannot pay for tells
+	local ns, G = drinkers({ before = function(g) g.pool, g.costs = { 4000, 4000 }, { [1459] = 60, [7302] = 700, [116] = 900 } end })
+	ns.db.keyItems = true
+	is(mine(), "", "all there, all your mana: nothing")
+	local costs = G.costs
+	G.costs = {}
+	fire("SPELLS_CHANGED")
+	wait(1)
+	G.costs = costs -- (Clearcasting is over)
+	G.pool[1] = 750
+	wait(1)
+	is(mine(), "", "enough for the dearest spell of a fifth: not low")
+	G.pool[1] = 650
+	wait(1)
+	is(mine(), "item:3772", "too little for it: low, the best water for your level")
+	expect(tip(BuffUpForeverMine1):find("Your mana is low", 1, true), "its tooltip says why")
+	expect(table.concat(ns.Core.reportLines(), "\n"):find("mana hidden (low)", 1, true), "the report too")
+	G.pool[1] = 900
+	wait(5)
+	is(mine(), "item:3772", "some came back by itself: the water stays a while")
+	wait(16)
+	is(mine(), "", "then it goes")
+	G.pool[1] = 100
+	fight(true)
+	wait(2)
+	is(mine(), "", "in a fight: no water")
+	fight(false)
+	wait(1)
+	is(mine(), "item:3772", "the fight is over")
+	click(BuffUpForeverNext)
+	is(table.concat(G.casts, " | "), "item:3772", "the key has you drink")
+	wait(2)
+	is(mine(), "", "while you drink: none")
+	G.pool[1] = 3000
+	take("player", "Drink")
+	changed("player")
+	wait(1)
+	is(mine(), "", "you drank: none")
+	G.resting, G.pool[1] = true, 100
+	wait(1)
+	is(mine(), "", "in a city none, as you chose for items")
+	G.resting, ns.db.water = false, false
+	wait(1)
+	is(mine(), "", "nor with water turned off")
+	clean("low mana")
+
+	-- its own warning, where no spell of yours tells
+	ns, G = drinkers({ before = function(g) g.pool, g.costs = { 700, 4000 }, { [1459] = 60 } end })
+	is(mine(), "", "no spell tells")
+	local on = true
+	_G.CombatText = { lowMana = 1, IsEventRegistered = function(_, e) return on and e == "UNIT_POWER_UPDATE" end }
+	wait(1)
+	is(mine(), "item:3772", "the game's Low Mana warning")
+	on = false
+	wait(22)
+	is(mine(), "", "its combat text turned off: the last warning counts no more")
+	_G.CombatText = nil
+	clean("the game's warning")
+
+	-- a class without mana; Classic Era tells how much there is
+	ns, G = drinkers({ class = "ROGUE", before = function(g) g.broke = true end })
+	is(mine(), "", "a rogue: none")
+	ns, G = drinkers({ client = "classic", class = "PRIEST", before = function(g) g.mana = { 2000, 5000 } end })
+	ns.db.autoFood = false
+	for _, b in ipairs(ns.CLASS_BUFFS.PRIEST) do ns.db.track[b.key] = false end
+	wait(1)
+	is(mine(), "", "Classic Era: two fifths")
+	G.mana = { 1000, 5000 }
+	wait(1)
+	expect(mine():find("^item:"), "a fifth: the water")
+	G.mana = { 5000, 5000 }
+	wait(1)
+	is(mine(), "", "full: none")
+	clean("low mana on Classic Era")
+end
+
+print("-- what you cast is on the screen at once")
+do
+	local ns, G = newGame({ class = "MAGE", locale = "enUS", known = plus(MAGE, 11426, 13031) })
+	local function runTimers()
+		for i = #G.timers, 1, -1 do
+			if G.timers[i].at <= G.clock then table.remove(G.timers, i).fn() end
+		end
+	end
+	give("player", 1459)
+	give("player", 7302)
+	changed("player")
+	wait(1)
+	is(mine(), "Ice Barrier>player", "only the shield is missing")
+	fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-x", 13031)
+	G.clock = G.clock + 0.04
+	runTimers()
+	is(mine(), "", "cast: its button is gone with the next frames")
+	give("player", 13031)
+	fire("UNIT_AURA", "player", {})
+	G.clock = G.clock + 0.04
+	runTimers()
+	expect(BuffUpForeverShown._alpha == 1 and big():find("^Ice Barrier"), "and the shield is there, big")
+	local n = #G.timers
+	fire("UNIT_AURA", "player", {})
+	fire("UNIT_AURA", "player", {})
+	fire("UNIT_CONNECTION", "party1")
+	expect(#G.timers == n + 1, "many changes: one look")
+	clean("at once")
+end
+
+print("-- in a fight the key goes on behind Ice Barrier")
+do
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031), bags = { { 20749, 1 } } })
+	G.bindings["SHIFT-F"] = ns.NEXT_COMMAND
+	fire("UPDATE_BINDINGS")
+	ns.Core.addItem(20749)
+	ns.db.keyItems = true
+	wait(1)
+	local one, two, three, key = BuffUpForeverMine1, BuffUpForeverMine2, BuffUpForeverMine3, BuffUpForeverNext
+	local function casts(from) return table.concat(G.casts, " | ", from + 1) end
+	fight(true)
+	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player", "a fight starts")
+	expect(three.key._text == "S-F" and one.key._text == "", "the key's name on Ice Barrier")
+	local n = #G.casts
+	click(key)
+	cools("Ice Barrier", 30)
+	wait(0.5)
+	expect(one.key._text == "S-F" and three.key._text == "", "cast: its name moves to what comes next")
+	for _ = 1, 4 do
+		click(key)
+		wait(2)
+	end
+	is(casts(n), "Ice Barrier>player | Arcane Intellect>player | Ice Armor>player", "Ice Barrier, then each of the others once")
+	expect(one._alpha == 0.35 and two._alpha == 0.35, "those fade")
+	expect(three.key._text == "S-F" and one.key._text == "" and two.key._text == "", "nothing else: its name is on Ice Barrier again")
+	wait(30)
+	click(key)
+	click(key)
+	is(G.casts[#G.casts], "Ice Barrier>player", "its cooldown is over: Ice Barrier again")
+	fight(false)
+	wait(1)
+	click(key)
+	is(G.casts[#G.casts], "item:20749>16", "after the fight: the oil")
+	clean("the key in a fight")
+
+	-- cast from its own button (or your action bar): the key goes on all the same
+	ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426) })
+	ns.Buttons.setLayout("mine", "next")
+	wait(1)
+	fight(true)
+	click(BuffUpForeverMine1)
+	cools("Ice Barrier", 30)
+	wait(0.5)
+	click(BuffUpForeverNext)
+	wait(2)
+	click(BuffUpForeverNext)
+	is(table.concat(G.casts, " | "), "Ice Barrier>player | Arcane Intellect>player | Ice Armor>player", "Ice Barrier clicked: the key casts the next")
+	fight(false)
+	clean("Ice Barrier clicked")
+
+	-- refused in the fight: it is that one, not Ice Barrier, that is not offered for a while
+	ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426) })
+	fight(true)
+	click(BuffUpForeverNext)
+	cools("Ice Barrier", 30)
+	wait(0.5)
+	give("player", 1229513)
+	click(BuffUpForeverNext)
+	fight(false)
+	take("player", "Ice Barrier")
+	for i = #G.units.player.auras, 1, -1 do if G.units.player.auras[i].id == 1229513 then table.remove(G.units.player.auras, i) end end
+	changed("player")
+	wait(1)
+	is(mine(), "Ice Armor>player | Ice Barrier>player", "a stronger Arcane Intellect was there: that one waits")
+	clean("refused in a fight")
 end
 
 print("-- what Ice Barrier gives you, big, once its cooldown is over")
@@ -1111,7 +1404,8 @@ do
 	is(big(), "", "still counting")
 	wait(2)
 	is(big(), "Ice Barrier 30 | Frigid Power 30", "over: the shield and Frigid Power, with the time left")
-	expect(host._pt[2] == BuffUpForeverBar and host._pt[4] == 2 and host._pt[5] == -(2 - 8) and host._w == 109, "at its button, bigger")
+	expect(host._pt[2] == BuffUpForeverBar and host._pt[4] - 2 == 2 + 36 / 2 and host._pt[5] == -(2 - 8), "their middle on its button's, bigger")
+	expect(B.shown.arts[1].fill:IsShown(), "nothing of the button shows between them")
 	expect(host._level > BuffUpForeverMine1:GetFrameLevel() and host._mouse == false and B.shown.arts[1]._mouse == false, "over it, without the mouse: a click goes to the button")
 	cools(nil, 1.5)
 	wait(0.5)
@@ -1173,8 +1467,52 @@ do
 	B.setLayout("mine", "next")
 	wait(1)
 	expect(host._pt[4] == 2 - 59 and B.shown.spots[2]._pt[1] == "RIGHT", "next first: left of the big one")
+	-- nothing else is missing: the middle of the two is the middle of the button that was there
+	local function middle() -- (from the bar's left edge)
+		return host._pt[4] - 4 / 2
+	end
+	give("player", 1459)
+	give("player", 7302)
+	changed("player")
+	wait(1)
+	expect(mine() == "" and middle() == 2 + 52 / 2, "next first: in the middle of the big one's place")
+	G.bags[1] = { id = 901, n = 5 } -- food, with the shield on you
+	fire("BAG_UPDATE_DELAYED")
+	wait(1)
+	expect(mine() == "item:901" and middle() == 2 + 52 / 2, "food missing: the two keep the middle")
+	expect(BuffUpForeverMine1.box._w == 22 and BuffUpForeverMine1._pt[4] >= host._pt[4] + 52, "the food is small, beside them")
+	local shield = onUnit("player", "Ice Barrier").exp
+	take("player", "Ice Barrier")
+	changed("player")
+	wait(1)
+	expect(mine() == "Ice Barrier>player | item:901" and BuffUpForeverMine1.box._w == 52 and BuffUpForeverMine1._pt[4] == 2, "the shield gone: its button there, big")
+	give("player", 11426)
+	onUnit("player", "Ice Barrier").exp = shield
+	G.bags[1].n = 0
+	fire("BAG_UPDATE_DELAYED")
+	changed("player")
+	wait(1)
+	expect(mine() == "" and middle() == 2 + 52 / 2, "on you again")
+	B.setLayout("mine", "row")
+	wait(1)
+	expect(middle() == 2 + 36 / 2, "a row: in the middle of the first one's")
+	B.setLayout("mine", "next")
+	take("player", "Arcane Intellect")
+	take("player", "Ice Armor")
+	changed("player")
+	wait(1)
 	fight(true)
-	expect(host._pt[4] == 2 and BuffUpForeverMine1.need.key == "barrier", "in a fight its button is the big one: at it")
+	expect(middle() == 2 + 52 / 2 and BuffUpForeverMine1.need.key == "barrier", "in a fight its button is the big one: their middle on its")
+	expect(BuffUpForeverMine2._pt[4] >= host._pt[4] + 52, "the small ones are not under them")
+	expect(host._alpha == 0 and BuffUpForeverMine1.name._alpha == 1, "still on cooldown: its countdown and its name")
+	wait(17)
+	expect(host._alpha == 1 and BuffUpForeverMine1.name._alpha == 0, "over: the two, and its name does not stick out")
+	click(BuffUpForeverNext)
+	cools("Ice Barrier", 30)
+	wait(1)
+	expect(host._alpha == 0 and BuffUpForeverMine1.name._alpha == 1, "cast again: the countdown, with its name")
+	wait(30)
+	expect(host._alpha == 1 and middle() == 2 + 52 / 2, "over: the two in the middle")
 	fight(false)
 	B.setLayout("mine", "list")
 	wait(1)

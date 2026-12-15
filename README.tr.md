@@ -13,7 +13,7 @@ yoktur.
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.1.2. Her şey oyunun içinde çalışır.
+Sürüm 0.1.3. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -28,6 +28,7 @@ Sürüm 0.1.2. Her şey oyunun içinde çalışır.
 - **Taşlar ve reagent'lar**: çantanda yokken düğmesi çıkar. Mage'in mana taşı, warlock'un Healthstone ve Soulstone'u
   tıklayınca yapılır; shaman'ın Ankh'ı, druid'in Rebirth tohumu ve rogue'un Flash Powder'ı almayı unutma diye çıkar.
 - **Pet ve demon**: hunter'ın ya da warlock'un peti yokken düğmesi çıkar (hunter'da ölüyse Revive Pet).
+- **Manan yetmiyorsa** düğmesi soluk görünür, tek tuş onu atlar ve çantandaki en iyi su çıkar.
 - **Zırh, aura, aspect, silah büyüsü**: en son kullandığın önerilir.
 
 ### Her şey için tek tuş
@@ -38,7 +39,7 @@ Sürüm 0.1.2. Her şey oyunun içinde çalışır.
   olanlar, sonra Ice Barrier. Taşların, iksir, scroll ve silah yağın bütün buff'lardan sonra, yemek ve su en son gelir.
   Tuş, sırada atacağı düğmenin üstünde yazar.
 - Fare tekerleği de olur; makroda `/click BuffUpForeverNext`.
-- Savaşta yalnız Ice Barrier'ı atar (varsa).
+- Savaşta Ice Barrier'ı atar (varsa). O beklemedeyken, savaş başında eksik olan buff'larını birer kez atar.
 - **Yiyip içerken büyü atmaz**, yani basarsan ayağa kalkmazsın. Yalnız yiyorsan suyunu da içirir.
 
 ### Partin ve raid'in
@@ -63,6 +64,7 @@ Sürüm 0.1.2. Her şey oyunun içinde çalışır.
   Yemek ve içecek hep en sondadır; oturduğunda diğer buff'ların atılmış olur.
 - **Yanında su**: manası olan sınıflarda, mana tam değilken çantandaki en iyi su yemeğin hemen yanında çıkar. Yemeğin
   düğmesi ya da tek tuş ikisini birden başlatır.
+- **Manan azalınca**: manan beşte bire inince o su kendiliğinden çıkar (savaş dışında).
 - **Senin seçtiklerin**: çantandaki iksir, scroll, zehir, silah yağı ya da yemeğe tıkla ya da listeye sürükle. Buff'ı
   yokken ve çantandayken düğmesi çıkar. Sırayı sürükleyerek değiştirirsin.
 - Yağ, zehir ve WoW Forever'ın silaha büyü veren scroll'ları için **ana el, yan el ya da iki el** seçilir.

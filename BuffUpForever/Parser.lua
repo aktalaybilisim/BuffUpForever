@@ -53,6 +53,17 @@ function Parser.campStops(camp, mine)
 	return type(camp) == "number" and type(mine) == "number" and mine <= camp
 end
 
+-- The one key's macro in a fight, where no button may change: first (Ice Barrier) each time it is ready, else the next of
+-- the rest (names). The game's cast sequence goes on only when a cast went off; "null" is no spell: there it stays, each
+-- is cast once. nil: nothing else to cast. (A macro has room for 255 letters.)
+function Parser.fightMacro(first, rest)
+	local text, names = "/cast [@player] " .. first .. "\n/castsequence [@player] reset=combat ", ""
+	for _, name in ipairs(rest) do
+		if #text + #names + #name + #", null" <= 255 then names = names .. name .. ", " end
+	end
+	return names ~= "" and text .. names .. "null" or nil
+end
+
 -- What the one key casts. own: your needs in order, { left = seconds (nil: missing), combat =, item =, sit =, beside = (a
 -- water: after the food before it, also when that one is only about to end) }; group:
 -- the others', each with unit (who is next, nil: nobody within reach), and left when that one is only about to end.

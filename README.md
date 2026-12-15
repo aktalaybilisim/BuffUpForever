@@ -13,7 +13,7 @@ on the screen.
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.1.2. Everything runs inside the game.
+Version 0.1.3. Everything runs inside the game.
 
 ## Features
 
@@ -30,6 +30,7 @@ Version 0.1.2. Everything runs inside the game.
   Soulstone are made with a click; a shaman's Ankh, a druid's Rebirth seed and a rogue's Flash Powder are a reminder to
   buy some.
 - **Pets and demons**: a button while a hunter's or a warlock's pet is missing (a hunter: Revive Pet when it is dead).
+- **No mana for it**: its button is faded, the one key passes over it, and the best water in your bags shows.
 - **Armors, auras, aspects, imbues**: the one you used last is offered.
 
 ### One key for everything
@@ -40,7 +41,8 @@ Version 0.1.2. Everything runs inside the game.
   end, then Ice Barrier. Your stones, elixirs, scrolls and oils come after all buffs, food and water last. The key is
   written on the button it casts next.
 - A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro.
-- In a fight it casts only Ice Barrier, if you have it.
+- In a fight it casts Ice Barrier, if you have it. While that is on cooldown it casts each buff of yours that was missing
+  as the fight began, once.
 - **While you eat or drink it casts nothing**, so pressing it does not have you stand up. If you only eat, it has you drink
   too.
 
@@ -67,6 +69,7 @@ Version 0.1.2. Everything runs inside the game.
   one for your class. Food and drinks always come last, so you sit down when everything else is on.
 - **Water beside it**: a class with mana gets the best water in its bags next to the food while its mana is not full. One
   press of the food or the one key starts both.
+- **Low mana**: with a fifth of your mana left, that water shows by itself, out of a fight.
 - **The ones you choose**: click an elixir, a scroll, a poison, a weapon oil or a food in your bags, or drag it into the
   list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
 - **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon.

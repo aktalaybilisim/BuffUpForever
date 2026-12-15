@@ -40,6 +40,9 @@ So a scroll or your food never comes before a buff.
 The key is written on the button it casts next, so you always know what the next press does. Someone out of reach or
 behind a wall does not hold up the others.
 
+**Out of mana?** A buff you have too little mana for is faded, and the key passes over it. The best water in your bags
+shows, and with that box ticked the key has you drink it.
+
 **It never has you stand up.** While you eat or drink, the key casts nothing. If you only eat, it has you drink too.
 
 ## Your own buffs
@@ -68,6 +71,7 @@ show at once.
   one for your class.
 - **Water beside it.** If your class has mana and it is not full, the best water you can drink is right next to the food.
   One press starts both.
+- **Low on mana?** With a fifth of your mana left, the best water shows by itself, as soon as the fight is over.
 - **Always last.** You sit down when every other buff is already on.
 
 ## Your party
@@ -152,8 +156,9 @@ Each character has its own settings.
 No. The game lets an addon cast only from your own click or key press. One press, one cast.
 
 **What happens in a fight?**
-The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. The key casts only
-Ice Barrier there, if you have it.
+The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. If you have
+Ice Barrier, the key casts it there. While it is on cooldown, the key casts each of your buffs that was missing as the
+fight began, once.
 
 **Does it work in battlegrounds?**
 WoW Forever hides buffs from addons in battlegrounds and in fights. There it shows only what it knows for certain and does
@@ -213,6 +218,9 @@ Yani scroll ya da yemek hiçbir buff'ın önüne geçmez.
 Tuş, sırada atacağı düğmenin üstünde yazar; bir sonraki basışın ne yapacağını hep bilirsiniz. Menzil dışında ya da duvar
 arkasında kalan biri ötekileri bekletmez.
 
+**Mananız mı bitti?** Mananızın yetmediği buff soluk görünür ve tuş onu atlar. Çantanızdaki en iyi su çıkar; o kutu
+işaretliyse tuş size onu içirir.
+
 **Sizi asla ayağa kaldırmaz.** Yiyip içerken tuş büyü atmaz. Yalnız yiyorsanız suyunuzu da içirir.
 
 ### Kendi buff'larınız
@@ -235,6 +243,7 @@ Forever'ın Frigid Power'ı aynı yerde, kalan süreleriyle büyük görünür. 
   olanı.
 - **Yanında su.** Sınıfınızın manası varsa ve tam değilse, içebileceğiniz en iyi su yemeğin hemen yanındadır. Tek basış
   ikisini birden başlatır.
+- **Mananız mı azaldı?** Beşte bire inince, savaş biter bitmez en iyi su kendiliğinden çıkar.
 - **Hep en sonda.** Oturduğunuzda diğer bütün buff'larınız atılmış olur.
 
 ### Partiniz
@@ -296,8 +305,8 @@ zehirler ana el, yan el ya da iki el için seçilebilir. Her yerde, şehir ve ha
 Hayır. Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tuşunuzla izin verir. Bir basış, bir büyü.
 
 **Savaşta ne olur?**
-Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar. Tuş
-orada yalnız Ice Barrier atar, varsa.
+Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar. Ice
+Barrier'ınız varsa tuş onu atar. O beklemedeyken, savaş başında eksik olan buff'larınızı birer kez atar.
 
 **Savaş alanlarında çalışır mı?**
 WoW Forever savaş alanlarında ve savaşta buff'ları eklentilerden gizler. Orada yalnız kesin bildiğini gösterir, tahmin
