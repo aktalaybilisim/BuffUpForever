@@ -1,6 +1,6 @@
 # Buff Up Forever
 
-**Every missing buff, on one key.** For WoW Forever (1.60.1) and WoW Classic Era (1.15.9), for all nine classes.
+**Every missing buff, on one key, for all nine classes.** For WoW Forever (1.60.1) and WoW Classic Era (1.15.9).
 
 ![Buff Up Forever](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/01_hero.jpg)
 
@@ -13,6 +13,8 @@ you pressed one buff too many.
 
 ## In short
 
+- **Made for every class.** Priest, paladin, druid, shaman, warlock, hunter, mage, rogue or warrior: you see your own class's
+  buffs.
 - **Works as soon as you log in.** It knows the buffs, ranks and reagents of your class. There is no list to fill in.
 - **One key is enough.** You do not have to remember what is missing, or who misses it.
 - **An empty screen when all is well.** No bar, no frame, no window that stays open.
@@ -20,6 +22,23 @@ you pressed one buff too many.
 - **It does not nag.** It never asks for a buff your target has no use for, and it can stay hidden while you ride and in
   cities.
 - **Free, open source, no ads.** In English and Turkish.
+
+## Your class, ready when you log in
+
+![All nine classes](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/10_classes.jpg)
+
+- **Priest:** Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard. Off at first: Shadow
+  Protection, Fear Ward
+- **Paladin:** blessings, auras. Off at first: Righteous Fury, Symbol of Divinity
+- **Druid:** Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed. Off at first: Thorns
+- **Shaman:** Lightning Shield, weapon imbues, Ankh. Off at first: Water Walking, Water Breathing
+- **Warlock:** armors, demon, Healthstone, Soulstone. Off at first: Unending Breath, Detect Invisibility
+- **Hunter:** aspects, Trueshot Aura, pet
+- **Mage:** Arcane Intellect, armors, Ice Barrier, mana gem. Off at first: Dampen Magic, Amplify Magic
+- **Rogue:** poisons (pick them on the Items tab), Flash Powder. Off at first: Blinding Powder
+- **Warrior:** Battle Shout, off at first
+
+Food, elixirs, scrolls and weapon oils work for all nine.
 
 ## One key for everything
 
@@ -30,12 +49,15 @@ Give it a key, or the mouse wheel. Each press casts the next thing that is missi
 1. Your own missing buffs
 2. Your group's, for everyone within reach
 3. The ones about to end: yours, then theirs
-4. Ice Barrier
-5. Your stones, such as a mana gem or a Healthstone
+4. If you are a mage, Ice Barrier
+5. Your stones, such as a Healthstone or a mana gem
 6. Your elixirs, scrolls and oils, then food and water last of all (tick **The one key uses them too** on the **Items**
    tab)
 
 So a scroll or your food never comes before a buff.
+
+A priest's presses, for example: Fortitude, Inner Fire, then Fortitude on the party. A warlock's: Demon Armor, the demon, a
+Healthstone.
 
 The key is written on the button it casts next, so you always know what the next press does. Someone out of reach or
 behind a wall does not hold up the others.
@@ -52,16 +74,8 @@ shows, and with that box ticked the key has you drink it.
   or turn it off.
 - **Armors, auras, aspects, weapon imbues, demons:** the one you used last is the one it offers.
 - **Pets:** a button while your hunter's pet or your warlock's demon is missing. A dead pet is revived.
-- **Stones:** a button while you carry no mana gem, Healthstone or Soulstone. One click makes it.
+- **Stones:** a button while you carry no Healthstone, Soulstone or mana gem. One click makes it.
 - **Reagents you must not run out of:** an Ankh, a Rebirth seed or Flash Powder shows as a reminder to buy some.
-
-## Ice Barrier, through the whole fight
-
-![Ice Barrier in a fight: ready, on cooldown, and the shield shown big](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/03_fight.jpg)
-
-As a fight starts, Ice Barrier's button is there. Cast it and the cooldown counts down on it. Once the cooldown is over,
-the shield and WoW Forever's Frigid Power show in the same place, big, with the time each has left. Out of a fight they
-show at once.
 
 ## Eat and drink with one press
 
@@ -102,6 +116,14 @@ Click them in your bags or drag them into the list, in the order you like. Each 
 missing. Oils and poisons can go on the main hand, the off hand or both. Show them everywhere, not in cities and inns, or
 only in dungeons. The one key can use them too.
 
+## Extra for mages: Ice Barrier, through the whole fight
+
+![Ice Barrier in a fight: ready, on cooldown, and the shield shown big](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/03_fight.jpg)
+
+As a fight starts, Ice Barrier's button is there. Cast it and the cooldown counts down on it. Once the cooldown is over,
+the shield and WoW Forever's Frigid Power show in the same place, big, with the time each has left. Out of a fight they
+show at once.
+
 ## Make it yours
 
 ![Four layouts](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/07_layouts.jpg)
@@ -123,21 +145,6 @@ choose left, center or right, and when they show: always, in a fight, out of a f
 right click a button and that buff is not tracked any more. Everything can hide while you ride, or in cities and inns.
 Each character has its own settings.
 
-## What it tracks for your class
-
-![All nine classes](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/10_classes.jpg)
-
-- **Mage:** Arcane Intellect, armors, Ice Barrier, mana gem. Off at first: Dampen Magic, Amplify Magic
-- **Priest:** Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard. Off at first: Shadow
-  Protection, Fear Ward
-- **Druid:** Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed. Off at first: Thorns
-- **Paladin:** blessings, auras. Off at first: Righteous Fury, Symbol of Divinity
-- **Warlock:** armors, demon, Healthstone, Soulstone. Off at first: Unending Breath, Detect Invisibility
-- **Hunter:** aspects, Trueshot Aura, pet
-- **Shaman:** Lightning Shield, weapon imbues, Ankh. Off at first: Water Walking, Water Breathing
-- **Rogue:** poisons (pick them on the Items tab), Flash Powder. Off at first: Blinding Powder
-- **Warrior:** Battle Shout, off at first. Food and elixirs work as for everyone
-
 ## Getting started
 
 1. Install and start the game. Your missing buffs are on the screen: click them.
@@ -156,13 +163,16 @@ Each character has its own settings.
 
 ## Questions
 
+**Which classes is it for?**
+All nine. The screenshots here were taken on a mage; on your character the same buttons show your class's buffs.
+
 **Does it buff by itself?**
 No. The game lets an addon cast only from your own click or key press. One press, one cast.
 
 **What happens in a fight?**
-The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. If you have
-Ice Barrier, the key casts it there. While it is on cooldown, the key casts each of your buffs that was missing as the
-fight began, once.
+The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. If you are a
+mage with Ice Barrier, the key casts it there. While it is on cooldown, the key casts each of your buffs that was missing
+as the fight began, once.
 
 **Does it work in battlegrounds?**
 WoW Forever hides buffs from addons in battlegrounds and in fights. There it shows only what it knows for certain and does
@@ -188,7 +198,7 @@ Some of the pictures are drawn to show how a feature works; those say so in thei
 
 ## Türkçe
 
-**Eksik buff'larınızın hepsi tek tuşta.** WoW Forever (1.60.1) ve WoW Classic Era (1.15.9) için, dokuz sınıfın hepsiyle.
+**Eksik buff'larınızın hepsi tek tuşta, dokuz sınıfın hepsi için.** WoW Forever (1.60.1) ve WoW Classic Era (1.15.9).
 
 Bir buff eksikse düğmesi çıkar. Tek tuşa basın ya da düğmeye tıklayın, atılır: size, partinize, raid'inize. Ardından
 iksirleriniz, en sonda da yemeğiniz ve suyunuz gelir. Eksik yoksa ekranınız boştur.
@@ -197,6 +207,8 @@ Fortitude'suz pull yok. Yirmi buff simgesi arasında eksik aramak yok. Bir buff 
 
 ### Kısaca
 
+- **Her sınıf için.** Priest, paladin, druid, shaman, warlock, hunter, mage, rogue ya da warrior: kendi sınıfınızın
+  buff'larını görürsünüz.
 - **Oyuna girer girmez çalışır.** Sınıfınızın buff'larını, rütbelerini ve reagent'larını bilir. Doldurulacak bir liste
   yoktur.
 - **Tek tuş yeter.** Neyin, kimde eksik olduğunu aklınızda tutmanız gerekmez.
@@ -205,6 +217,21 @@ Fortitude'suz pull yok. Yirmi buff simgesi arasında eksik aramak yok. Bir buff 
 - **Bunaltmaz.** Karşıdakinin işine yaramayan buff'ı istemez; isterseniz binekteyken ve şehirde gizlenir.
 - **Ücretsiz, açık kaynak, reklamsız.** Türkçe ve İngilizce.
 
+### Sınıfınız hazır
+
+- **Priest:** Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard. Baştan kapalı: Shadow
+  Protection, Fear Ward
+- **Paladin:** blessing'ler, aura'lar. Baştan kapalı: Righteous Fury, Symbol of Divinity
+- **Druid:** Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed. Baştan kapalı: Thorns
+- **Shaman:** Lightning Shield, silah büyüleri, Ankh. Baştan kapalı: Water Walking, Water Breathing
+- **Warlock:** zırhlar, demon, Healthstone, Soulstone. Baştan kapalı: Unending Breath, Detect Invisibility
+- **Hunter:** aspect'ler, Trueshot Aura, pet
+- **Mage:** Arcane Intellect, zırhlar, Ice Barrier, mana taşı. Baştan kapalı: Dampen Magic, Amplify Magic
+- **Rogue:** zehirler (Eşyalar sekmesinden seçilir), Flash Powder. Baştan kapalı: Blinding Powder
+- **Warrior:** Battle Shout, baştan kapalı
+
+Yemek, iksir, scroll ve silah yağı dokuz sınıfın hepsinde çalışır.
+
 ### Her şey için tek tuş
 
 Bir tuş ya da fare tekerleğini verin. Her basışta sıradaki eksik atılır:
@@ -212,12 +239,15 @@ Bir tuş ya da fare tekerleğini verin. Her basışta sıradaki eksik atılır:
 1. Kendi eksik buff'larınız
 2. Grubunuzda menzilde olanlarınki
 3. Bitmek üzere olanlar: önce sizinkiler, sonra onlarınki
-4. Ice Barrier
-5. Mana taşı, Healthstone gibi taşlarınız
+4. Mage iseniz Ice Barrier
+5. Healthstone, mana taşı gibi taşlarınız
 6. İksir, scroll ve silah yağınız, en sonda da yemek ve su (**Eşyalar** sekmesinde **Tek tuş bunları da kullansın**
    kutusunu işaretleyin)
 
 Yani scroll ya da yemek hiçbir buff'ın önüne geçmez.
+
+Örneğin bir priest'in basışları: Fortitude, Inner Fire, sonra partiye Fortitude. Bir warlock'unkiler: Demon Armor, demon,
+Healthstone.
 
 Tuş, sırada atacağı düğmenin üstünde yazar; bir sonraki basışın ne yapacağını hep bilirsiniz. Menzil dışında ya da duvar
 arkasında kalan biri ötekileri bekletmez.
@@ -233,13 +263,8 @@ işaretliyse tuş size onu içirir.
 - **Bitmeden geri gelir.** Son 5 dakikada düğme kalan süresiyle çıkar. Dakikayı değiştirebilir ya da kapatabilirsiniz.
 - **Zırh, aura, aspect, silah büyüsü, demon:** en son hangisini kullandıysanız onu önerir.
 - **Pet:** hunter'ınızın peti ya da warlock'unuzun demon'ı yokken düğmesi çıkar. Ölen pet diriltilir.
-- **Taşlar:** çantanızda mana taşı, Healthstone ya da Soulstone yokken düğmesi çıkar. Bir tıkla yapılır.
+- **Taşlar:** çantanızda Healthstone, Soulstone ya da mana taşı yokken düğmesi çıkar. Bir tıkla yapılır.
 - **Bitmemesi gereken reagent'lar:** Ankh, Rebirth seed ve Flash Powder, almayı unutmayın diye çıkar.
-
-### Savaş boyunca Ice Barrier
-
-Savaş başlayınca Ice Barrier'ın düğmesi oradadır. Atın, bekleme süresi üstünde geri sayar. Süre bitince kalkan ve WoW
-Forever'ın Frigid Power'ı aynı yerde, kalan süreleriyle büyük görünür. Savaş dışında hemen görünürler.
 
 ### Tek basışla ye ve iç
 
@@ -272,6 +297,11 @@ rütbe atılır; seviyesi yetmediği için büyünüz boşa gitmez.
 zehirler ana el, yan el ya da iki el için seçilebilir. Her yerde, şehir ve han dışında ya da yalnız zindanda çıksınlar.
 İsterseniz tek tuş bunları da kullanır.
 
+### Mage'lere ek: savaş boyunca Ice Barrier
+
+Savaş başlayınca Ice Barrier'ın düğmesi oradadır. Atın, bekleme süresi üstünde geri sayar. Süre bitince kalkan ve WoW
+Forever'ın Frigid Power'ı aynı yerde, kalan süreleriyle büyük görünür. Savaş dışında hemen görünürler.
+
 ### Kendinize göre ayarlayın
 
 - **Dört diziliş:** action bar'ların üstünde sıra, karakterinizin yanında sütun, adıyla ve durumuyla liste ya da sıradaki
@@ -284,19 +314,6 @@ zehirler ana el, yan el ya da iki el için seçilebilir. Her yerde, şehir ve ha
   Shift + sağ tıklayın, o buff artık takip edilmez. Binekteyken ya da şehirde ve handa hepsi gizlenebilir. Her karakterin
   ayarları kendisinindir.
 
-### Sınıfınız için neleri takip eder
-
-- **Mage:** Arcane Intellect, zırhlar, Ice Barrier, mana taşı. Baştan kapalı: Dampen Magic, Amplify Magic
-- **Priest:** Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard. Baştan kapalı: Shadow
-  Protection, Fear Ward
-- **Druid:** Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed. Baştan kapalı: Thorns
-- **Paladin:** blessing'ler, aura'lar. Baştan kapalı: Righteous Fury, Symbol of Divinity
-- **Warlock:** zırhlar, demon, Healthstone, Soulstone. Baştan kapalı: Unending Breath, Detect Invisibility
-- **Hunter:** aspect'ler, Trueshot Aura, pet
-- **Shaman:** Lightning Shield, silah büyüleri, Ankh. Baştan kapalı: Water Walking, Water Breathing
-- **Rogue:** zehirler (Eşyalar sekmesinden seçilir), Flash Powder. Baştan kapalı: Blinding Powder
-- **Warrior:** Battle Shout, baştan kapalı. Yemek ve iksirler herkesteki gibi çalışır
-
 ### Başlarken
 
 1. Kurun ve oyunu başlatın. Eksik buff'larınız ekrandadır: tıklayın.
@@ -308,12 +325,16 @@ zehirler ana el, yan el ya da iki el için seçilebilir. Her yerde, şehir ve ha
 
 ### Sorular
 
+**Hangi sınıflar için?**
+Dokuzu için de. Buradaki ekran görüntüleri bir mage ile çekildi; sizin karakterinizde aynı düğmeler kendi sınıfınızın
+buff'larını gösterir.
+
 **Kendiliğinden buff atar mı?**
 Hayır. Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tuşunuzla izin verir. Bir basış, bir büyü.
 
 **Savaşta ne olur?**
-Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar. Ice
-Barrier'ınız varsa tuş onu atar. O beklemedeyken, savaş başında eksik olan buff'larınızı birer kez atar.
+Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar. Mage
+iseniz ve Ice Barrier'ınız varsa tuş onu atar. O beklemedeyken, savaş başında eksik olan buff'larınızı birer kez atar.
 
 **Savaş alanlarında çalışır mı?**
 WoW Forever savaş alanlarında ve savaşta buff'ları eklentilerden gizler. Orada yalnız kesin bildiğini gösterir, tahmin

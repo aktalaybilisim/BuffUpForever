@@ -1,7 +1,7 @@
 ## Interface: 16001, 11509
 ## Title: Buff Up Forever
-## Notes: The buffs you are missing as buttons on your screen, your party's beside their frames, a raid's on one button each. One key casts the next one. Keeps an eye on your food, elixirs, weapon oils and pet too.
-## Notes-trTR: Sende eksik olan buff'lar ekranda düğme olur, partininkiler çerçevelerinin yanında, raid'inkiler her buff için tek düğmede. Tek tuş sıradakini atar. Yemek, iksir, silah yağı ve petini de takip eder.
+## Notes: For all nine classes: the buffs you are missing as buttons on your screen, your party's beside their frames, a raid's on one button each. One key casts the next one. Keeps an eye on your food, elixirs, weapon oils and pet too.
+## Notes-trTR: Dokuz sınıfın hepsi için: sende eksik olan buff'lar ekranda düğme olur, partininkiler çerçevelerinin yanında, raid'inkiler her buff için tek düğmede. Tek tuş sıradakini atar. Yemek, iksir, silah yağı ve petini de takip eder.
 ## Author: aktalaybilisim
 ## Version: 0.1.4
 ## SavedVariables: BuffUpForeverDB

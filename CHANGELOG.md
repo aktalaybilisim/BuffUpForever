@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The tooltip of the one key speaks of Ice Barrier only to mages. The addon list says that it is for all nine classes.
+
 ## 0.1.4
 
 - Edit Mode has magnets: the buttons land on the grid, on the middle and the edges of the screen, against the game's bars

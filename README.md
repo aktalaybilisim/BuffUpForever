@@ -4,9 +4,9 @@
 
 **English** | [Türkçe](README.tr.md)
 
-The buffs you are missing show as buttons on your screen. Your party's show beside their party frames, a raid's on one
-button for each buff. Click one to cast it, or let one key cast them all in turn. While nothing is missing, nothing is
-on the screen.
+**For all nine classes** ([what it tracks for yours](#which-buffs)). The buffs you are missing show as buttons on your
+screen. Your party's show beside their party frames, a raid's on one button for each buff. Click one to cast it, or let
+one key cast them all in turn. While nothing is missing, nothing is on the screen.
 
 | Game | Client |
 |---|---|
@@ -23,26 +23,26 @@ Version 0.1.4. Everything runs inside the game.
   missing, nothing is on the screen.
 - **About to end**: in a buff's last 5 minutes its button comes back with the time left; click it to renew. Choose the
   minutes, or have buttons only once a buff is gone.
-- **Ice Barrier**: joins your buttons as a fight starts and stays until it ends, with its cooldown. Once the cooldown is
-  over, the shield and WoW Forever's Frigid Power show there big, with the time each has left. A click still casts. Out
-  of a fight they show at once.
 - **Stones and reagents**: a button while there is none in your bags. A mage's mana gem, a warlock's Healthstone and
   Soulstone are made with a click; a shaman's Ankh, a druid's Rebirth seed and a rogue's Flash Powder are a reminder to
   buy some.
 - **Pets and demons**: a button while a hunter's or a warlock's pet is missing (a hunter: Revive Pet when it is dead).
 - **No mana for it**: its button is faded, the one key passes over it, and the best water in your bags shows.
 - **Armors, auras, aspects, imbues**: the one you used last is offered.
+- **Ice Barrier, an extra for mages**: joins your buttons as a fight starts and stays until it ends, with its cooldown.
+  Once the cooldown is over, the shield and WoW Forever's Frigid Power show there big, with the time each has left. A
+  click still casts. Out of a fight they show at once.
 
 ### One key for everything
 
 <p align="center"><img src="media/shot_one_key.png" alt="The key on the General tab, written on the button it casts next"></p>
 
 - **Each press casts the next missing buff**: first yours, then those of your group within reach, then the ones about to
-  end, then Ice Barrier. Your stones, elixirs, scrolls and oils come after all buffs, food and water last. The key is
-  written on the button it casts next.
+  end, then a mage's Ice Barrier. Your stones, elixirs, scrolls and oils come after all buffs, food and water last. The
+  key is written on the button it casts next.
 - A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro.
-- In a fight it casts Ice Barrier, if you have it. While that is on cooldown it casts each buff of yours that was missing
-  as the fight began, once.
+- In a fight it casts a mage's Ice Barrier. While that is on cooldown it casts each buff of yours that was missing as the
+  fight began, once.
 - **While you eat or drink it casts nothing**, so pressing it does not have you stand up. If you only eat, it has you drink
   too.
 
@@ -112,15 +112,15 @@ Version 0.1.4. Everything runs inside the game.
 
 | Class | Tracked |
 |---|---|
-| Mage | Arcane Intellect, armor, Ice Barrier, mana gem · *off at first:* Dampen Magic, Amplify Magic |
-| Priest | Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard · *off:* Shadow Protection, Fear Ward |
-| Druid | Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed · *off:* Thorns |
+| Priest | Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard · *off at first:* Shadow Protection, Fear Ward |
 | Paladin | Blessings, aura · *off:* Righteous Fury, Symbol of Divinity |
+| Druid | Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed · *off:* Thorns |
+| Shaman | Lightning Shield, weapon imbue, Ankh · *off:* Water Walking, Water Breathing |
 | Warlock | Armor, demon, Healthstone, Soulstone · *off:* Unending Breath, Detect Invisibility |
 | Hunter | Aspect, Trueshot Aura, pet |
-| Shaman | Lightning Shield, weapon imbue, Ankh · *off:* Water Walking, Water Breathing |
-| Warrior | *off:* Battle Shout |
+| Mage | Arcane Intellect, armor, Ice Barrier, mana gem · *off:* Dampen Magic, Amplify Magic |
 | Rogue | Poisons (the Items tab), Flash Powder · *off:* Blinding Powder |
+| Warrior | *off:* Battle Shout |
 
 Of armors, auras, aspects, imbues and demons, the one you used last is offered. Arcane Intellect and Divine Spirit skip
 warriors and rogues.

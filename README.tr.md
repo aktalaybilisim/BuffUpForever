@@ -4,9 +4,9 @@
 
 [English](README.md) | **Türkçe**
 
-Sende eksik olan buff'lar ekranda düğme olur. Partindekilerin eksikleri kendi parti çerçevelerinin yanında, raid'inkiler
-her buff için tek düğmede çıkar. Tıkla, atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçbir şey
-yoktur.
+**Dokuz sınıfın hepsi için** ([seninkinde neleri takip eder](#hangi-bufflar)). Sende eksik olan buff'lar ekranda düğme
+olur. Partindekilerin eksikleri kendi parti çerçevelerinin yanında, raid'inkiler her buff için tek düğmede çıkar. Tıkla,
+atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçbir şey yoktur.
 
 | Oyun | Sürüm |
 |---|---|
@@ -22,24 +22,24 @@ Sürüm 0.1.4. Her şey oyunun içinde çalışır.
 - **Sende eksik olan her buff bir düğme**, çerçevesiz. Tıkla, kendine atılır. Eksik yoksa ekranda hiçbir şey yoktur.
 - **Bitmek üzere olanlar**: son 5 dakikada düğme kalan süresiyle geri gelir; tıkla, yenilensin. Dakikayı sen seçersin;
   istersen yalnız bitince çıkar.
-- **Ice Barrier**: savaş başlayınca düğmelerinin arasına girer, bekleme süresiyle birlikte savaş bitene kadar durur.
-  Bekleme süresi bitince kalkan ve WoW Forever'ın Frigid Power'ı orada kalan süreleriyle büyük görünür. Tıklayınca yine
-  atılır. Savaş dışında hemen görünürler.
 - **Taşlar ve reagent'lar**: çantanda yokken düğmesi çıkar. Mage'in mana taşı, warlock'un Healthstone ve Soulstone'u
   tıklayınca yapılır; shaman'ın Ankh'ı, druid'in Rebirth tohumu ve rogue'un Flash Powder'ı almayı unutma diye çıkar.
 - **Pet ve demon**: hunter'ın ya da warlock'un peti yokken düğmesi çıkar (hunter'da ölüyse Revive Pet).
 - **Manan yetmiyorsa** düğmesi soluk görünür, tek tuş onu atlar ve çantandaki en iyi su çıkar.
 - **Zırh, aura, aspect, silah büyüsü**: en son kullandığın önerilir.
+- **Mage'lere ek, Ice Barrier**: savaş başlayınca düğmelerinin arasına girer, bekleme süresiyle birlikte savaş bitene
+  kadar durur. Bekleme süresi bitince kalkan ve WoW Forever'ın Frigid Power'ı orada kalan süreleriyle büyük görünür.
+  Tıklayınca yine atılır. Savaş dışında hemen görünürler.
 
 ### Her şey için tek tuş
 
 <p align="center"><img src="media/shot_one_key.png" alt="Genel sekmesinde tuş; sıradaki buff'ın düğmesinde de yazar"></p>
 
 - **Her basışta sıradaki eksik buff'ı atar**: önce seninkiler, sonra grubunda menzilde olanlar, sonra bitmek üzere
-  olanlar, sonra Ice Barrier. Taşların, iksir, scroll ve silah yağın bütün buff'lardan sonra, yemek ve su en son gelir.
-  Tuş, sırada atacağı düğmenin üstünde yazar.
+  olanlar, sonra (mage isen) Ice Barrier. Taşların, iksir, scroll ve silah yağın bütün buff'lardan sonra, yemek ve su en
+  son gelir. Tuş, sırada atacağı düğmenin üstünde yazar.
 - Fare tekerleği de olur; makroda `/click BuffUpForeverNext`.
-- Savaşta Ice Barrier'ı atar (varsa). O beklemedeyken, savaş başında eksik olan buff'larını birer kez atar.
+- Savaşta, mage isen Ice Barrier'ı atar. O beklemedeyken, savaş başında eksik olan buff'larını birer kez atar.
 - **Yiyip içerken büyü atmaz**, yani basarsan ayağa kalkmazsın. Yalnız yiyorsan suyunu da içirir.
 
 ### Partin ve raid'in
@@ -107,15 +107,15 @@ Sürüm 0.1.4. Her şey oyunun içinde çalışır.
 
 | Sınıf | Takip edilenler |
 |---|---|
-| Mage | Arcane Intellect, zırh, Ice Barrier, mana taşı · *baştan kapalı:* Dampen Magic, Amplify Magic |
-| Priest | Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard · *kapalı:* Shadow Protection, Fear Ward |
-| Druid | Mark of the Wild, Omen of Clarity (Classic Era), Rebirth tohumu · *kapalı:* Thorns |
+| Priest | Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard · *baştan kapalı:* Shadow Protection, Fear Ward |
 | Paladin | Blessing'ler, aura · *kapalı:* Righteous Fury, Symbol of Divinity |
+| Druid | Mark of the Wild, Omen of Clarity (Classic Era), Rebirth tohumu · *kapalı:* Thorns |
+| Shaman | Lightning Shield, silah büyüsü, Ankh · *kapalı:* Water Walking, Water Breathing |
 | Warlock | Zırh, demon, Healthstone, Soulstone · *kapalı:* Unending Breath, Detect Invisibility |
 | Hunter | Aspect, Trueshot Aura, pet |
-| Shaman | Lightning Shield, silah büyüsü, Ankh · *kapalı:* Water Walking, Water Breathing |
-| Warrior | *kapalı:* Battle Shout |
+| Mage | Arcane Intellect, zırh, Ice Barrier, mana taşı · *kapalı:* Dampen Magic, Amplify Magic |
 | Rogue | Zehirler (Eşyalar sekmesi), Flash Powder · *kapalı:* Blinding Powder |
+| Warrior | *kapalı:* Battle Shout |
 
 Zırh, aura, aspect, silah büyüsü ve demon'larda en son kullandığın önerilir. Arcane Intellect ve Divine Spirit warrior
 ve rogue'ları atlar.

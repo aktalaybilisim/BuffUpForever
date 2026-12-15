@@ -731,9 +731,11 @@ local function keyButton(page, x, y, w)
 		OnAccept = function(_, data) if data then Window.bind(data.key) end end,
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
+	local barrier = false -- a class with a buff for a fight (a mage): only its players read about it
+	for _, c in ipairs(Core.classBuffs(true)) do barrier = barrier or c.combat end
 	tooltip(b, L("Sıradaki eksik buff'ı at", "Cast the next missing buff"),
-		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar, sonra Ice Barrier. İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın. Savaşta Ice Barrier'ı, o beklemedeyken savaş başında eksik olan buff'larını birer kez atar.",
-			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end, then Ice Barrier. Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up. In a fight it casts Ice Barrier, and while that is on cooldown each buff of yours that was missing as the fight began, once."),
+		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar" .. (barrier and ", sonra Ice Barrier" or "") .. ". İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın." .. (barrier and " Savaşta Ice Barrier'ı, o beklemedeyken savaş başında eksik olan buff'larını birer kez atar." or ""),
+			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end" .. (barrier and ", then Ice Barrier" or "") .. ". Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up." .. (barrier and " In a fight it casts Ice Barrier, and while that is on cooldown each buff of yours that was missing as the fight began, once." or "")),
 		L("Tıkla, sonra bir tuşa bas (Shift, Ctrl, Alt ya da fare tekerleği ile de olur).", "Click it, then press a key (Shift, Ctrl, Alt and the mouse wheel work too)."),
 		L("Sağ tık: tuşu sil · Esc: vazgeç", "Right click: clear the key · Esc: cancel"))
 	controls[#controls + 1] = b

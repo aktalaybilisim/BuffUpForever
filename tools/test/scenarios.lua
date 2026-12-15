@@ -2372,6 +2372,16 @@ do
 	clean("no art")
 end
 
+print("-- the one key's tooltip: Ice Barrier is a mage's")
+for _, c in ipairs({ { "MAGE", true }, { "PRIEST" }, { "PALADIN" }, { "DRUID" }, { "SHAMAN" }, { "WARLOCK" }, { "HUNTER" }, { "ROGUE" }, { "WARRIOR" } }) do
+	for _, locale in ipairs({ "enUS", "trTR" }) do
+		local ns = newGame({ class = c[1], known = {}, locale = locale, saved = { chars = {}, lang = locale == "trTR" and "tr" or "en" } })
+		ns.Window.toggle(5)
+		local said = tip(ns.Window.frame.pages[5].key)
+		expect(said ~= "" and (said:find("Ice Barrier", 1, true) ~= nil) == (c[2] or false), c[1] .. ", " .. locale .. ": " .. (c[2] and "told of Ice Barrier" or "no word about it"))
+	end
+end
+
 print("-- settings: each character's own; Docks Forever's own missing buffs")
 do
 	local saved = { chars = { ["Other-Realm"] = { soon = 1 } }, lang = "en" }
