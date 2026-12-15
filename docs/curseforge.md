@@ -1,170 +1,308 @@
 # Buff Up Forever
 
-**The buffs you are missing, as buttons on your screen. One key casts them all in turn.** For WoW Forever (1.60.1) and
-WoW Classic Era (1.15.9).
+**Every missing buff, on one key.** For WoW Forever (1.60.1) and WoW Classic Era (1.15.9), for all nine classes.
 
-When one of your class's buffs is missing on you, its button appears; click it and it is cast. Your party's missing buffs
-appear as small icons beside their party frames, a raid's on one button for each buff. While nothing is missing, nothing
-is on your screen.
+![Buff Up Forever](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/01_hero.jpg)
 
-## What it does
+When a buff is missing, its button appears. Press one key, or click the button, and it is cast: on you, on your party, on
+your raid. Then come your elixirs, and at the very end your food and water. When nothing is missing, your screen is
+empty.
 
-**Your own buffs**
+No more pulls without Fortitude. No more looking through twenty buff icons. No more standing up from your food because
+you pressed one buff too many.
 
-- **A button for each missing buff**, with no frame around it. Click it: it is cast on you.
-- **About to end**: in a buff's last 5 minutes its button comes back with the time left. You can change the minutes or
-  turn it off.
-- **Ice Barrier**: comes up as a fight starts and stays until it ends, with its cooldown. After the cooldown the shield and
-  WoW Forever's Frigid Power show there big, with the time they have left. Out of a fight they show at once.
-- **Stones and reagents**: a button while you carry none. Click it to make a mana gem, a Healthstone or a Soulstone; an
-  Ankh, a Rebirth seed or Flash Powder is a reminder to buy some.
-- **Pets**: a button while your hunter's pet or your warlock's demon is missing.
+## In short
 
-**One key for everything**
+- **Works as soon as you log in.** It knows the buffs, ranks and reagents of your class. There is no list to fill in.
+- **One key is enough.** You do not have to remember what is missing, or who misses it.
+- **An empty screen when all is well.** No bar, no frame, no window that stays open.
+- **It looks like the game.** Its buttons have the game's own look, and its window the game's own style.
+- **It does not nag.** It never asks for a buff your target has no use for, and it can stay hidden while you ride and in
+  cities.
+- **Free, open source, no ads.** In English and Turkish.
 
-- **Each press casts the next missing buff**, first yours, then your group's, then the ones about to end, then your
-  stones. The key is written on the button it casts next. The mouse wheel works too.
-- **Safe while you eat**: while you eat or drink the key casts nothing, so it never has you stand up.
+## One key for everything
 
-**Your party and raid**
+![One key casts them all, in turn](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/02_one_key.jpg)
 
-- **Your party's**: small icons beside each player's own party frame. Click one: it is cast on that player. It is faded
-  while they are out of reach, and a low level player gets the highest rank they can take.
-- **A raid's**: one button for each buff, with how many players miss it. Each click goes to the next one within reach.
-- **Group versions**: when three or more miss a buff and you carry its reagent, Arcane Brilliance, Prayer of Fortitude,
-  Gift of the Wild or a Greater Blessing is cast instead.
-- **Paladins**: a blessing for each class, picked for you or by you. Another paladin's blessing is left alone.
-- **Who has what**: your group and its buffs in a table, with the time left on each.
+Give it a key, or the mouse wheel. Each press casts the next thing that is missing, in an order that makes sense:
 
-**Food, elixirs, scrolls, poisons, weapon oils**
+1. Your own missing buffs
+2. Your group's, for everyone within reach
+3. The ones about to end: yours, then theirs
+4. Your stones, such as a mana gem or a Healthstone
+5. Food and water, last of all (tick **The one key uses them too** on the **Items** tab)
 
-- **Food by itself**: while you are not Well Fed, the best food in your bags for your class is offered. It always comes
-  last, so you sit down when everything else is on.
-- **Water beside it**: a class with mana gets the best water in its bags next to the food while its mana is not full. One
-  press starts both.
-- **The ones you choose**: click them in your bags or drag them into the list, in the order you like. Their buttons show
-  while the buff is missing. Oils and poisons can be for the main hand, the off hand or both.
-- **Where you want them**: everywhere, not in cities and inns, or only in dungeons. The one key can use them too.
+The key is written on the button it casts next, so you always know what the next press does. Someone out of reach or
+behind a wall does not hold up the others.
 
-**The look**
+**It never has you stand up.** While you eat or drink, the key casts nothing. If you only eat, it has you drink too.
 
-- **Four layouts**: a row, a column, a list with names and what is missing, or the next buff big and the rest small. Yours
-  and the group's each have their own.
-- **Two skins**: the game's bag buttons, or its Cooldown Manager.
-- **Size and place**: 50% to 150%, moved with Alt + drag or in the game's Edit Mode.
+## Your own buffs
 
-**Only what you want**
+- **A button for each missing buff.** Click it: it is cast on you.
+- **Back before it ends.** In a buff's last 5 minutes its button returns with the time left. You can change the minutes
+  or turn it off.
+- **Armors, auras, aspects, weapon imbues, demons:** the one you used last is the one it offers.
+- **Pets:** a button while your hunter's pet or your warlock's demon is missing. A dead pet is revived.
+- **Stones:** a button while you carry no mana gem, Healthstone or Soulstone. One click makes it.
+- **Reagents you must not run out of:** an Ankh, a Rebirth seed or Flash Powder shows as a reminder to buy some.
 
-- **Every buff can be turned on or off.** Buffs for special situations (Shadow Protection, Thorns, Dampen Magic...) start
-  off. Everything can hide while you ride, or in cities and inns. Each character has its own settings.
-- **Camps on WoW Forever**: when a camp's buff is stronger than yours, you are not nagged to cast yours.
+## Ice Barrier, through the whole fight
 
-## What it does not do
+![Ice Barrier in a fight: ready, on cooldown, and the shield shown big](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/03_fight.jpg)
 
-The game lets an addon cast only from your click or key press, so Buff Up Forever never buffs by itself. In a fight no
-button may appear or move: they stay as they were, and the ones you cast fade. WoW Forever hides buffs from addons in
-fights and in battlegrounds; there the addon shows only what it knows for certain and does not guess.
+As a fight starts, Ice Barrier's button is there. Cast it and the cooldown counts down on it. Once the cooldown is over,
+the shield and WoW Forever's Frigid Power show in the same place, big, with the time each has left. Out of a fight they
+show at once.
 
-On a game client in another language than English, drag your elixirs into the list yourself: the addon reads item texts in
-English only.
+## Eat and drink with one press
+
+![Food and water with one press](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/04_food_water.jpg)
+
+- **Food by itself.** While you are not Well Fed, the food in your bags is offered: the one you ate last, else the best
+  one for your class.
+- **Water beside it.** If your class has mana and it is not full, the best water you can drink is right next to the food.
+  One press starts both.
+- **Always last.** You sit down when every other buff is already on.
+
+## Your party
+
+![Icons beside the party frames](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/05_party.jpg)
+
+A small icon beside a player's own party frame means that player misses your buff. Click it and it is cast on them,
+without changing your target. It is faded while they are out of reach. A low level friend gets the highest rank they can
+take, so the cast does not fail because they are too low level.
+
+## Your raid
+
+![A raid of 40 on one button](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/06_raid.jpg)
+
+- **One button for each buff,** with how many players miss it. Every click goes to the next one within reach, and the
+  tooltip has their names.
+- **Group versions by themselves.** When three or more miss a buff and you carry the reagent, Arcane Brilliance, Prayer of
+  Fortitude, Gift of the Wild or a Greater Blessing is cast instead.
+- **Paladins:** a blessing for each class, picked for you or by you. Another paladin's blessing is left alone.
+- **Who has what:** your whole group and its buffs in one table, with the time left on each.
+
+## Elixirs, scrolls, weapon oils, poisons
+
+![The Items tab](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/09_items.jpg)
+
+Click them in your bags or drag them into the list, in the order you like. Each one gets a button while its buff is
+missing. Oils and poisons can go on the main hand, the off hand or both. Show them everywhere, not in cities and inns, or
+only in dungeons. The one key can use them too.
+
+## Make it yours
+
+![Four layouts](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/07_layouts.jpg)
+
+**Four layouts:** a row over your action bars, a column beside your character, a list with names and what is wrong with
+each, or the next buff big and the rest small. Yours and your group's each have their own.
+
+![Two skins](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/08_skins.jpg)
+
+**Two skins:** the bronze frame of the game's bag buttons, or the look of the game's Cooldown Manager. Any size from 50%
+to 150%. Move the buttons with Alt + drag or in the game's Edit Mode.
+
+![The settings window](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/11_settings.jpg)
+
+**Only what you want:** every buff can be turned on or off, and so can your own, your party's and your raid's. Shift +
+right click a button and that buff is not tracked any more. Everything can hide while you ride, or in cities and inns.
+Each character has its own settings.
+
+## What it tracks for your class
+
+![All nine classes](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/10_classes.jpg)
+
+- **Mage:** Arcane Intellect, armors, Ice Barrier, mana gem. Off at first: Dampen Magic, Amplify Magic
+- **Priest:** Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard. Off at first: Shadow
+  Protection, Fear Ward
+- **Druid:** Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed. Off at first: Thorns
+- **Paladin:** blessings, auras. Off at first: Righteous Fury, Symbol of Divinity
+- **Warlock:** armors, demon, Healthstone, Soulstone. Off at first: Unending Breath, Detect Invisibility
+- **Hunter:** aspects, Trueshot Aura, pet
+- **Shaman:** Lightning Shield, weapon imbues, Ankh. Off at first: Water Walking, Water Breathing
+- **Rogue:** poisons (pick them on the Items tab), Flash Powder. Off at first: Blinding Powder
+- **Warrior:** Battle Shout, off at first. Food and elixirs work as for everyone
 
 ## Getting started
 
 1. Install and start the game. Your missing buffs are on the screen: click them.
 2. Type `/bu`, open **General** and give **Cast the next missing buff** a key.
 3. Open **Look** and pick a layout and a skin.
-4. Open **Items** and click the elixirs and oils you want it to watch. Food needs nothing.
+4. Open **Items** and click the elixirs and oils you want it to watch. Food and water need nothing.
 
-Hold Alt and drag the buttons to move them, or use the game's Edit Mode. Shift + right click a button to stop tracking
-it. `/bu who` shows who has what. The interface is in English and Turkish (`/bu lang en`, `/bu lang tr`).
+| Command | What it does |
+| --- | --- |
+| `/bu` | opens the window |
+| `/bu who` | shows who has what |
+| `/bu lock` | locks the buttons' place |
+| `/bu reset` | puts the buttons back in their first place |
+| `/bu lang en` | changes the language (`en` or `tr`) |
+| `/bu report` | prints what the addon sees, for a bug report |
+
+## Questions
+
+**Does it buff by itself?**
+No. The game lets an addon cast only from your own click or key press. One press, one cast.
+
+**What happens in a fight?**
+The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. The key casts only
+Ice Barrier there, if you have it.
+
+**Does it work in battlegrounds?**
+WoW Forever hides buffs from addons in battlegrounds and in fights. There it shows only what it knows for certain and does
+not guess.
+
+**I sit at a camp on WoW Forever. Will it nag me?**
+No. When a camp's buff is stronger than yours, yours is not asked for.
+
+**My game is not in English.**
+Buffs work in every language. The addon reads item texts in English only, so drag your elixirs into the list yourself.
+
+**How do I get rid of one button?**
+Shift + right click it. You can turn it on again in the window.
 
 ## Feedback
 
 Bugs and ideas: write a comment on this page or open an issue on
 [GitHub](https://github.com/aktalaybilisim/BuffUpForever/issues). `/bu report` prints what the addon sees; a screenshot of it helps a lot.
 
+Some of the pictures are drawn to show how a feature works; those say so in their corner.
+
 ---
 
 ## Türkçe
 
-**Eksik buff'larınız ekranınızda düğme olur. Tek tuş hepsini sırayla atar.** WoW Forever (1.60.1) ve WoW Classic Era
-(1.15.9) için.
+**Eksik buff'larınızın hepsi tek tuşta.** WoW Forever (1.60.1) ve WoW Classic Era (1.15.9) için, dokuz sınıfın hepsiyle.
 
-Sınıfınızın buff'larından biri sizde eksikken düğmesi çıkar; tıklayın, atılır. Partinizdekilerin eksikleri parti
-çerçevelerinin yanında küçük simgeler, raid'inkiler her buff için tek düğme olur. Eksik yoksa ekranınızda hiçbir şey
-yoktur.
+Bir buff eksikse düğmesi çıkar. Tek tuşa basın ya da düğmeye tıklayın, atılır: size, partinize, raid'inize. Ardından
+iksirleriniz, en sonda da yemeğiniz ve suyunuz gelir. Eksik yoksa ekranınız boştur.
 
-### Neler yapar
+Fortitude'suz pull yok. Yirmi buff simgesi arasında eksik aramak yok. Bir buff fazla bastınız diye yemekten kalkmak yok.
 
-**Kendi buff'larınız**
+### Kısaca
 
-- **Eksik her buff için bir düğme**, çerçevesiz. Tıklayın, kendinize atılır.
-- **Bitmek üzere olanlar**: son 5 dakikada düğme kalan süresiyle geri gelir. Dakikayı değiştirebilir ya da
-  kapatabilirsiniz.
-- **Ice Barrier**: savaş başlayınca gelir, bekleme süresiyle birlikte savaş bitene kadar durur. Bekleme süresi bitince
-  kalkan ve WoW Forever'ın Frigid Power'ı orada kalan süreleriyle büyük görünür. Savaş dışında hemen görünürler.
-- **Taşlar ve reagent'lar**: çantanızda yokken düğmesi çıkar. Mana taşı, Healthstone ve Soulstone tıklayınca yapılır;
-  Ankh, Rebirth tohumu ve Flash Powder almayı unutmayın diye çıkar.
-- **Pet**: hunter'ınızın peti ya da warlock'unuzun demon'ı yokken düğmesi çıkar.
+- **Oyuna girer girmez çalışır.** Sınıfınızın buff'larını, rütbelerini ve reagent'larını bilir. Doldurulacak bir liste
+  yoktur.
+- **Tek tuş yeter.** Neyin, kimde eksik olduğunu aklınızda tutmanız gerekmez.
+- **Her şey tamamsa ekran boştur.** Çubuk, çerçeve ya da açık kalan bir pencere yoktur.
+- **Oyuna benzer.** Düğmeleri oyunun kendi görünümünde, penceresi oyunun kendi tarzındadır.
+- **Bunaltmaz.** Karşıdakinin işine yaramayan buff'ı istemez; isterseniz binekteyken ve şehirde gizlenir.
+- **Ücretsiz, açık kaynak, reklamsız.** Türkçe ve İngilizce.
 
-**Her şey için tek tuş**
+### Her şey için tek tuş
 
-- **Her basışta sıradaki eksik buff atılır**: önce sizinkiler, sonra grubunuzunkiler, sonra bitmek üzere olanlar, sonra
-  taşlarınız. Tuş, sırada atacağı düğmenin üstünde yazar. Fare tekerleği de olur.
-- **Yemek bozulmaz**: yiyip içerken tuş büyü atmaz; yanlışlıkla ayağa kalkmazsınız.
+Bir tuş ya da fare tekerleğini verin. Her basışta sıradaki eksik atılır:
 
-**Partiniz ve raid'iniz**
+1. Kendi eksik buff'larınız
+2. Grubunuzda menzilde olanlarınki
+3. Bitmek üzere olanlar: önce sizinkiler, sonra onlarınki
+4. Mana taşı, Healthstone gibi taşlarınız
+5. En sonda yemek ve su (**Eşyalar** sekmesinde **Tek tuş bunları da kullansın** kutusunu işaretleyin)
 
-- **Partinizinkiler**: herkesin kendi parti çerçevesinin yanında küçük simgeler. Tıklayın, o kişiye atılır. Menzil
-  dışındaysa soluk görünür; düşük seviyeli oyuncuya alabileceği en yüksek rütbe atılır.
-- **Raid'inkiler**: her buff için tek düğme, üstünde kaç kişide eksik olduğu. Her tıklama menzildeki sıradakine gider.
-- **Grup buff'ları**: üç ya da daha fazla kişide eksikse ve reagent'ı yanınızdaysa yerine Arcane Brilliance, Prayer of
-  Fortitude, Gift of the Wild ya da Greater Blessing atılır.
-- **Paladin**: her sınıfa bir blessing; kendiliğinden ya da sizin seçtiğiniz. Başka bir paladinin verdiğine karışmaz.
-- **Kimde ne var**: grubunuz ve buff'ları bir tabloda, kalan süreleriyle.
+Tuş, sırada atacağı düğmenin üstünde yazar; bir sonraki basışın ne yapacağını hep bilirsiniz. Menzil dışında ya da duvar
+arkasında kalan biri ötekileri bekletmez.
 
-**Yemek, iksir, scroll, zehir, silah yağı**
+**Sizi asla ayağa kaldırmaz.** Yiyip içerken tuş büyü atmaz. Yalnız yiyorsanız suyunuzu da içirir.
 
-- **Yemek kendiliğinden**: yemek buff'ınız yokken çantanızdaki, sınıfınıza en uygun yemek çıkar. Hep en sondadır;
-  oturduğunuzda diğer buff'larınız atılmış olur.
-- **Yanında su**: manası olan sınıflarda, mana tam değilken çantanızdaki en iyi su yemeğin yanında çıkar. Tek basış ikisini
-  birden başlatır.
-- **Sizin seçtikleriniz**: çantanızdan tıklayın ya da listeye sürükleyin, sırasını siz belirleyin. Buff'ı yokken düğmesi
-  çıkar. Yağ ve zehirler ana el, yan el ya da iki el için seçilebilir.
-- **İstediğiniz yerde**: her yerde, şehir ve han dışında ya da yalnız zindanda. İsterseniz tek tuş bunları da kullanır.
+### Kendi buff'larınız
 
-**Görünüm**
+- **Eksik her buff için bir düğme.** Tıklayın, kendinize atılır.
+- **Bitmeden geri gelir.** Son 5 dakikada düğme kalan süresiyle çıkar. Dakikayı değiştirebilir ya da kapatabilirsiniz.
+- **Zırh, aura, aspect, silah büyüsü, demon:** en son hangisini kullandıysanız onu önerir.
+- **Pet:** hunter'ınızın peti ya da warlock'unuzun demon'ı yokken düğmesi çıkar. Ölen pet diriltilir.
+- **Taşlar:** çantanızda mana taşı, Healthstone ya da Soulstone yokken düğmesi çıkar. Bir tıkla yapılır.
+- **Bitmemesi gereken reagent'lar:** Ankh, Rebirth seed ve Flash Powder, almayı unutmayın diye çıkar.
 
-- **Dört diziliş**: sıra, sütun, adıyla ve durumuyla liste ya da sıradaki büyük, kalanlar küçük. Sizinkiler ve
-  grubunkiler için ayrı seçilir.
-- **İki skin**: oyunun çanta düğmeleri ya da Cooldown Manager'ı gibi.
-- **Boyut ve yer**: %50 ile %150 arası; Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır.
+### Savaş boyunca Ice Barrier
 
-**Yalnız istediğiniz kadarı**
+Savaş başlayınca Ice Barrier'ın düğmesi oradadır. Atın, bekleme süresi üstünde geri sayar. Süre bitince kalkan ve WoW
+Forever'ın Frigid Power'ı aynı yerde, kalan süreleriyle büyük görünür. Savaş dışında hemen görünürler.
 
-- **Her buff açılıp kapatılabilir.** Özel durum buff'ları (Shadow Protection, Thorns, Dampen Magic...) baştan kapalıdır.
-  Binekteyken ya da şehirde ve handa hepsi gizlenebilir. Her karakterin ayarları kendisinindir.
-- **WoW Forever'da kamplar**: kampın buff'ı sizinkinden güçlüyse sizinkini atmanız için uyarmaz.
+### Tek basışla ye ve iç
 
-### Neleri yapmaz
+- **Yemek kendiliğinden.** Yemek buff'ınız yokken çantanızdaki yemek çıkar: en son yediğiniz, yoksa sınıfınıza en uygun
+  olanı.
+- **Yanında su.** Sınıfınızın manası varsa ve tam değilse, içebileceğiniz en iyi su yemeğin hemen yanındadır. Tek basış
+  ikisini birden başlatır.
+- **Hep en sonda.** Oturduğunuzda diğer bütün buff'larınız atılmış olur.
 
-Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tuşunuzla izin verir; Buff Up Forever kendiliğinden buff
-atmaz. Savaşta hiçbir düğme çıkamaz ya da yer değiştiremez: oldukları gibi kalırlar, attıklarınız solar. WoW Forever
-savaşta ve savaş alanlarında buff'ları eklentilerden gizler; orada yalnız kesin bildiğini gösterir, tahmin yürütmez.
+### Partiniz
 
-İngilizce olmayan bir oyun istemcisinde iksirlerinizi listeye kendiniz sürükleyin: eklenti eşya metinlerini yalnız
-İngilizce okur.
+Bir oyuncunun kendi parti çerçevesinin yanındaki küçük simge, o kişide buff'ınızın eksik olduğunu gösterir. Tıklayın,
+hedefinizi değiştirmeden ona atılır. Menzil dışındaysa soluk görünür. Düşük seviyeli arkadaşınıza alabileceği en yüksek
+rütbe atılır; seviyesi yetmediği için büyünüz boşa gitmez.
+
+### Raid'iniz
+
+- **Her buff için tek düğme,** üstünde kaç kişide eksik olduğu. Her tıklama menzildeki sıradakine gider; isimler ipucunda
+  yazar.
+- **Grup buff'ları kendiliğinden.** Üç ya da daha fazla kişide eksikse ve reagent'ı yanınızdaysa yerine Arcane Brilliance,
+  Prayer of Fortitude, Gift of the Wild ya da Greater Blessing atılır.
+- **Paladin:** her sınıfa bir blessing; kendiliğinden ya da sizin seçtiğiniz. Başka bir paladinin verdiğine karışmaz.
+- **Kimde ne var:** bütün grubunuz ve buff'ları tek tabloda, kalan süreleriyle.
+
+### İksir, scroll, silah yağı, zehir
+
+Çantanızdan tıklayın ya da listeye sürükleyin, sırasını siz belirleyin. Buff'ı yokken her birinin düğmesi çıkar. Yağ ve
+zehirler ana el, yan el ya da iki el için seçilebilir. Her yerde, şehir ve han dışında ya da yalnız zindanda çıksınlar.
+İsterseniz tek tuş bunları da kullanır.
+
+### Kendinize göre ayarlayın
+
+- **Dört diziliş:** action bar'ların üstünde sıra, karakterinizin yanında sütun, adıyla ve durumuyla liste ya da sıradaki
+  büyük, kalanlar küçük. Sizinkiler ve grubunkiler için ayrı seçilir.
+- **İki skin:** oyunun çanta düğmelerinin bronz çerçevesi ya da Cooldown Manager'ının görünümü.
+- **Boyut ve yer:** %50 ile %150 arası. Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır.
+- **Yalnız istedikleriniz:** her buff açılıp kapatılabilir; kendinizinki, partininki ve raid'inki de öyle. Bir düğmeye
+  Shift + sağ tıklayın, o buff artık takip edilmez. Binekteyken ya da şehirde ve handa hepsi gizlenebilir. Her karakterin
+  ayarları kendisinindir.
+
+### Sınıfınız için neleri takip eder
+
+- **Mage:** Arcane Intellect, zırhlar, Ice Barrier, mana taşı. Baştan kapalı: Dampen Magic, Amplify Magic
+- **Priest:** Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard. Baştan kapalı: Shadow
+  Protection, Fear Ward
+- **Druid:** Mark of the Wild, Omen of Clarity (Classic Era), Rebirth seed. Baştan kapalı: Thorns
+- **Paladin:** blessing'ler, aura'lar. Baştan kapalı: Righteous Fury, Symbol of Divinity
+- **Warlock:** zırhlar, demon, Healthstone, Soulstone. Baştan kapalı: Unending Breath, Detect Invisibility
+- **Hunter:** aspect'ler, Trueshot Aura, pet
+- **Shaman:** Lightning Shield, silah büyüleri, Ankh. Baştan kapalı: Water Walking, Water Breathing
+- **Rogue:** zehirler (Eşyalar sekmesinden seçilir), Flash Powder. Baştan kapalı: Blinding Powder
+- **Warrior:** Battle Shout, baştan kapalı. Yemek ve iksirler herkesteki gibi çalışır
 
 ### Başlarken
 
 1. Kurun ve oyunu başlatın. Eksik buff'larınız ekrandadır: tıklayın.
 2. `/bu` yazın, **Genel** sekmesinde **Sıradaki eksik buff'ı at** için bir tuş verin.
 3. **Görünüm** sekmesinde bir diziliş ve skin seçin.
-4. **Eşyalar** sekmesinde takip etmesini istediğiniz iksir ve yağlara tıklayın. Yemek için bir şey gerekmez.
+4. **Eşyalar** sekmesinde takip etmesini istediğiniz iksir ve yağlara tıklayın. Yemek ve su için bir şey gerekmez.
 
-Düğmeleri taşımak için Alt'a basılı tutup sürükleyin ya da oyunun Düzen Modu'nu kullanın. Bir düğmeye Shift + sağ tık: o
-buff artık takip edilmez. `/bu kim` kimde ne olduğunu gösterir. Arayüz Türkçe ve İngilizcedir (`/bu lang tr`,
-`/bu lang en`).
+`/bu kim` kimde ne olduğunu gösterir. `/bu lang tr` ve `/bu lang en` dili değiştirir.
+
+### Sorular
+
+**Kendiliğinden buff atar mı?**
+Hayır. Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tuşunuzla izin verir. Bir basış, bir büyü.
+
+**Savaşta ne olur?**
+Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar. Tuş
+orada yalnız Ice Barrier atar, varsa.
+
+**Savaş alanlarında çalışır mı?**
+WoW Forever savaş alanlarında ve savaşta buff'ları eklentilerden gizler. Orada yalnız kesin bildiğini gösterir, tahmin
+yürütmez.
+
+**WoW Forever'da kampta oturuyorum, beni uyarır mı?**
+Hayır. Kampın buff'ı sizinkinden güçlüyse sizinkini istemez.
+
+**Oyunum İngilizce değil.**
+Buff'lar her dilde çalışır. Eklenti eşya metinlerini yalnız İngilizce okur; iksirlerinizi listeye kendiniz sürükleyin.
+
+**Bir düğmeden nasıl kurtulurum?**
+Shift + sağ tıklayın. Pencereden yeniden açabilirsiniz.
 
 ### Geri bildirim
 
