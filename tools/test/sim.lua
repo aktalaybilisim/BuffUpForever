@@ -611,6 +611,7 @@ local function newGame(o)
 		return f
 	end
 	GetTime = function() return G.clock end
+	debugstack = function() return "Blizzard_ChatFrameBase/X.lua:1: in function Y\nCore.lua:2: in function Z\n" end
 	date = function() return "01-01 00:00:00" end
 	C_Timer = { After = function(d, fn) G.timers[#G.timers + 1] = { at = G.clock + d, fn = fn } end }
 	InCombatLockdown = function() return G.combat == true end

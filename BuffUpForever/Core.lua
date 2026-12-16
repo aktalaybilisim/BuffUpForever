@@ -1704,9 +1704,15 @@ local function start()
 		ns.Buttons.fightEnds()
 	end)
 	on("UPDATE_BINDINGS", function() ns.Buttons.keyChanged() end)
-	on("ADDON_ACTION_BLOCKED", function(addon, what)
-		if addon == ADDON then Core.log("blocked: " .. tostring(what)) end
-	end)
+	-- The game's popup "... has been blocked" does not say what was called: /bu log does, and from where.
+	local function blocked(event, addon, what)
+		if addon ~= ADDON then return end
+		local ok, stack = pcall(debugstack, 2, 10, 0)
+		Core.log(event .. ": " .. tostring(what) .. (InCombatLockdown() and " [combat]" or "")
+			.. (ok and type(stack) == "string" and " < " .. stack:gsub("%s*\n%s*", " < ") or ""))
+	end
+	on("ADDON_ACTION_BLOCKED", function(...) blocked("blocked", ...) end)
+	on("ADDON_ACTION_FORBIDDEN", function(...) blocked("forbidden", ...) end)
 	Core.group()
 	queue()
 	if C_Timer then C_Timer.After(8, docksToo) end
@@ -1781,7 +1787,7 @@ function Core.reportLines()
 end
 
 SLASH_BUFFUPFOREVER1, SLASH_BUFFUPFOREVER2 = "/bu", "/buffupforever"
-SlashCmdList = SlashCmdList or {}
+-- (only our own key: assigning the game's table itself, even to itself, taints every slash command in our name)
 SlashCmdList.BUFFUPFOREVER = function(msg)
 	if not db then return end
 	local cmd, rest = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")

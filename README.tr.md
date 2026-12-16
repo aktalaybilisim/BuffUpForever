@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.1.5. Her şey oyunun içinde çalışır.
+Sürüm 0.1.6. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 

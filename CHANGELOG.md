@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6
+
+- Fixed the game's message "BuffUpForever has been blocked from an action only available to the Blizzard UI", seen when
+  marking yourself with /tm: the addon no longer writes to the game's own list of slash commands.
+- `/bu log` says which call the game refused in our name, and where it came from.
+
 ## 0.1.5
 
 - The tooltip of the one key speaks of Ice Barrier only to mages. The addon list says that it is for all nine classes.

@@ -1821,6 +1821,13 @@ do
 	expect(win.pages[3]:IsVisible(), "/bu kim: who has what")
 	for _, cmd in ipairs({ "rapor", "log", "lock", "lock", "reset", "lang", "x" }) do SlashCmdList.BUFFUPFOREVER(cmd) end
 	expect(chatHas("WoW Forever") and chatHas("party1"), "/bu rapor tells what the addon sees")
+	local had = #(ns.root.log or {})
+	fire("ADDON_ACTION_FORBIDDEN", "PortalForever", "InviteUnit()")
+	expect(#(ns.root.log or {}) == had, "another addon's refused call is not ours")
+	fire("ADDON_ACTION_FORBIDDEN", "BuffUpForever", "SetRaidTarget()")
+	expect(ns.root.log[#ns.root.log]:find("forbidden: SetRaidTarget() < ", 1, true), "what the game's popup does not say is in the log")
+	SlashCmdList.BUFFUPFOREVER("log")
+	expect(chatHas("SetRaidTarget()"), "/bu log shows it")
 	BuffUpForever_OnAddonCompartmentClick()
 	clean("window")
 end
