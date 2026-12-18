@@ -298,7 +298,7 @@ local function readKind(id, spell)
 	if not t or t:find("teaches you", 1, true) then return nil end -- (a recipe's text holds what it makes)
 	local food = spell == Core.spellName(ns.FOOD_SPELL) or spell == "Food"
 	local kind, on = Parser.itemKind(t, { food = food, fed = Core.wellFedName():lower(), weapon = type(WEAPON) == "string" and WEAPON:lower() or nil })
-	return kind, on ~= nil or t:find("poison", 1, true) ~= nil, on
+	return kind, t:find("use: imbue", 1, true) ~= nil or t:find("poison", 1, true) ~= nil, on
 end
 
 -- Read once for each item. The game sends an item's data and text a moment after it is first asked for: until they are
@@ -567,6 +567,92 @@ function Core.weaponEnchants(hand)
 	return nil
 end
 
+-- A weapon has one place for an imbue (a poison, a scroll) and, on WoW Forever, another for an oil or a stone. What goes
+-- to the same place wipes what is there.
+local function imbuesOf(id)
+	if db.itemImbues[id] ~= nil then return db.itemImbues[id] end
+	return select(2, Core.itemKind(id)) and true or false
+end
+local function placeOf(hand, imbues) return hand .. (imbues and Core.isForever() and " imbue" or "") end
+
+-- How long what is in that place of a weapon lasts; nil: nothing is. Second: the game says.
+local function enchantLeft(hand, imbues)
+	local list = Core.weaponEnchants(hand)
+	if not list then return nil, false end
+	local left
+	for _, e in ipairs(list) do
+		if e.imbue == nil or e.imbue == imbues then left = math.max(left or 0, e.left) end
+	end
+	return left, true
+end
+
+-- Putting an item on a weapon takes 3 seconds. From the start of that cast until its enchant is seen nothing is offered
+-- for its place: the game queues a press near the cast's end, and the second one would wipe the first.
+local coats = {} -- [place] = { id = the item, imbues, guid, till, had, other = what was left in its place and the other one, done = it went off }
+local aimed      -- the item one of our buttons was last asked to put on a weapon: { id, hand, time }
+
+-- The cast of an item you track for your weapon started (done: went off)
+local function coat(name, spellID, guid, done)
+	local item
+	for _, it in ipairs(db.items) do
+		local spell, id = Core.itemSpell(it.id)
+		if it.kind == "weapon" and spell and (id == spellID or spell == name) then
+			item = it.id
+			break
+		end
+	end
+	if not item then return end
+	local now, found = GetTime(), false
+	for _, c in pairs(coats) do
+		if done and c.id == item and not c.done then c.done, c.till, found = true, now + 3, true end
+	end
+	if found then return end
+	local only = aimed and aimed.id == item and now - aimed.time < 5 and aimed.hand or nil -- (used elsewhere: either hand)
+	local imbues = imbuesOf(item)
+	for hand = only or 1, only or 2 do
+		coats[placeOf(hand, imbues)] = { id = item, imbues = imbues, guid = guid, till = now + (done and 3 or 5), done = done,
+			had = enchantLeft(hand, imbues), other = enchantLeft(hand, not imbues) }
+	end
+end
+
+-- That cast was broken off: offered again
+local function uncoat(guid)
+	for place, c in pairs(coats) do
+		if not c.done and c.guid == guid then coats[place] = nil end
+	end
+end
+
+-- Is something being put there now? Until the game shows it in its place; when it turns up in the other one instead, that
+-- is remembered for the item.
+local function coating(hand, imbues)
+	local place = placeOf(hand, imbues)
+	local c = coats[place]
+	if not c then return false end
+	local left = c.done and enchantLeft(hand, c.imbues) or nil
+	if left and left > (c.had or 0) + 1 then
+		coats[place] = nil
+		return false
+	end
+	if GetTime() <= c.till then return true end
+	coats[place] = nil
+	local there = c.done and not left and enchantLeft(hand, not c.imbues) or nil
+	if there and there > (c.other or 0) + 1 then db.itemImbues[c.id] = not c.imbues end
+	return false
+end
+
+-- The item above entry i of your list that goes to the same place: i waits until that one is not in your bags
+function Core.spareOf(i)
+	local it = db.items[i]
+	if not it or it.kind ~= "weapon" then return nil end
+	for k = 1, i - 1 do
+		local o = db.items[k]
+		if o.kind == "weapon" and (o.hand == nil or it.hand == nil or o.hand == it.hand) and placeOf(1, imbuesOf(o.id)) == placeOf(1, imbuesOf(it.id)) then
+			return o.id
+		end
+	end
+	return nil
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- You and your group
 
@@ -574,7 +660,8 @@ local roster -- a list of { unit, key (its GUID), class, sub (its raid group), n
 local incomplete -- the game has not told someone's class yet: asked again at the next look
 local byUnit = {}
 
-function Core.forgetGroup() roster = nil end
+local plans -- which paladin gives each class what (Core.blessPlan), made again after a change
+function Core.forgetGroup() roster, plans = nil, nil end
 
 function Core.inRaid() return yes(ask(IsInRaid)) end
 
@@ -593,12 +680,15 @@ function Core.group()
 			local u = "raid" .. i
 			if yes(ask(UnitExists, u)) then
 				local _, _, sub = ask(GetRaidRosterInfo, i)
+				local role = ask(function() return (select(10, GetRaidRosterInfo(i))) end)
 				if yes(ask(UnitIsUnit, u, "player")) then
 					roster[1].sub = sub or 1
 					byUnit[u] = roster[1]
 				else
 					roster[#roster + 1] = member(u, sub)
 				end
+				byUnit[u] = byUnit[u] or roster[#roster]
+				byUnit[u].tank = role == "MAINTANK" or nil -- (no Salvation for them)
 			end
 		end
 	else
@@ -693,7 +783,7 @@ local function readAuras(unit)
 				local src = a.sourceUnit
 				e = { name = a.name, id = not secret(a.spellId) and a.spellId or nil, icon = not secret(a.icon) and a.icon or nil,
 					exp = not secret(a.expirationTime) and a.expirationTime or 0, dur = not secret(a.duration) and a.duration or 0,
-					mine = secret(src) or src == "player" }
+					mine = secret(src) or src == "player", by = not secret(src) and src or nil }
 				local p = a.points
 				if type(p) == "table" and not secret(p) and not secret(p[1]) then e.points = p[1] end
 			end
@@ -701,7 +791,7 @@ local function readAuras(unit)
 			local ok, n, icon, _, _, dur, exp, src, _, _, id = pcall(UnitBuff, unit, i)
 			if not ok or secret(n) then return nil end
 			if n == nil then break end
-			e = { name = n, id = id, icon = icon, exp = exp or 0, dur = dur or 0, mine = src == "player" }
+			e = { name = n, id = id, icon = icon, exp = exp or 0, dur = dur or 0, mine = src == "player", by = src }
 		else
 			return nil
 		end
@@ -899,23 +989,423 @@ local function notePick(b, name)
 	end
 end
 
--- A paladin's blessing for a member: the one you chose for their class, else (auto) Kings when you know it, else Might
--- for warriors and rogues and Wisdom for the others (then Might for those who hit things too). One another paladin
--- already gave them is left out: auto takes the next one. nil: none.
-local AUTO = { WARRIOR = { "kings", "might" }, ROGUE = { "kings", "might" }, other = { "kings", "wisdom" } }
-for _, c in ipairs({ "PALADIN", "SHAMAN", "DRUID" }) do AUTO[c] = { "kings", "wisdom", "might" } end
-function Core.blessingFor(m)
-	local class = m.class or ""
-	local v = db.bless[class] or "auto"
-	if v == "none" then return nil end
-	local function free(kind)
-		return Core.knowsSpell(ns.BLESSINGS[kind].spell) and Core.find(m, blessingNames(kind)) == nil
+-- ---------------------------------------------------------------------------------------------
+-- Paladins who agree on the blessings. Each tells the others of the group, in messages only the addon sees, which
+-- blessings they know and which ones they chose (Parser.packShare). From that each one's addon makes the same plan
+-- (Parser.shareBlessings): nobody leads, and nobody has to set anything. Paladins without the addon are not in it:
+-- what they give is seen on the members. The game takes no messages at times (WoW Forever: a battleground, a boss fight,
+-- perhaps all of a dungeon): then the last thing told counts, for you as for the others, until you can tell again.
+-- The plan is for who has no blessing yet. One that is on them stays, whoever gave it, and the others go around it: nobody
+-- waits for a paladin who is away from the keyboard, and nobody casts again only because someone joined (but nextBlessing).
+-- Those who use PallyPower are in the plan too, through its own messages: what it says they give stays theirs, whatever
+-- the others do. They see what you know and give, and a leader of theirs can give you a blessing for a class.
+
+local PREFIX = "BuffUpForever"
+local heard = {}  -- [member's key] = what that paladin told
+local toldTo = {} -- [member's key] = true: that paladin was in the group when you told last
+local told, mine  -- what you told last: the message, and what it says
+local answer      -- someone asked
+local telling     -- a timer is on its way to tell
+local locked      -- the game took no messages at the last look
+local again       -- it does again: what the others told in the meantime may be lost, so they are asked
+local pally = { rows = {}, at = {} } -- PallyPower. rows: [member's key] = what it told of that paladin (fixed); at: [class] =
+                  -- when yours was assigned; told: what it has of you; asked, answer, timer, quiet, runs (you use it too)
+
+-- The points you have in a talent (the spell of each point)
+local function points(talent)
+	for i = #(talent or {}), 1, -1 do if Core.spellKnown(talent[i]) then return i end end
+	return 0
+end
+
+-- The blessing a leader assigned to you for a class with PallyPower
+function Core.assigned(class)
+	local v = db.share and db.assigned[class]
+	return v and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) and v or nil
+end
+
+-- What is set for a class: what you chose ("none" too), else what was assigned to you. nil: auto.
+local function chosen(class)
+	local v = db.bless[class]
+	if v == "none" or ns.BLESSINGS[v or ""] then return v end
+	return Core.assigned(class)
+end
+
+-- What you would tell now
+local function myShare()
+	local s = { id = Core.group()[1].key, on = false, rank = {}, extra = {}, choice = {} }
+	for _, b in ipairs(ns.CLASS_BUFFS.PALADIN) do
+		if b.blessing and db.share and Core.wanted(b) then s.on = (Core.inRaid() and db.raid or not Core.inRaid() and db.party) and true or false end
 	end
-	if v ~= "auto" and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) then return free(v) and v or nil end
-	for _, kind in ipairs(AUTO[class] or AUTO.other) do
-		if free(kind) then return kind end
+	for _, k in ipairs(ns.BLESS_KEYS) do
+		local bl = ns.BLESSINGS[k]
+		s.rank[k] = Core.knowsSpell(bl.spell) and Core.topIndex(bl.ranks) or 0
+		s.extra[k] = points(bl.talent)
+	end
+	for _, c in ipairs(ns.CLASSES) do s.choice[c] = chosen(c) end
+	return s
+end
+
+-- What a paladin of the group told, with this addon or with PallyPower
+local function shareOf(key)
+	local s, row = heard[key], pally.rows[key]
+	if row and not (s and s.on) and (not s or next(row.choice)) then return row end
+	return s
+end
+
+-- The paladins who share now, you among them, always in the same order: { m, key, s }: who told you, was told, and is near.
+-- nil: there is nobody to share with. (own: what PallyPower is told of you. Those far away count too, and you alone.)
+function Core.sharers(own)
+	local me = own or mine
+	if not (me and me.on and db.share) then return nil end
+	local out = {}
+	for _, m in ipairs(Core.group()) do
+		local s = m.me and me or shareOf(m.key)
+		if s and s.on and (m.me or (s.fixed or toldTo[m.key]) and ask(UnitIsConnected, m.unit) ~= false and (own or Core.visible(m))) then
+			out[#out + 1] = { m = m, key = m.key, s = s }
+		end
+	end
+	if #out < 2 and not own then return nil end
+	table.sort(out, function(a, b) return a.key < b.key end)
+	return out
+end
+
+local function makePlans(sharers)
+	local out = {}
+	for _, c in ipairs(sharers and ns.CLASSES or {}) do
+		local pals = {}
+		for _, p in ipairs(sharers) do
+			local can, pick = {}, p.s.choice[c]
+			for k, bl in pairs(ns.BLESSINGS) do
+				local rank = math.min(p.s.rank[k] or 0, #bl.ranks)
+				if rank > 0 then can[k] = (bl.points and bl.points[rank] or rank) * (1 + (p.s.extra[k] or 0) * (bl.better or 0)) end
+			end
+			if pick ~= "none" and (pick or not p.s.fixed) then pals[#pals + 1] = { key = p.key, can = can, pick = pick, fixed = p.s.fixed } end
+		end
+		out[c] = Parser.shareBlessings(pals, ns.BLESS_ORDER[c] or ns.BLESS_ORDER.other)
+	end
+	return out
+end
+
+-- Who gives a class which blessing: { [member's key] = blessing }; nil: you share with nobody.
+function Core.blessPlan(class)
+	if not plans then plans = makePlans(Core.sharers()) end
+	return plans[class or ""]
+end
+
+function Core.forgetPlan() plans = nil end -- (a setting changed)
+
+-- Do you share at all, and does that paladin (who may be too far away to count now)? And is it with PallyPower?
+function Core.sharing(m)
+	local s = mine
+	if m then s = shareOf(m.key) end
+	return s ~= nil and s.on and db.share, s ~= nil and s.fixed
+end
+
+-- Does another paladin of the plan give that blessing to the class?
+local function othersGive(plan, kind)
+	local me = Core.group()[1].key
+	for key, k in pairs(plan or {}) do if k == kind and key ~= me then return true end end
+	return false
+end
+
+-- The other paladins of the group who are online, as a set of keys; whether one of them is new to you (not told yet), and
+-- whether you have not heard from a new one.
+local function otherPaladins()
+	local set, new, asks = {}, false, false
+	for _, m in ipairs(Core.group()) do
+		if not m.me and m.class == "PALADIN" and ask(UnitIsConnected, m.unit) ~= false then
+			set[m.key] = true
+			if not toldTo[m.key] then new, asks = true, asks or not heard[m.key] end
+		end
+	end
+	return set, new, asks
+end
+
+-- Where a message to the group goes
+local function groupChannel()
+	if yes(ask(IsInGroup, LE_PARTY_CATEGORY_INSTANCE or 2)) then return "INSTANCE_CHAT" end
+	return Core.inRaid() and "RAID" or "PARTY"
+end
+
+-- A message to the group. false: the game takes none now.
+local function send(prefix, text)
+	if yes(ask(C_ChatInfo.InChatMessagingLockdown)) then return false end
+	local ok, r = pcall(C_ChatInfo.SendAddonMessage, prefix, text, groupChannel())
+	return ok and (r == nil or r == true or r == 0)
+end
+
+-- PallyPower users tell the group as they join it, not when you do: those who are there are asked. Only when there is a
+-- paladin who does not answer this addon, and once more (last) when one of them told nothing at all.
+local function askPally(last)
+	if (pally.asked and not last) or Core.playerClass() ~= "PALADIN" or not db.share then return end
+	for _, m in ipairs(Core.group()) do
+		if not m.me and m.class == "PALADIN" and not heard[m.key] and not (last and pally.rows[m.key]) and ask(UnitIsConnected, m.unit) ~= false then
+			pally.asked = send(ns.PALLY.prefix, "REQ")
+			if not last then C_Timer.After(30, function() askPally(true) end) end
+			return
+		end
+	end
+end
+
+local function tell()
+	telling = nil
+	local to, _, asks = otherPaladins()
+	if next(to) == nil then return end
+	asks = asks or again
+	local now = myShare()
+	if send(PREFIX, Parser.packShare(now, ns.BLESS_KEYS, ns.CLASSES, asks)) then
+		told, mine, toldTo, answer = Parser.packShare(now, ns.BLESS_KEYS, ns.CLASSES), now, to, nil
+		if again then pally.asked = nil end
+		again = nil
+		if asks then C_Timer.After(5, askPally) end
+		Core.forgetPlan()
+		ns.Buttons.queue()
+	else -- (the game takes no messages now)
+		telling = true
+		C_Timer.After(20, tell)
+	end
+end
+
+-- Is there something the others do not know: someone new, a change, a question? Looked at each time the buffs are; told
+-- a second later, so that many changes go in one message.
+local function checkShare()
+	plans = nil
+	local was = locked
+	locked = yes(ask(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown))
+	if was and not locked then again = true end
+	if telling or Core.playerClass() ~= "PALADIN" or not (C_ChatInfo and C_ChatInfo.SendAddonMessage and C_Timer) then return end
+	local to, new = otherPaladins()
+	if next(to) == nil or not (new or answer or again or told ~= Parser.packShare(myShare(), ns.BLESS_KEYS, ns.CLASSES)) then return end
+	telling = true
+	C_Timer.After(1, tell)
+end
+
+-- What PallyPower is told of you: what you know, and what you give each class. nil: nothing.
+local function pallyText()
+	local s, me, row = myShare(), Core.group()[1].key, {}
+	if not s.on and not pally.told then return nil end
+	for c, plan in pairs(s.on and makePlans(Core.sharers(s)) or {}) do row[c] = plan[me] end
+	return Parser.packPally(s, row, ns.PALLY.keys, ns.PALLY.classes)
+end
+
+-- Is there someone to tell?
+local function pallyNear() return (pally.answer or pally.told or next(pally.rows)) and not pally.runs end
+
+-- Told again when they have something else of you, or when one of them asked: two seconds later, so that many changes go in
+-- one message, and not while someone assigns. (PallyPower sends a leader's click two seconds late, and what you tell takes
+-- the place of your whole row there: the clicks on their way would be lost.)
+local function tellPally()
+	pally.timer = nil
+	if not pallyNear() then return end -- (you left the group)
+	local wait = (pally.quiet or 0) - GetTime()
+	if wait > 0 then
+		pally.timer = true
+		C_Timer.After(wait + 0.1, tellPally)
+		return
+	end
+	local text = pallyText()
+	if text and (pally.answer or text ~= pally.told) then
+		if not send(ns.PALLY.prefix, text) then
+			pally.timer = true
+			C_Timer.After(20, tellPally)
+			return
+		end
+		pally.told = text
+	end
+	pally.answer = nil
+end
+
+local function checkPally()
+	if pally.timer or not pallyNear() or Core.playerClass() ~= "PALADIN" or not (C_ChatInfo and C_ChatInfo.SendAddonMessage and C_Timer) then return end
+	pally.timer = true
+	C_Timer.After(2, tellPally)
+end
+
+-- A player's whole name as another client writes it: "Name-Realm" on Classic Era (home: the realm when there is none),
+-- "Name Surname" on WoW Forever
+local function fullName(name, home)
+	local who, realm = tostring(name or ""):match("^([^%-]+)%-?(.*)$")
+	if not who or Core.isForever() then return who end
+	if realm == "" then realm = home or ask(GetRealmName) or "" end
+	realm = realm:gsub("[%s%-']", "")
+	return who .. "-" .. realm, realm
+end
+
+local function memberNamed(name, home)
+	local who = fullName(name, home)
+	for _, m in ipairs(who and Core.group() or {}) do
+		local n = ask(GetUnitName, m.unit, true) or ask(UnitName, m.unit)
+		if n and fullName(n) == who then return m end
 	end
 	return nil
+end
+
+-- May they change what others give? As PallyPower has it: nobody leads in a battleground's group.
+local function leads(m)
+	if groupChannel() == "INSTANCE_CHAT" then return false end
+	return yes(ask(UnitIsGroupLeader, m.unit)) or yes(ask(UnitIsGroupAssistant, m.unit))
+end
+
+-- What a leader gives you (choice: [class] = blessing, false: none). PallyPower has it of you from now on.
+local function assign(choice)
+	for c, v in pairs(choice) do
+		if (db.assigned[c] or false) ~= v then db.assigned[c], pally.at[c] = v or nil, GetTime() end
+	end
+	if pally.told then
+		pally.told = Parser.changePally(pally.told, choice, ns.PALLY.keys, ns.PALLY.classes)
+	else
+		pally.answer = true
+	end
+end
+
+local function onPally(text, sender)
+	local msg = Parser.readPally(text, ns.PALLY.keys, ns.PALLY.classes)
+	local from = msg and memberNamed(sender)
+	if msg then pally.got = (pally.got or 0) + 1 end
+	if msg and not from then pally.strange = (pally.strange or 0) + 1 end
+	if not from or (from.me and not pally.runs) then return end -- (your own comes back to you)
+	local row = pally.rows[from.key]
+	if msg.kind == "ask" then
+		if not heard[from.key] or row then pally.answer = true end
+	elseif msg.kind == "self" then
+		if from.me then
+			assign(msg.choice)
+		elseif from.class == "PALADIN" then
+			if not row and not heard[from.key] then pally.answer = true end -- (back in the game: they have nothing of you)
+			pally.rows[from.key] = { on = true, fixed = true, rank = msg.rank, extra = msg.extra, choice = {} }
+			for c, v in pairs(msg.choice) do pally.rows[from.key].choice[c] = v or nil end
+		end
+	elseif msg.kind == "free" then
+		if row then row.free = msg.yes end
+	elseif msg.kind == "clear" then
+		if not leads(from) then return end
+		for _, r in pairs(pally.rows) do r.choice = {} end
+		local none = {}
+		for _, c in ipairs(ns.CLASSES) do none[c] = false end
+		assign(none)
+		pally.quiet = GetTime() + 4
+	else
+		local to = memberNamed(msg.name, select(2, fullName(sender)))
+		local r = to and pally.rows[to.key]
+		if not to or not (to == from or leads(from) or r and r.free) then return end
+		pally.quiet = GetTime() + 4
+		if to.me then assign(msg.choice) elseif r then for c, v in pairs(msg.choice) do r.choice[c] = v or nil end end
+	end
+	plans = nil
+	checkPally() -- (in a fight too)
+	ns.Buttons.queue()
+end
+
+-- You joined or left a group: what was assigned in the last one is over, and who is here now is asked again
+local function forgetPally()
+	pally.rows, pally.at, pally.told, pally.asked, pally.answer, plans = {}, {}, nil, nil, nil, nil
+	again = true
+	for c in pairs(db.assigned) do db.assigned[c] = nil end
+end
+
+local function onShare(prefix, text, _, sender)
+	if secret(prefix) or secret(text) then return end
+	if prefix == ns.PALLY.prefix and not secret(sender) then return onPally(text, sender) end
+	if prefix ~= PREFIX then return end
+	local s, asks = Parser.readShare(text, ns.BLESS_KEYS, ns.CLASSES)
+	if not s then return end
+	for _, m in ipairs(Core.group()) do
+		if m.key == s.id and m.class == "PALADIN" and not m.me then -- (your own comes back to you)
+			heard[m.key], plans = s, nil
+			if asks then answer = true end
+			ns.Buttons.queue()
+		end
+	end
+end
+
+-- For the report: how the sharing goes (units, no names). strange: messages whose sender was not found in the group.
+local function shareLines(add)
+	add(L("Paladin paylaşımı: ", "Paladins share: ") .. (db.share and L("açık", "on") or L("kapalı", "off")) .. " · "
+		.. (told and L("anlatıldı", "told") or L("anlatılmadı", "not told")) .. (locked and L(" · oyun şu an mesaj almıyor", " · the game takes no messages now") or "")
+		.. " · PallyPower: " .. (pally.runs and L("sende de var", "you have it too") or pally.told or "-") .. " · "
+		.. L("gelen ", "received ") .. (pally.got or 0) .. L(", tanınmayan ", ", strange ") .. (pally.strange or 0))
+	for _, m in ipairs(Core.group()) do
+		if not m.me and m.class == "PALADIN" then
+			local s, row = heard[m.key], pally.rows[m.key]
+			add(m.unit .. ": Buff Up Forever " .. (s and (s.on and "+" or L("kapalı", "off")) or "-") .. " · PallyPower " .. (row and "+" or "-")
+				.. (toldTo[m.key] and "" or L(" · ona anlatılmadı", " · not told to them")) .. (Core.visible(m) and "" or L(" · uzakta", " · far away")))
+		end
+	end
+	for _, c in ipairs(ns.CLASSES) do
+		local plan, t = Core.blessPlan(c), {}
+		for _, m in ipairs(plan and Core.group() or {}) do if plan[m.key] then t[#t + 1] = m.unit .. " " .. ns.BLESSINGS[plan[m.key]].short end end
+		local a = Core.assigned(c)
+		if #t > 0 or a then add(c .. ": " .. table.concat(t, ", ") .. (a and L(" · atanan ", " · assigned ") .. ns.BLESSINGS[a].short or "")) end
+	end
+end
+
+-- Those who left or went offline are forgotten: they may come back with other talents, or without the addon. Half a minute
+-- later: on a loading screen the group is not all there for a moment.
+local pruning
+local function prune()
+	if pruning or not C_Timer then return end
+	pruning = true
+	C_Timer.After(30, function()
+		pruning, plans = nil, nil
+		local here = {}
+		for _, m in ipairs(Core.group()) do here[m.key] = ask(UnitIsConnected, m.unit) ~= false end
+		for _, t in ipairs({ heard, toldTo, pally.rows }) do
+			for key in pairs(t) do if not here[key] then t[key] = nil end end
+		end
+		if not Core.inRaid() and not yes(ask(IsInGroup)) then forgetPally() end -- (you left while you were offline)
+	end)
+end
+
+-- A paladin's blessing for a member: the one of the plan you share, else the one set for their class, else (auto)
+-- the first of what the class wants (ns.BLESS_ORDER) that you know. One another paladin already gave them is left out:
+-- auto takes the next one. nil: none.
+function Core.blessingFor(m)
+	local class = m.class or ""
+	local v = chosen(class) or "auto"
+	if v == "none" then return nil end
+	local function free(kind)
+		return not (kind == "salvation" and m.tank) and Core.knowsSpell(ns.BLESSINGS[kind].spell) and Core.find(m, blessingNames(kind)) == nil
+	end
+	local plan = Core.blessPlan(class)
+	local yours = plan and plan[Core.group()[1].key]
+	local kind = yours
+	for _ = 1, 8 do -- yours is on them from someone you share with: you give theirs (that one too: the next one's)
+		if not kind then break end
+		if free(kind) then return kind end
+		local e = Core.find(m, blessingNames(kind))
+		local by = e and e.by and ask(UnitGUID, e.by)
+		kind = by and plan[by] or nil
+	end
+	if plan and yours ~= v or v == "salvation" and m.tank then v = "auto" end
+	if v ~= "auto" and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) then return free(v) and v or nil end
+	for _, kind in ipairs(ns.BLESS_ORDER[class] or ns.BLESS_ORDER.other) do
+		if not othersGive(plan, kind) and free(kind) then return kind end
+	end
+	return nil
+end
+
+-- One of yours is on a member: the blessing to offer, and whether now (else as it ends). The same one again, and the one of
+-- the plan now only when whoever gives yours by the plan does not give that one in its place: a low level paladin who knows
+-- nothing but Might, one who keeps to what PallyPower says. And when you were assigned another one since you cast it (e).
+-- Not in a fight: nothing is missing.
+local function nextBlessing(m, kind, e, hidden)
+	if not kind or hidden or InCombatLockdown() then return kind, false end
+	if kind == "salvation" and m.tank then -- (the greater one lands on the whole class)
+		local other = Core.blessingFor(m)
+		return other or kind, other ~= nil
+	end
+	local plan, me, set = Core.blessPlan(m.class), Core.group()[1].key, Core.assigned(m.class)
+	if chosen(m.class) ~= set then set = nil end
+	local yours = set
+	if plan then yours = plan[me] end
+	if not yours or yours == kind or Core.find(m, blessingNames(yours)) then return kind, false end
+	local at = pally.at[m.class]
+	if yours == set and at and type(e.exp) == "number" and type(e.dur) == "number" and e.exp > 0 and e.exp - e.dur < at then return yours, true end
+	for key, k in pairs(plan or {}) do
+		local s = k == kind and key ~= me and shareOf(key)
+		if s and (s.fixed or (s.rank[yours] or 0) == 0) then return yours, true end
+	end
+	return kind, false
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -1027,6 +1517,9 @@ local function blessingNeeds(b, members, hidden, out)
 			local kind
 			if e then -- one of yours about to end: the same one again
 				for k in pairs(ns.BLESSINGS) do if e.name and blessingNames(k)[e.name] then kind = k end end
+				local now
+				kind, now = nextBlessing(m, kind, e, hidden)
+				if now then e = nil end
 			else
 				kind = Core.blessingFor(m)
 			end
@@ -1089,11 +1582,9 @@ end
 
 -- A shaman's imbue on the main hand
 local function imbueNeed(b, spell)
-	if not ask(GetInventoryItemID, "player", 16) then return nil end
-	local list = Core.weaponEnchants(1)
-	if not list then return nil end
-	local left
-	for _, e in ipairs(list) do if e.imbue ~= false then left = math.max(left or 0, e.left) end end
+	if not ask(GetInventoryItemID, "player", 16) or coating(1, true) then return nil end
+	local left, known = enchantLeft(1, true)
+	if not known then return nil end
 	if left and not soon(left, Core.isForever() and 3600 or 300) then return nil end -- (how long a new one lasts)
 	local name = Core.spellName(spell)
 	return { key = b.key, b = b, weapon = 1, spell = spell, name = name, cast = name, on = "player", left = left, exp = left and GetTime() + left }
@@ -1195,11 +1686,11 @@ local function itemNeeds(me, hidden, out, short)
 	if (#db.items == 0 and not db.autoFood and not db.water) or not Core.itemsHere() then return end
 	local now = GetTime()
 	local fedDone, hands, sits = false, {}, {}
-	local function add(it, left, slot)
+	local function add(it, left, slot, imbues)
 		local name = Core.itemInfo(it.id)
 		local sit = it.kind == "food" or Core.sits(it.id) or nil
 		local to = sit and sits or out -- (what you sit down for comes last, wherever it is on your list)
-		to[#to + 1] = { key = "item" .. it.id, item = it.id, kind = it.kind, slot = slot, name = name or "?", on = "player", left = left,
+		to[#to + 1] = { key = "item" .. it.id, item = it.id, kind = it.kind, slot = slot, imbues = imbues, name = name or "?", on = "player", left = left,
 			exp = left and now + left or nil, auto = it.auto, sit = sit, drink = sit and Core.drinks(it.id) or nil }
 	end
 	local s = Core.auras(me)
@@ -1215,26 +1706,21 @@ local function itemNeeds(me, hidden, out, short)
 		add(it or { id = id, kind = "food", auto = true }, left)
 	end
 	for _, it in ipairs(db.items) do
-		local kind, imbues, on, late = Core.itemKind(it.id)
+		local kind, _, on, late = Core.itemKind(it.id)
 		if kind then it.kind = kind end -- (one saved before its kind could be told: a food or a scroll as an elixir)
 		if not late and Core.count(it.id) > 0 then
 			if it.kind == "weapon" then
-				imbues = imbues and true or false
-				for hand = 1, 2 do
+				for hand = 1, 2 do -- (the first of your list that is in the bags and goes on that weapon, for each place)
 					local wants = it.hand == nil or it.hand == hand
 					local there
 					if hand == 1 then there = ask(GetInventoryItemID, "player", 16) ~= nil else there = Core.offHandWeapon() end
-					local room = hand .. (imbues and Core.isForever() and " imbue" or "")
-					if wants and there and not hands[room] and goesOn(on, hand == 1 and 16 or 17) then
-						hands[room] = true
-						local list = Core.weaponEnchants(hand)
-						if list then
-							local left
-							for _, e in ipairs(list) do
-								if e.imbue == nil or e.imbue == imbues then left = math.max(left or 0, e.left) end
-							end
-							if not left or soon(left, 1800) then add(it, left, hand == 1 and 16 or 17) end
-						end
+					local busy = coating(hand, imbuesOf(it.id)) -- (first: it may learn which place the item takes)
+					local imbues = imbuesOf(it.id)
+					local place = placeOf(hand, imbues)
+					if wants and there and not hands[place] and goesOn(on, hand == 1 and 16 or 17) then
+						hands[place] = true
+						local left, known = enchantLeft(hand, imbues)
+						if known and not busy and (not left or soon(left, 1800)) then add(it, left, hand == 1 and 16 or 17, imbues) end
 					end
 				end
 			elseif it.kind == "food" then
@@ -1269,9 +1755,11 @@ end
 -- nothing shows }. others: each need with its entries, never you. Out of a fight.
 function Core.look()
 	local out = { mine = {}, others = {} }
+	if incomplete then Core.forgetGroup() end
+	checkShare()
+	checkPally()
 	out.quiet = Core.quiet()
 	if out.quiet then return out end
-	if incomplete then Core.forgetGroup() end
 	local members, me = {}, Core.group()[1]
 	for _, m in ipairs(Core.group()) do
 		if m.me or ((db.party and not Core.inRaid()) or (db.raid and Core.inRaid())) then
@@ -1358,10 +1846,9 @@ function Core.done(need, unit)
 	if need.pet then return yes(ask(UnitExists, "pet")) and not yes(ask(UnitIsDead, "pet")) end
 	if need.lack then return Core.carried(need.b) end
 	if need.weapon or need.slot then
-		local list = Core.weaponEnchants(need.weapon or (need.slot == 17 and 2 or 1))
-		if not list then return nil end
-		for _, e in ipairs(list) do if e.left > (need.left or 0) + 1 then return true end end
-		return false
+		local left, known = enchantLeft(need.weapon or (need.slot == 17 and 2 or 1), need.weapon ~= nil or need.imbues)
+		if not known then return nil end
+		return left ~= nil and left > (need.left or 0) + 1
 	end
 	if not need.names then return nil end
 	local hidden = Core.hidden()
@@ -1388,6 +1875,7 @@ local tasting    -- an item you track was just used: which new buff comes of it
 -- A button of ours was pressed for a need on a unit
 function Core.tried(need, unit)
 	if not need or need.item then
+		if need and need.slot then aimed = { id = need.item, hand = need.slot == 17 and 2 or 1, time = GetTime() } end
 		if need and need.sit then
 			seated((need.with or (need.drink and need.kind == "food")) and "both" or need.drink and "drink" or "food", 1.5)
 		end
@@ -1453,6 +1941,7 @@ local function onCast(unit, castGUID, spellID)
 	local name = Core.spellName(spellID)
 	if not name then return end
 	tasting = nil -- (the next buff on you may be this cast's)
+	coat(name, spellID, castGUID, true)
 	local meal = seatFood(name)
 	if meal then seated(meal, Core.hidden() and 30 or 1.5) else Core.stoodUp() end
 	local to = targetOf(castGUID, name)
@@ -1662,6 +2151,11 @@ local function start()
 	ns.realLetters = root.realLetters and true or false
 	ns.setBindingNames()
 	ns.Buttons.build(db)
+	if ns.MinimapButton then -- (a new file: not there until the game is started again)
+		ns.Print = Print
+		ns.MinimapButton.build({ name = "BuffUpForeverMinimapButton", title = "Buff Up Forever", icon = ns.LOGO, db = root, angle = 265,
+			slash = "/bu minimap", open = function() ns.Window.toggle() end, changed = function() ns.Window.refresh() end })
+	end
 
 	local queue = ns.Buttons.queue
 	on("UNIT_AURA", function(unit)
@@ -1674,7 +2168,17 @@ local function start()
 		Core.forgetGroup()
 		Core.group()
 		Core.forgetAuras()
+		prune()
 		queue()
+	end
+	if Core.playerClass() == "PALADIN" and C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+		pcall(C_ChatInfo.RegisterAddonMessagePrefix, ns.PALLY.prefix)
+		pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)
+		pally.runs = yes(ask(C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded, "PallyPower"))
+		if not Core.isForever() then ns.PALLY.classes[9] = nil end -- (pets)
+		on("CHAT_MSG_ADDON", onShare)
+		on("GROUP_JOINED", forgetPally)
+		on("GROUP_LEFT", forgetPally)
 	end
 	on("GROUP_ROSTER_UPDATE", regroup)
 	on("PLAYER_ENTERING_WORLD", function()
@@ -1682,7 +2186,14 @@ local function start()
 		regroup()
 	end)
 	on("UNIT_NAME_UPDATE", function(unit) if not secret(unit) and byUnit[unit] then regroup() end end)
-	on("UNIT_CONNECTION", function() queue() end)
+	on("UNIT_CONNECTION", function(unit, online)
+		local m = not secret(unit) and byUnit[unit]
+		if m and online == false then heard[m.key], toldTo[m.key], pally.rows[m.key], plans = nil, nil, nil, nil end
+		if m and online and m.class == "PALADIN" and C_Timer then
+			C_Timer.After(20, function() askPally(true) end) -- (once they are in the game)
+		end
+		queue()
+	end)
 	on("UNIT_LEVEL", function() queue() end)
 	on("UNIT_PET", function(unit)
 		if secret(unit) or unit ~= "player" then return end
@@ -1713,6 +2224,18 @@ local function start()
 		if unit ~= "player" or secret(castGUID) or not castGUID then return end
 		sent[castGUID] = { to = not secret(target) and (type(target) == "string" and target or "") or nil, time = GetTime() }
 	end)
+	on("UNIT_SPELLCAST_START", function(unit, castGUID, spellID)
+		if unit ~= "player" or secret(castGUID) or secret(spellID) or type(spellID) ~= "number" then return end
+		coat(Core.spellName(spellID), spellID, castGUID)
+		ns.Buttons.queue(true)
+	end)
+	for _, e in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do
+		on(e, function(unit, castGUID)
+			if unit ~= "player" or secret(castGUID) or not castGUID then return end
+			uncoat(castGUID)
+			ns.Buttons.queue(true)
+		end)
+	end
 	on("UNIT_SPELLCAST_SUCCEEDED", onCast)
 	on("UI_ERROR_MESSAGE", onError)
 	on("ADDON_RESTRICTION_STATE_CHANGED", function() -- the game hides the auras from now on, or shows them again
@@ -1785,8 +2308,7 @@ function Core.mine()
 			local out = yes(ask(UnitExists, "pet")) and not yes(ask(UnitIsDead, "pet"))
 			row("buffs", icon, out and ask(UnitName, "pet") or name, out and { exp = 0 } or nil, out and L("yanında", "with you") or NONE, off and not out)
 		elseif b.weapon then
-			local left
-			for _, e in ipairs(Core.weaponEnchants(1) or {}) do if e.imbue ~= false then left = math.max(left or 0, e.left) end end
+			local left = enchantLeft(1, true)
 			row("buffs", icon, name, left and { exp = now + left, dur = Core.isForever() and 3600 or 300 } or nil, not left and (off and L("kapalı", "off") or NONE) or nil, off and not left)
 		else
 			local set = buffNames(b)
@@ -1805,10 +2327,7 @@ function Core.mine()
 		if kind == "food" then
 			e, foods = fed, true
 		elseif kind == "weapon" then
-			local left, _, imbues = nil, Core.itemKind(it.id)
-			for _, x in ipairs(Core.weaponEnchants(it.hand or 1) or {}) do
-				if x.imbue == nil or x.imbue == (imbues and true or false) then left = math.max(left or 0, x.left) end -- (an oil, or a poison)
-			end
+			local left = enchantLeft(it.hand or 1, imbuesOf(it.id)) -- (an oil, or a poison)
 			e = left and { exp = now + left, dur = 1800 } or nil
 		elseif s then
 			local spell, id = Core.itemSpell(it.id)
@@ -1855,6 +2374,7 @@ function Core.reportLines()
 				.. (Core.wanted(b) and "" or L(" (kapalı)", " (off)")))
 		end
 	end
+	if Core.playerClass() == "PALADIN" then shareLines(add) end
 	local big = ns.Buttons.shown
 	if big then
 		add(tostring(Core.buffLabel(big.b)) .. " > " .. (big.read and L("okunuyor", "read") or L("oyun çiziyor", "drawn by the game"))
@@ -1884,8 +2404,8 @@ function Core.reportLines()
 			or L("gizli", "hidden")) .. (Core.lowMana() and L(" (az)", " (low)") or "") .. (db.water and "" or L(" (kapalı)", " (off)")))
 	end
 	for _, it in ipairs(db.items) do
-		local kind, imbues, on, late = Core.itemKind(it.id)
-		add("* " .. tostring(Core.itemInfo(it.id)) .. " x" .. Core.count(it.id) .. " · " .. (late and "..." or tostring(kind)) .. (imbues and " imbue" or "")
+		local kind, _, on, late = Core.itemKind(it.id)
+		add("* " .. tostring(Core.itemInfo(it.id)) .. " x" .. Core.count(it.id) .. " · " .. (late and "..." or tostring(kind)) .. (imbuesOf(it.id) and " imbue" or "")
 			.. (on and " " .. on or "") .. " · " .. tostring((Core.itemSpell(it.id))) .. (db.itemAura[it.id] and " > " .. db.itemAura[it.id] or ""))
 	end
 	for hand = 1, 2 do
@@ -1928,13 +2448,17 @@ SlashCmdList.BUFFUPFOREVER = function(msg)
 	elseif cmd == "lock" or cmd == "kilit" then
 		db.locked = not db.locked
 		Print(db.locked and L("Yerleri kilitli.", "Their place is locked.") or L("Yerleri açık: Alt + sürükle.", "Their place is unlocked: Alt + drag."))
+	elseif cmd == "minimap" and ns.MinimapButton then
+		ns.MinimapButton.show(ns.root.minimap == false)
+		ns.Window.refresh()
+		Print(ns.root.minimap and L("Minimap düğmesi açık.", "The minimap button is shown.") or L("Minimap düğmesi gizli.", "The minimap button is hidden."))
 	elseif cmd == "rapor" or cmd == "report" then
 		for _, s in ipairs(Core.reportLines()) do Print(s) end
 	elseif cmd == "log" then
 		for _, s in ipairs(ns.root.log or {}) do Print(s) end
 	else
-		Print(L("/bu: pencere · /bu kim: kimde ne var · /bu lock: yerlerini kilitle · /bu reset: ilk yerleri · /bu lang tr|en · /bu rapor",
-			"/bu: the window · /bu who: who has what · /bu lock: lock their place · /bu reset: first place · /bu lang tr|en · /bu report"))
+		Print(L("/bu: pencere · /bu kim: kimde ne var · /bu lock: yerlerini kilitle · /bu reset: ilk yerleri · /bu minimap: minimap düğmesi · /bu lang tr|en · /bu rapor",
+			"/bu: the window · /bu who: who has what · /bu lock: lock their place · /bu reset: first place · /bu minimap: the minimap button · /bu lang tr|en · /bu report"))
 	end
 end
 

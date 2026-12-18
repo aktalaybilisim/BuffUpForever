@@ -87,7 +87,10 @@ spell("Enriched Manna Biscuit", { 18071 }, { dur = 30, scope = "self" })
 spell("Elixir of the Mongoose", { 17538 }, { dur = HOUR, scope = "self" })
 spell("Winterfall Firewater", { 17038 }, { dur = 1200, scope = "self" })
 spell("Agility", { 12174 }, { dur = 1800 })
+spell("Imbue Accuracy", { 1302306 }, { imbue = true })
+spell("Firestone", { 17949 }, { imbue = true })
 spell("Brilliant Wizard Oil", { 25122 }, { imbue = false })
+spell("Lesser Mana Oil", { 25120 }, { imbue = false })
 spell("Instant Poison VI", { 11340 }, { imbue = true })
 spell("Crippling Poison", { 3408 }, { imbue = true })
 spell("Healing Potion", { 17534 }, {})
@@ -118,6 +121,10 @@ local ITEMS = {
 		tip = "Use: Restores 2148 health over 30 sec. If you spend at least 10 sec eating, you will become well fed and gain 20 Spell Damage for 15 min." },
 	[904] = { name = "Scroll of Imbue Balefrost", spell = 1302305,
 		tip = "Use: Imbue a staff with magic for 1 hour, reducing your spell targets' Frost resistance by 10." },
+	[277494] = { name = "Scroll of Imbue Accuracy", spell = 1302306,
+		tip = "Use: Imbue a staff with magic for 1 hour, increasing your chance to hit with spells by 1%." },
+	[277900] = { name = "Major Firestone", spell = 17949, tip = "Use: Imbues your weapon with Fire, increasing your spell critical strike chance by 1%. Lasts 1 hour." },
+	[20747] = { name = "Lesser Mana Oil", spell = 25120, tip = "Use: While applied to target weapon it restores 10 mana to the caster every 5 seconds. Lasts for 30 minutes." },
 	[8766] = { name = "Morning Glory Dew", spell = 1137, tip = "Use: Restores 2934 mana over 30 sec. Must remain seated while drinking." },
 	[1645] = { name = "Moonberry Juice", spell = 1135, level = 35, tip = "Use: Restores 1992 mana over 30 sec. Must remain seated while drinking." },
 	[3772] = { name = "Conjured Spring Water", spell = 1135, level = 35,
@@ -459,17 +466,49 @@ local function cast(what, unit)
 	return true
 end
 
-local function useItem(id, slot)
+local useItem
+-- With G.slow an item takes 3 seconds to put on a weapon, as in the game: a press in the cast's last 0.4 seconds is
+-- queued, an earlier one is refused (its own cast fails, not the one under way).
+local function slowly(id, slot)
+	local c, spell = G.coating, ITEMS[id].spell
+	if c and c.ends - G.clock > 0.4 then
+		fire("UNIT_SPELLCAST_FAILED", "player", "other", spell)
+		return refuse("Another action is in progress")
+	elseif c then
+		c.next = { id, slot }
+		return true
+	end
+	G.coated = (G.coated or 0) + 1
+	c = { guid = "coat" .. G.coated, ends = G.clock + 3 }
+	G.coating = c
+	fire("UNIT_SPELLCAST_START", "player", c.guid, spell)
+	G.timers[#G.timers + 1] = { at = c.ends, fn = function()
+		if G.coating ~= c then return end -- (broken off)
+		G.coating = nil
+		useItem(id, slot, c.guid)
+		if c.next then slowly(c.next[1], c.next[2]) end
+	end }
+	return true
+end
+
+function useItem(id, slot, guid)
 	local it
 	for _, e in ipairs(G.bags) do if e.id == id and e.n > 0 then it = e end end
 	if not it then return refuse("Item not found") end
-	G.casts[#G.casts + 1] = "item:" .. id .. (slot and (">" .. slot) or "")
 	local s = SP[ITEMS[id].spell]
+	if G.slow and s.imbue ~= nil and not guid then return slowly(id, slot) end
+	G.casts[#G.casts + 1] = "item:" .. id .. (slot and (">" .. slot) or "")
 	it.n = it.n - 1
-	fire("UNIT_SPELLCAST_SUCCEEDED", "player", "item", ITEMS[id].spell)
+	fire("UNIT_SPELLCAST_SUCCEEDED", "player", guid or "item", ITEMS[id].spell)
 	if s.imbue ~= nil then
-		G.enchants[slot == 17 and 2 or 1] = { { left = 1800, type = s.imbue and 3 or 2 } }
-		fire("WEAPON_ENCHANT_CHANGED")
+		local function on() -- (it wipes what is in its place)
+			local hand, type = slot == 17 and 2 or 1, (s.imbue and not G.noImbues) and 3 or 2
+			local now = { { left = s.imbue and 3600 or 1800, type = type } }
+			for _, e in ipairs(G.client == "forever" and G.enchants[hand] or {}) do if e.type ~= type then now[#now + 1] = e end end
+			G.enchants[hand] = now
+			fire("WEAPON_ENCHANT_CHANGED")
+		end
+		if G.slow then G.timers[#G.timers + 1] = { at = G.clock + 0.3, fn = on } else on() end -- (the server's word comes a moment later)
 	elseif s.dur then
 		give("player", ITEMS[id].gives or ITEMS[id].spell)
 		fire("UNIT_AURA", "player", {})
@@ -521,7 +560,8 @@ local function click(b, button, modifier)
 			if v ~= nil then return v end
 		end
 	end
-	local both = #(b._clicks or {}) > 1
+	local both = false -- (registered for the press and the release)
+	for _, c in ipairs(b._clicks or {}) do both = both or (#b._clicks > 1 and c:find("Down") ~= nil) end
 	for _, down in ipairs(both and { true, false } or { false }) do
 		if rawget(b, "_PreClick") then b._PreClick(b, button, down) end
 		if not down and b._secure then
@@ -576,6 +616,8 @@ local function newGame(o)
 	GameTooltip, UIErrorsFrame = newFrame("GameTooltip"), newFrame("UIErrorsFrame")
 	GameTooltip:Hide()
 	WorldFrame = newFrame("WorldFrame")
+	Minimap = newFrame("Minimap")
+	Minimap._w, Minimap._h = 140, 140
 	DEFAULT_CHAT_FRAME = { AddMessage = function(_, s)
 		G.chat[#G.chat + 1] = s
 		if s:find("Error %(") or s:find("Hata %(") then G.errors[#G.errors + 1] = s end
@@ -641,6 +683,9 @@ local function newGame(o)
 	end
 	UnitExists = function(u) return unit(u) ~= nil end
 	UnitName = function(u) local m = unit(u) return m and m.name end
+	GetUnitName = function(u) local m = unit(u) return m and (m.full or m.name) end -- (full: with the surname or the realm)
+	UnitIsGroupLeader = function(u) return unit(u) ~= nil and G.leader == u end
+	UnitIsGroupAssistant = function() return false end
 	UnitGUID = function(u) local m = unit(u) return m and ("guid-" .. m.name) end
 	UnitClass = function(u) local m = unit(u) if m and m.class then return m.class, m.class end end
 	UnitRace = function(u) local m = unit(u) if m then return m.race, m.race end end
@@ -669,7 +714,17 @@ local function newGame(o)
 	IsResting = function() return G.resting == true end
 	IsInInstance = function() return G.instance == true, "party" end
 	IsInRaid = function() return G.raid end
-	GetRaidRosterInfo = function(i) local m = unit("raid" .. i) if m then return m.name, 0, m.sub or 1 end end
+	IsInGroup = function(kind) if kind == 2 then return G.instanceGroup == true end return G.raid or G.units.party1 ~= nil end
+	G.sent = {} -- the addon messages: { prefix, text, channel }; G.mute: the game takes none
+	C_AddOns = { IsAddOnLoaded = function(name) return name == "PallyPower" and G.pallyPower == true end }
+	C_ChatInfo = { InChatMessagingLockdown = function() return G.mute == true end, RegisterAddonMessagePrefix = function(p) G.prefix = p return forever and 0 or true end,
+		SendAddonMessage = function(p, text, channel)
+			if #p > 16 or #text > 255 then error("SendAddonMessage: too long") end
+			if G.mute then return forever and 11 or false end
+			G.sent[#G.sent + 1] = { p, text, channel }
+			return forever and 0 or true
+		end }
+	GetRaidRosterInfo = function(i) local m = unit("raid" .. i) if m then return m.name, 0, m.sub or 1, nil, nil, nil, nil, nil, nil, m.role end end
 
 	-- spells
 	local function exists(id) return SP[id] and not (forever and SP[id].classicOnly) end

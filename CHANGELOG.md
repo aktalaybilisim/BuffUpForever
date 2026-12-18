@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.8
+
+- Paladins of a group who have the addon agree on the blessings by themselves: where a class is on auto, each gives it
+  another one, and Might and Wisdom come from whoever gives the stronger one. What you choose for a class stays yours. The
+  Buffs tab says what your share is and with whom; its Share with other paladins box turns it off.
+- A blessing that is on a player stays, whoever gave it: you are asked for the one still missing. Paladins who are far away
+  or offline do not count.
+- Works with PallyPower too: paladins who use it keep what is assigned to them, and you give what is missing. They see your
+  ranks and your share, and their leader can assign you a blessing for each class you left on auto. (What is assigned for a
+  single player is not read.) An assigned Salvation leaves out the raid's main tank.
+- Sharing between paladins, with this addon or PallyPower, is new and has only been tested outside the game so far. If
+  something looks wrong, please send what `/bu report` prints.
+- A button at the minimap: a click opens or closes the window, dragging moves it, Shift + left click hides it. A box on the
+  General tab and `/bu minimap` bring it back.
+- A scroll, a poison or an oil counts as on from the moment you start putting it on your weapon. Its button stayed during
+  the 3 seconds that takes, and pressing again used a second one over the first. Break it off and it is offered again.
+- Items that go to the same place on a weapon wipe each other, so only one of them is offered: the first of your list that
+  is in your bags, the next one when you have none of it left. The tooltip of a spare in the list says so. (On WoW Forever
+  a weapon takes one imbue, a scroll or a poison, and one oil or stone beside it; on Classic Era just one.)
+- A warlock's Firestone and Spellstone on WoW Forever count as imbues, not oils.
+- With Kings, Might and Wisdom given by others, auto goes on to Salvation (not for those who tank), Light and Sanctuary,
+  where the game has them.
+
 ## 0.1.7
 
 - Dampen Magic and Amplify Magic take each other's place: ticking one under Buffs takes the other off.

@@ -453,6 +453,490 @@ do
 	clean("greater blessings")
 end
 
+print("-- the minimap button")
+math.atan2 = math.atan2 or math.atan -- (the game's Lua 5.1 has it)
+for _, client in ipairs({ "forever", "classic" }) do
+	local ns = newGame({ client = client, class = "MAGE", known = MAGE })
+	local b, root = BuffUpForeverMinimapButton, ns.root
+	local function isOpen() return ns.Window.frame ~= nil and ns.Window.frame:IsShown() end
+	expect(b and b:GetParent() == Minimap and b:IsShown(), client .. ": there is a button at the minimap")
+	click(b)
+	expect(isOpen(), "a click opens the window")
+	click(b, "RightButton")
+	expect(not isOpen(), "a right click closes it")
+	expect(tip(b):find("Shift + sol tik: bu dügmeyi gizle", 1, true), "its tooltip says how to hide it")
+	local cursor = GetCursorPosition
+	Minimap.GetCenter = function() return 500, 500 end
+	Minimap.GetEffectiveScale = function() return 1 end
+	GetCursorPosition = function() return 500, 900 end
+	b._OnDragStart(b)
+	b._OnUpdate(b)
+	b._OnDragStop(b)
+	GetCursorPosition = cursor
+	local _, _, _, x, y = b:GetPoint()
+	expect(math.abs(root.minimapAngle - 90) < 0.01 and math.abs(x) < 0.01 and y > 50 and b._OnUpdate == nil, "dragged, it stays there")
+	ns.Window.toggle(5)
+	local box = ns.Window.frame.pages[5].minimap
+	expect(box:GetChecked(), "its box on the General tab is ticked")
+	ns.Window.toggle()
+	local shift = IsShiftKeyDown
+	IsShiftKeyDown = function() return true end
+	click(b)
+	IsShiftKeyDown = shift
+	expect(not b:IsShown() and not isOpen() and root.minimap == false, "Shift + left click hides it and opens nothing")
+	SlashCmdList.BUFFUPFOREVER("minimap")
+	expect(b:IsShown() and root.minimap == true, "the slash command brings it back")
+	SlashCmdList.BUFFUPFOREVER("minimap")
+	expect(not b:IsShown(), "and hides it")
+	ns.Window.toggle(5)
+	expect(not box:GetChecked(), "the box knows")
+	box:SetChecked(true)
+	click(box)
+	expect(b:IsShown() and root.minimap == true, "ticked: it is back")
+	clean("minimap button, " .. client)
+end
+
+print("-- paladins of the group agree on the blessings")
+do
+	local KNOWS = plus(PALADIN, 20217)
+	local function told(ns, who, o, asks) -- a paladin's message: o.rank, o.choice, o.off
+		return ns.Parser.packShare({ id = "guid-" .. who, on = not o.off, rank = o.rank or { might = 7, wisdom = 6, kings = 1 }, extra = o.extra or {}, choice = o.choice or {} },
+			ns.BLESS_KEYS, ns.CLASSES, asks)
+	end
+	local function from(ns, who, o, asks)
+		fire("CHAT_MSG_ADDON", "BuffUpForever", told(ns, who, o or {}, asks), "PARTY", who .. " Surname-Realm")
+		wait(1.5)
+	end
+
+	-- nobody to talk to
+	local ns, G = newGame({ class = "PALADIN", known = KNOWS, party = { { name = "Veli", class = "WARRIOR" } } })
+	wait(5)
+	is(#G.sent, 0, "no other paladin: nothing is sent")
+	ns, G = newGame({ class = "MAGE", known = MAGE, party = { { name = "Ali", class = "PALADIN" } } })
+	wait(5)
+	is(#G.sent, 0, "not a paladin: nothing is sent")
+	fire("CHAT_MSG_ADDON", "BuffUpForever", "1:guid-Ali:1:706010000000:---------:?", "PARTY", "Ali")
+	wait(3)
+	is(#G.sent, 0, "nor answered")
+	clean("no paladins")
+
+	ns, G = newGame({ class = "PALADIN", known = KNOWS, party = { { name = "Ali", class = "PALADIN" }, { name = "Veli", class = "WARRIOR" }, { name = "Oya", class = "MAGE" } } })
+	wait(5)
+	expect(#G.sent == 1 and G.prefix == "BuffUpForever" and G.sent[1][3] == "PARTY", "another paladin: one message to the party")
+	is(G.sent[1][2], "1:guid-Me:1:706010000000:---------:?", "what you know, and a question")
+	is(party(2), "Blessing of Kings>party2", "no answer: Kings for the warrior, as before")
+	give("player", 465)
+	from(ns, "Ali", {})
+	is(party(2) .. " " .. party(3), "Blessing of Might>party2 Blessing of Wisdom>party3", "Ali answered: Ali gives Kings, you Might and Wisdom")
+	expect(tip(BuffUpForeverParty2_1):find("Ali: Kings, sen: Might", 1, true), "the tooltip says who gives what")
+	is(#G.sent, 1, "no question from them: no answer")
+	from(ns, "Ali", {}, true)
+	expect(#G.sent == 2 and G.sent[2][2] == "1:guid-Me:1:706010000000:---------:", "they ask: you answer, and ask nothing")
+	wait(10)
+	is(#G.sent, 2, "nothing changed: nothing more is sent")
+
+	-- what you choose
+	ns.db.bless.WARRIOR = "kings"
+	ns.Core.forgetPlan()
+	ns.Buttons.queue()
+	wait(3)
+	expect(#G.sent == 3 and G.sent[3][2]:find(":3--------:", 1, true), "your choice is told")
+	is(party(2) .. " " .. party(3), "Blessing of Kings>party2 Blessing of Wisdom>party3", "and Kings on the warrior is yours")
+	from(ns, "Ali", { choice = { WARRIOR = "kings" } })
+	is(party(2), "Blessing of Might>party2", "Ali chose the same, as strong: the first of you gives it, the other the next one")
+	ns.db.bless.WARRIOR = nil
+	ns.Core.forgetPlan()
+	from(ns, "Ali", { extra = { might = 5 }, choice = { MAGE = "none" } })
+	is(party(2), "Blessing of Kings>party2", "Ali's Might is better: Kings is yours")
+	is(party(3), "Blessing of Kings>party3", "Ali gives mages nothing: the first one is yours")
+
+	-- what is on them stays, and the others go around it
+	from(ns, "Ali", {})
+	give("party2", 20217)
+	changed("party2")
+	is(party(2), "", "your Kings is on the warrior, though Ali gives Kings: it stays")
+	give("party2", 20217, { left = 100 })
+	changed("party2")
+	is(party(2), "Blessing of Kings>party2", "about to end: the same one again")
+	give("party2", 19740)
+	give("party2", 20217, { by = "party1" })
+	changed("party2")
+	is(party(2), "", "each gave theirs: nothing is missing")
+	G.units.party2.auras = {}
+	give("party2", 25291, { by = "party1" })
+	changed("party2")
+	is(party(2), "Blessing of Kings>party2", "Ali gave Might, yours to give: you give Ali's Kings")
+	expect(not tip(BuffUpForeverParty2_1):find("Ali: Kings", 1, true), "and the tooltip does not say Ali gives it")
+	G.units.party2.auras = {}
+	give("party2", 25291, { by = "party3" })
+	changed("party2")
+	is(party(2), "", "someone else's Might: Kings is Ali's, and nothing else is wanted")
+
+	-- Ali knows nothing but Might
+	from(ns, "Ali", { rank = { might = 4 } })
+	G.units.party2.auras = {}
+	give("party2", 25291)
+	changed("party2")
+	is(party(2), "Blessing of Kings>party2", "your Might is there and Ali can give no other: you change to Kings now")
+	fight(true)
+	fight(false)
+	give("party2", 20217)
+	changed("party2")
+	is(party(2), "", "changed")
+	from(ns, "Ali", {})
+	G.units.party2.auras = {}
+	give("party2", 20217, { by = "party1" })
+	changed("party2")
+	is(party(2), "Blessing of Might>party2", "Ali gave Kings: Might is yours")
+
+	-- too far away to count
+	G.units.party1.unseen = true
+	wait(3)
+	G.units.party2.auras = {}
+	changed("party2")
+	is(party(2), "Blessing of Kings>party2", "Ali is far away: Kings is yours")
+	G.units.party1.unseen = nil
+	wait(3)
+	is(party(2), "Blessing of Might>party2", "near again")
+
+	-- someone chose, or left, or stopped
+	local n
+	G.units.party1.off = true
+	fire("UNIT_CONNECTION", "party1", false)
+	wait(1)
+	G.units.party2.auras = {}
+	changed("party2")
+	is(party(2), "Blessing of Kings>party2", "Ali is offline: Kings is yours again")
+	G.units.party1.off = nil
+	n = #G.sent
+	fire("UNIT_CONNECTION", "party1", true)
+	wait(3)
+	expect(#G.sent == n + 1 and G.sent[n + 1][2]:find("%?$") and party(2) == "Blessing of Kings>party2", "back: asked again, for the addon may be gone")
+	from(ns, "Ali", {})
+	is(party(2), "Blessing of Might>party2", "it is there: shared again")
+	from(ns, "Ali", { off = true })
+	is(party(2), "Blessing of Kings>party2", "Ali stopped sharing: as without the addon")
+	from(ns, "Ali", {})
+	n = #G.sent
+	ns.db.share = false
+	ns.Core.forgetPlan()
+	ns.Buttons.queue()
+	wait(3)
+	expect(#G.sent == n + 1 and G.sent[n + 1][2]:find("^1:guid%-Me:0:"), "you stop sharing: the others are told")
+	is(party(2), "Blessing of Kings>party2", "and nothing is shared")
+	ns.db.share = true
+	ns.Core.forgetPlan()
+	ns.Buttons.queue()
+	wait(3)
+	is(party(2), "Blessing of Might>party2", "on again")
+
+	-- what is not a paladin's message
+	for _, t in ipairs({ { "Other", told(ns, "Ali", { off = true }) }, { "BuffUpForever", "junk" }, { "BuffUpForever", told(ns, "Veli", { off = true }) },
+		{ "BuffUpForever", told(ns, "Stranger", { off = true }) }, { "BuffUpForever", told(ns, "Me", { off = true }) }, { SECRET, SECRET }, { "BuffUpForever", SECRET } }) do
+		fire("CHAT_MSG_ADDON", t[1], t[2], "PARTY", "Ali")
+	end
+	wait(1)
+	is(party(2), "Blessing of Might>party2", "others' messages change nothing")
+
+	-- the window
+	SlashCmdList.BUFFUPFOREVER("")
+	ns.Window.toggle(1)
+	if not ns.Window.frame:IsShown() then ns.Window.toggle(1) end
+	local page = ns.Window.frame.pages[1]
+	is(page.bless.WARRIOR._text .. " | " .. page.bless.MAGE._text, "Warrior: otomatik (Might) | Mage: otomatik (Wisdom)", "the window says what your share is")
+	expect(page.shared._text:find("Paylastiklarin: Ali", 1, true), "and with whom")
+	G.units.party1.unseen = true
+	wait(3)
+	expect(page.shared._text == "Uzakta: Ali. " and page.bless.WARRIOR._text == "Warrior: otomatik", "Ali is too far away: said so")
+	G.units.party1.unseen = nil
+	wait(3)
+	expect(tip(page.bless.WARRIOR):find("Ali: Kings, sen: Might", 1, true), "and who gives what")
+	page.share:SetChecked(false)
+	click(page.share)
+	wait(3)
+	expect(page.bless.WARRIOR._text == "Warrior: otomatik" and page.shared._text == "", "not shared: as before")
+	clean("paladins agree")
+
+	-- the game takes no messages now; a battleground's group
+	ns, G = newGame({ class = "PALADIN", known = KNOWS, party = { { name = "Ali", class = "PALADIN" } }, before = function(g) g.mute = true g.instanceGroup = true end })
+	wait(5)
+	is(#G.sent, 0, "refused")
+	fire("CHAT_MSG_ADDON", "BuffUpForever", told(ns, "Ali", {}), "INSTANCE_CHAT", "Ali")
+	wait(1)
+	expect(not ns.Core.sharers(), "Ali told, but does not know of you: not shared yet")
+	G.mute = nil
+	wait(25)
+	expect(#G.sent == 1 and G.sent[1][3] == "INSTANCE_CHAT", "sent a while later, to the battleground's group")
+	wait(1)
+	is(#(ns.Core.sharers() or {}), 2, "now it is")
+	local plan = ns.Core.blessPlan("WARRIOR")["guid-Me"]
+	G.mute = true
+	ns.db.bless.WARRIOR = "kings"
+	ns.Core.forgetPlan()
+	ns.Buttons.queue()
+	wait(5)
+	expect(plan == "might" and ns.Core.blessPlan("WARRIOR")["guid-Me"] == "might", "a choice the others cannot hear of yet: the plan stays the same for all")
+	G.mute = nil
+	wait(25)
+	is(ns.Core.blessPlan("WARRIOR")["guid-Me"], "kings", "told: now it counts")
+	expect(G.sent[#G.sent][2]:find("%?$"), "with a question: their messages may have been lost meanwhile")
+	clean("refused messages")
+
+	-- PallyPower users: Ali leads, Can is another one
+	local function says(who, text) fire("CHAT_MSG_ADDON", "PLPWR", text, "PARTY", who) wait(3) end
+	local function last() -- what PallyPower heard last
+		for i = #G.sent, 1, -1 do if G.sent[i][1] == "PLPWR" then return "PLPWR " .. G.sent[i][2] end end
+	end
+	ns, G = newGame({ class = "PALADIN", known = KNOWS, party = { { name = "Ali", full = "Ali Tas", class = "PALADIN" }, { name = "Veli", full = "Veli Kaya", class = "WARRIOR" },
+		{ name = "Oya", full = "Oya Su", class = "MAGE" }, { name = "Ali", full = "Ali Can", class = "ROGUE" } }, before = function(g) g.units.player.full = "Me Ben" g.leader = "party1" end })
+	G.units.party4.name = "Rog"
+	fire("GROUP_ROSTER_UPDATE")
+	give("player", 465)
+	wait(9)
+	expect(#G.sent == 2 and last() == "PLPWR REQ", "no answer from the other paladin: PallyPower is asked")
+	wait(60)
+	expect(#G.sent == 3 and last() == "PLPWR REQ", "once more, and no more")
+	is(party(2), "Blessing of Kings>party2", "nobody answers: Kings is yours")
+	says("Ali Tas-Realm", "SELF 607010nnnnnn@3333nnn3n")
+	is(party(2) .. " " .. party(3), "Blessing of Might>party2 Blessing of Kings>party3", "Ali gives warriors Kings and mages nothing: Might and Kings are yours")
+	is(last(), "PLPWR SELF 607010nnnnnn@221133313", "PallyPower is told what you know and give")
+	n = #G.sent
+	wait(20)
+	is(#G.sent, n, "and not again")
+	says("Ali Tas", "REQ")
+	expect(#G.sent == n + 1 and last() == "PLPWR SELF 607010nnnnnn@221133313", "asked: told again")
+	expect(tip(BuffUpForeverParty2_1):find("Ali: Kings, sen: Might", 1, true), "the tooltip says what Ali gives")
+	ns.db.bless.WARRIOR = "kings"
+	ns.Core.forgetPlan()
+	ns.Buttons.queue()
+	wait(5)
+	is(party(2), "Blessing of Might>party2", "you choose Kings too: theirs stays, for PallyPower does not know better")
+	ns.db.bless.WARRIOR = nil
+
+	-- Ali leads: gives you another one. What you tell takes the place of your whole row at theirs, and their clicks come late:
+	-- nothing is told that they know, and nothing at all while they assign
+	local function told2()
+		local c = 0
+		for _, m in ipairs(G.sent) do if m[1] == "PLPWR" then c = c + 1 end end
+		return c
+	end
+	wait(5)
+	n = told2()
+	says("Ali Tas", "ASSIGN Me Ben 7 1")
+	is(party(3), "Blessing of Wisdom>party3", "Wisdom for mages is assigned to you")
+	wait(10)
+	is(told2(), n, "they know: nothing is told")
+	ns.db.bless.ROGUE = "wisdom"
+	ns.Core.forgetPlan()
+	ns.Buttons.queue()
+	wait(1)
+	for _, c in ipairs({ 1, 2, 3, 4, 2 }) do says("Ali Tas", "ASSIGN Me Ben " .. c .. " 2") end
+	is(told2(), n, "they assign one class after another: nothing is told in between")
+	wait(5)
+	expect(told2() == n + 1 and last() == "PLPWR SELF 607010nnnnnn@212233113", "only after the last one, what you give in another way")
+	ns.db.bless.ROGUE = nil
+	says("Ali Tas", "PASSIGN Me Ben@nnnnnn1nn")
+	wait(5)
+	give("party3", 19742, { left = 900 })
+	changed("party3")
+	is(party(3), "", "given")
+	says("Ali Tas", "ASSIGN Me Ben 7 3")
+	is(party(3), "Blessing of Kings>party3", "another one now: changed at once")
+	give("party3", 19742)
+	changed("party3")
+	is(party(3), "", "by your own hand after that: it stays")
+	says("Rog", "ASSIGN Me Ben 7 2")
+	says("Oya Su", "ASSIGN Me Ben 7 2")
+	says("Oya Su", "CLEAR")
+	is(ns.Core.assigned("MAGE"), "kings", "who does not lead changes nothing")
+	says("Oya Su", "ASSIGN Ali Tas 1 0")
+	is(ns.Core.blessPlan("WARRIOR")["guid-Ali"], "kings", "nor what Ali gives")
+	says("Ali Tas", "FREEASSIGN YES")
+	says("Oya Su", "ASSIGN Ali Tas 1 2")
+	expect(ns.Core.blessPlan("WARRIOR")["guid-Ali"] == "might" and party(2) == "Blessing of Kings>party2", "but Ali lets everyone: Ali gives Might, you Kings")
+	ns.db.bless.MAGE = "wisdom"
+	says("Ali Tas", "MASSIGN Me Ben 3")
+	wait(5)
+	expect(ns.Core.blessPlan("MAGE")["guid-Me"] == "wisdom" and last():find("@......1", 1), "what you chose yourself stays, and they are told so")
+	ns.db.bless.MAGE = nil
+	fire("CHAT_MSG_ADDON", "PLPWR", "CLEAR", "PARTY", "Ali Tas")
+	fire("CHAT_MSG_ADDON", "PLPWR", "PASSIGN Ali Tas@3n3n3333n", "PARTY", "Ali Tas")
+	says("Ali Tas", "PASSIGN Me Ben@2n1n1211n")
+	expect(ns.Core.assigned("WARRIOR") == "might" and ns.Core.assigned("ROGUE") == nil and ns.Core.blessPlan("WARRIOR")["guid-Ali"] == "kings", "assigned anew, both of you")
+	says("Ali Tas", "PASSIGN Me Ben@5nnnnnnnn")
+	is(ns.Core.assigned("WARRIOR"), nil, "one you do not know: not yours")
+	says("Ali Tas", "ASSIGN Me Ben 1 2")
+
+	-- the window
+	SlashCmdList.BUFFUPFOREVER("")
+	ns.Window.toggle(1)
+	if not ns.Window.frame:IsShown() then ns.Window.toggle(1) end
+	page = ns.Window.frame.pages[1]
+	expect(page.shared._text:find("Paylastiklarin: Ali (PallyPower)", 1, true) and page.bless.WARRIOR._text == "Warrior: otomatik (Might)", "the window says with whom")
+	expect(tip(page.bless.WARRIOR):find("PallyPower ile sana atanan: Might", 1, true), "and what was assigned to you")
+
+	local report = table.concat(ns.Core.reportLines(), "\n")
+	expect(report:find("party1: Buff Up Forever - · PallyPower +", 1, true) and report:find("WARRIOR: player Might, party1 Kings · atanan Might", 1, true)
+		and report:find("tanınmayan 1", 1, true) and not report:find("Ali", 1, true), "the report says how the sharing goes, without names")
+	fire("CHAT_MSG_ADDON", "PLPWR", "REQ", "PARTY", "Some Body")
+	expect(table.concat(ns.Core.reportLines(), "\n"):find("tanınmayan 2", 1, true), "and how many messages came from someone it does not find")
+
+	-- my Might is on them, Ali keeps to Might
+	G.units.party2.auras = {}
+	give("party2", 25291)
+	says("Ali Tas", "PASSIGN Ali Tas@2nnnnnnnn")
+	says("Ali Tas", "ASSIGN Me Ben 1 0")
+	is(party(2), "Blessing of Kings>party2", "your Might is there and Ali will not give another: Kings now")
+
+	-- you stop sharing; what others send; you leave
+	wait(5)
+	expect(not last():find("@nnnnnnnnn", 1, true), "they are told what you give now")
+	ns.db.share = false
+	ns.Core.forgetPlan()
+	ns.Buttons.queue()
+	wait(5)
+	is(last(), "PLPWR SELF 607010nnnnnn@nnnnnnnnn", "you stop sharing: PallyPower shows nothing for you")
+	is(ns.Core.assigned("WARRIOR"), nil, "and nobody assigns to you")
+	ns.db.share = true
+	for _, t in ipairs({ "SELF", "junk", "ASSIGN x", SECRET }) do fire("CHAT_MSG_ADDON", "PLPWR", t, "PARTY", "Ali Tas") end
+	fire("CHAT_MSG_ADDON", "PLPWR", "SELF 607010nnnnnn@3333nnn3n", "PARTY", SECRET)
+	fire("CHAT_MSG_ADDON", "PLPWR", "SELF 607010nnnnnn@3333nnn3n", "WHISPER", "Someone Else")
+	fire("CHAT_MSG_ADDON", "PLPWR", "SELF 607010nnnnnn@111111111", "PARTY", "Me Ben-Realm")
+	says("Veli Kaya", "SELF 607010nnnnnn@111111111")
+	says("Ali Tas", "ASSIGN Me Ben 1 2")
+	is(ns.Core.assigned("WARRIOR"), "might", "assigned")
+	n = #G.sent
+	fight(true)
+	says("Ali Tas", "REQ")
+	wait(3)
+	expect(#G.sent == n + 1 and last():find("SELF"), "asked in a fight: answered")
+	fight(false)
+	G.units.party1.off = true
+	fire("UNIT_CONNECTION", "party1", false)
+	wait(3)
+	G.units.party1.off = nil
+	fire("UNIT_CONNECTION", "party1", true)
+	wait(3)
+	n = told2()
+	says("Ali Tas", "SELF 607010nnnnnn@3333nnn3n")
+	is(told2(), n + 1, "Ali was away and has nothing of you: told")
+	fire("GROUP_LEFT")
+	wait(0.5)
+	expect(ns.Core.assigned("WARRIOR") == nil and next(ns.db.assigned) == nil, "you left the group: over")
+	n = #G.sent
+	wait(3)
+	expect(#G.sent == n + 1 and G.sent[#G.sent][1] == "BuffUpForever" and G.sent[#G.sent][2]:find("%?$"), "the next group: all told and asked anew")
+	wait(4)
+	is(last(), "PLPWR REQ", "PallyPower too")
+	says("Ali Tas", "SELF 607010nnnnnn@3333nnn3n")
+	local was = { G.units.party1, G.units.party2, G.units.party3, G.units.party4 }
+	for i = 1, 4 do G.units["party" .. i] = nil end
+	changed("player")
+	fire("GROUP_LEFT")
+	fire("GROUP_ROSTER_UPDATE")
+	n = #G.sent
+	wait(60)
+	is(#G.sent, n, "alone: nothing is sent")
+	for i = 2, 4 do G.units["party" .. i] = was[i] end
+	fire("GROUP_JOINED")
+	fire("GROUP_ROSTER_UPDATE")
+	wait(60)
+	is(#G.sent, n, "nor in a group without another paladin")
+	clean("PallyPower")
+
+	-- a warrior leads with PallyPower, you are the only paladin
+	ns, G = newGame({ class = "PALADIN", known = KNOWS, party = { { name = "Veli", class = "WARRIOR" } }, before = function(g) g.leader = "party1" end })
+	give("player", 465)
+	wait(8)
+	is(#G.sent, 0, "nobody to ask")
+	says("Veli", "REQ")
+	expect(#G.sent == 1 and last() == "PLPWR SELF 607010nnnnnn@333333333", "asked: told")
+	says("Veli", "ASSIGN Me 1 2")
+	wait(5)
+	expect(party(1) == "Blessing of Might>party1" and #G.sent == 1, "and Might assigned")
+	clean("a leader who is no paladin")
+
+	-- not a paladin: nothing is ever sent
+	ns, G = newGame({ class = "MAGE", known = MAGE, party = { { name = "Ali", class = "PALADIN" } } })
+	fire("UNIT_CONNECTION", "party1", false)
+	fire("UNIT_CONNECTION", "party1", true)
+	wait(60)
+	is(#G.sent, 0, "a mage asks nobody")
+	clean("a mage beside a paladin")
+
+	-- a raid on Classic Era: Salvation is assigned to you, and one of them is the main tank
+	ns, G = newGame({ client = "classic", class = "PALADIN", known = plus(KNOWS, 1038), raid = { { name = "Tank", class = "WARRIOR", role = "MAINTANK" }, { name = "Veli", class = "WARRIOR" } },
+		before = function(g) g.leader = "raid3" end })
+	give("player", 465)
+	wait(3)
+	says("Veli", "ASSIGN Me 1 4")
+	local function offered(u)
+		local out = {}
+		for _, need in ipairs(ns.Core.look().others) do for _, en in ipairs(need.entries) do if en.m.unit == u then out[#out + 1] = need.blessing end end end
+		return table.concat(out, " ")
+	end
+	is(offered("raid3") .. " / " .. offered("raid2"), "salvation / kings", "not for the main tank")
+	give("raid2", 1038)
+	fire("UNIT_AURA", "raid2", {})
+	wait(1)
+	is(offered("raid2"), "kings", "nor does it stay on them")
+	clean("the main tank")
+
+	-- you use PallyPower too: it does the telling
+	ns, G = newGame({ class = "PALADIN", known = KNOWS, party = { { name = "Ali", class = "PALADIN" }, { name = "Veli", class = "WARRIOR" } }, before = function(g) g.pallyPower = true end })
+	give("player", 465)
+	wait(8)
+	says("Ali", "SELF 607010nnnnnn@333333333")
+	says("Ali", "REQ")
+	expect(#G.sent == 2 and G.sent[1][1] == "BuffUpForever" and last() == "PLPWR REQ", "PallyPower answers for you; the others are asked")
+	says("Me-Realm", "SELF 607010nnnnnn@1nnnnnnnn")
+	is(party(2), "Blessing of Wisdom>party2", "and what it says you give counts")
+	clean("both addons")
+
+	-- Classic Era: names with realms
+	ns, G = newGame({ client = "classic", class = "PALADIN", known = KNOWS, party = { { name = "Ali", full = "Ali-OtherRealm", class = "PALADIN" }, { name = "Veli", class = "WARRIOR" } },
+		before = function(g) g.leader = "party1" end })
+	give("player", 465)
+	wait(3)
+	says("Ali-OtherRealm", "SELF 607010nnnnnn@3333nnn3n")
+	is(party(2), "Blessing of Might>party2", "someone of another realm")
+	says("Ali-OtherRealm", "ASSIGN Ali 1 2")
+	is(party(2), "Blessing of Kings>party2", "a bare name is one of the sender's realm")
+	says("Ali-OtherRealm", "ASSIGN Me 1 1")
+	is(ns.Core.assigned("WARRIOR"), nil, "so this one is not you")
+	says("Ali-OtherRealm", "ASSIGN Me-Realm 1 1")
+	wait(5)
+	is(ns.Core.assigned("WARRIOR"), "wisdom", "this one is")
+	expect(last():find("^PLPWR SELF 607010nnnnnn@%d%d%d%d%d%d%d%dn$"), "nothing is told for the pets")
+	clean("realms")
+
+	-- Classic Era: the talents
+	ns, G = newGame({ client = "classic", class = "PALADIN", known = plus(KNOWS, 20042, 20045, 20046, 20244), party = { { name = "Ali", class = "PALADIN" } } })
+	wait(3)
+	is(G.sent[1][2], "1:guid-Me:1:736110000000:---------:?", "three points in Improved Might, one in Improved Wisdom")
+	clean("talents")
+
+	-- a raid: three paladins, one without the addon
+	local raid = { { name = "Ali", class = "PALADIN" }, { name = "Can", class = "PALADIN" } }
+	for i = 1, 4 do raid[#raid + 1] = { name = "War" .. i, class = "WARRIOR", sub = i } end
+	ns, G = newGame({ client = "classic", class = "PALADIN", known = plus(KNOWS, 25782, 25916, 25898), raid = raid, bags = { { 21177, 5 } } })
+	give("player", 465)
+	wait(3)
+	is(G.sent[1][3], "RAID", "a raid: to the raid")
+	from(ns, "Ali", {})
+	for i = 1, 4 do
+		give("raid" .. (i + 3), 25291, { by = "raid3" }) -- Can's Might
+		fire("UNIT_AURA", "raid" .. (i + 3), {})
+	end
+	wait(1)
+	expect(not group():find("Might", 1, true) and not group():find("Greater Blessing of Kings", 1, true), "Can gave Might without the addon, Ali gives Kings: neither from you")
+	G.units.raid2 = nil
+	fire("GROUP_ROSTER_UPDATE")
+	wait(2)
+	expect(group() == "Blessing of Kings>raid3" and BuffUpForeverGroup1.count._text == "5", "Ali left: Kings is yours, for Can and the four warriors")
+	clean("a raid of paladins")
+end
+
 print("-- a raid: one button for each buff")
 do
 	local raid = {}
@@ -1017,6 +1501,70 @@ do
 	wait(1.5)
 	is(mine(), "item:20749>16", "a staff's scroll is not offered with a dagger in hand")
 	clean("scrolls")
+
+	-- what goes on a weapon takes 3 seconds to put on: one press, one use, whatever else is pressed meanwhile
+	local function coats(o)
+		ns, G = newGame({ client = o.client, class = o.class or "MAGE", known = { 1459 }, bags = o.bags })
+		give("player", 1459)
+		changed("player")
+		G.slow, G.noImbues = true, o.noImbues
+		ns.db.water, ns.db.autoFood, ns.db.keyItems = false, false, true
+		for _, id in ipairs(o.list) do ns.Core.addItem(id) end
+		wait(1)
+	end
+	coats({ bags = { { 904, 3 }, { 277494, 3 }, { 20749, 3 }, { 20747, 3 } }, list = { 904, 277494, 20749, 20747 } })
+	is(mine(), "item:904>16 | item:20749>16", "two scrolls and two oils: the first scroll and the first oil")
+	expect(ns.Core.spareOf(1) == nil and ns.Core.spareOf(2) == 904 and ns.Core.spareOf(3) == nil and ns.Core.spareOf(4) == 20749,
+		"the second scroll and the second oil are spares")
+	click(BuffUpForeverMine1)
+	wait(0.2)
+	is(mine(), "item:20749>16", "the scroll is being put on: no scroll is offered, the other one neither")
+	for _ = 1, 40 do
+		click(BuffUpForeverNext)
+		wait(0.2)
+	end
+	is(table.concat(G.casts, " | "), "item:904>16 | item:20749>16", "the key pressed all the time: each once, none wiped")
+	is(#G.enchants[1], 2, "both are on")
+	is(mine(), "", "nothing more to put on")
+	for _, e in ipairs(G.enchants[1]) do if e.type == 3 then e.left = 100 end end
+	wait(1.5)
+	is(mine(), "item:904>16", "the scroll is about to end: back")
+	G.bags[1].n = 0
+	fire("BAG_UPDATE_DELAYED")
+	wait(1.5)
+	is(mine(), "item:277494>16", "none left in the bags: the next one on your list")
+	click(BuffUpForeverMine1)
+	wait(1)
+	fire("UNIT_SPELLCAST_FAILED", "player", "other", 1302306)
+	wait(0.5)
+	is(mine(), "", "a press that was refused does not bring it back")
+	fire("UNIT_SPELLCAST_INTERRUPTED", "player", G.coating.guid, 1302306)
+	G.coating = nil
+	wait(0.5)
+	is(mine(), "item:277494>16", "you moved: offered again at once")
+	clean("one press, one use")
+
+	-- the game puts the scroll in the oils' place (or its text could not be read): seen once, remembered
+	coats({ bags = { { 904, 3 }, { 20747, 3 } }, list = { 904, 20747 }, noImbues = true })
+	click(BuffUpForeverMine1)
+	wait(8)
+	is(mine(), "", "it is on, in the oils' place: no oil is offered over it, nor the scroll again")
+	expect(ns.db.itemImbues[904] == false, "the place it took is remembered")
+	coats({ class = "WARLOCK", bags = { { 277900, 1 } }, list = { 277900 } })
+	click(BuffUpForeverMine1)
+	wait(6)
+	is(mine(), "", "a warlock's stone imbues too")
+	expect(next(ns.db.itemImbues) == nil, "its text says so")
+
+	coats({ client = "classic", bags = { { 20749, 3 }, { 20747, 3 } }, list = { 20749, 20747 } })
+	is(mine(), "item:20749>16", "Classic Era: one place on a weapon")
+	for _ = 1, 40 do
+		click(BuffUpForeverNext)
+		wait(0.2)
+	end
+	is(table.concat(G.casts, " | "), "item:20749>16", "put on once")
+	is(mine(), "", "on")
+	clean("one place")
 
 	-- a rogue's two poisons
 	ns, G = newGame({ class = "ROGUE", bags = { { 8928, 5 }, { 3775, 5 } }, before = function(g) g.equipped = { [16] = 101, [17] = 101 } end })

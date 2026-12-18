@@ -106,6 +106,10 @@ take, so the cast does not fail because they are too low level.
 - **Group versions by themselves.** When three or more miss a buff and you carry the reagent, Arcane Brilliance, Prayer of
   Fortitude, Gift of the Wild or a Greater Blessing is cast instead.
 - **Paladins:** a blessing for each class, picked for you or by you. Another paladin's blessing is left alone.
+- **More than one paladin?** Those who have the addon agree by themselves: each gives a class another blessing, the stronger
+  Might from whoever has it. Nobody has to lead or set anything, and what you choose stays yours.
+- **They use PallyPower?** That works too: what is assigned to them stays, you give what is missing, and their leader can
+  assign you a blessing.
 
 ![Who has what: the table in a group, and your own list](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/12_who.jpg)
 
@@ -118,8 +122,9 @@ buffs.
 ![The Items tab](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/09_items.jpg)
 
 Click them in your bags or drag them into the list, in the order you like. Each one gets a button while its buff is
-missing. Oils and poisons can go on the main hand, the off hand or both. Show them everywhere, not in cities and inns, or
-only in dungeons. The one key can use them too.
+missing. Oils and poisons can go on the main hand, the off hand or both. Two oils or two scrolls on your list never wipe
+each other: the second one comes when you have none of the first left. Show them everywhere, not in cities and inns, or only
+in dungeons. The one key can use them too.
 
 ## Extra for mages: Ice Barrier, through the whole fight
 
@@ -163,6 +168,7 @@ Each character has its own settings.
 | `/bu who` | shows who has what |
 | `/bu lock` | locks the buttons' place |
 | `/bu reset` | puts the buttons back in their first place |
+| `/bu minimap` | shows or hides the minimap button |
 | `/bu lang en` | changes the language (`en` or `tr`) |
 | `/bu report` | prints what the addon sees, for a bug report |
 
@@ -294,14 +300,19 @@ rütbe atılır; seviyesi yetmediği için büyünüz boşa gitmez.
 - **Grup buff'ları kendiliğinden.** Üç ya da daha fazla kişide eksikse ve reagent'ı yanınızdaysa yerine Arcane Brilliance,
   Prayer of Fortitude, Gift of the Wild ya da Greater Blessing atılır.
 - **Paladin:** her sınıfa bir blessing; kendiliğinden ya da sizin seçtiğiniz. Başka bir paladinin verdiğine karışmaz.
+- **Birden fazla paladin mi var?** Addonu kullananlar kendiliğinden anlaşır: her biri sınıfa başka bir blessing verir, daha
+  güçlü Might kimdeyse o atar. Lider ya da ayar gerekmez; elle seçtiğiniz sizde kalır.
+- **Onlar PallyPower mı kullanıyor?** Onunla da çalışır: onlara atanan onlarda kalır, siz eksik olanı verirsiniz; liderleri
+  size de atama yapabilir.
 - **Kimde ne var:** tek başınızayken her buff'ınız ve eşyanız, kalan süresi bir çubukta. Grupta herkesin buff'ları tek
   tabloda çubuklarla, altında kimde neyin eksik olduğu.
 
 ### İksir, scroll, silah yağı, zehir
 
 Çantanızdan tıklayın ya da listeye sürükleyin, sırasını siz belirleyin. Buff'ı yokken her birinin düğmesi çıkar. Yağ ve
-zehirler ana el, yan el ya da iki el için seçilebilir. Her yerde, şehir ve han dışında ya da yalnız zindanda çıksınlar.
-İsterseniz tek tuş bunları da kullanır.
+zehirler ana el, yan el ya da iki el için seçilebilir. Listenizdeki iki yağ ya da iki scroll birbirini silmez: ikincisi,
+birincisi çantanızda bitince çıkar. Her yerde, şehir ve han dışında ya da yalnız zindanda çıksınlar. İsterseniz tek tuş
+bunları da kullanır.
 
 ### Mage'lere ek: savaş boyunca Ice Barrier
 
@@ -327,7 +338,7 @@ Forever'ın Frigid Power'ı aynı yerde, kalan süreleriyle büyük görünür. 
 3. **Görünüm** sekmesinde bir diziliş ve skin seçin.
 4. **Eşyalar** sekmesinde takip etmesini istediğiniz iksir ve yağlara tıklayın. Yemek ve su için bir şey gerekmez.
 
-`/bu kim` kimde ne olduğunu gösterir. `/bu lang tr` ve `/bu lang en` dili değiştirir.
+`/bu kim` kimde ne olduğunu gösterir. `/bu minimap` minimap düğmesini gösterir ya da gizler. `/bu lang tr` ve `/bu lang en` dili değiştirir.
 
 ### Sorular
 

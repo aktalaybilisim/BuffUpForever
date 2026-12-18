@@ -154,6 +154,157 @@ function Parser.move(list, from, to)
 	return true
 end
 
+-- What a paladin tells the other paladins of the group: "1" (the format), their GUID (names come in many forms: with a
+-- surname, a realm), whether they give blessings to the group, for each blessing (keys) its highest rank and the points
+-- in its talent, for each class the one they chose (its place in keys, "0": none, "-": auto), and "?" when they want to
+-- hear from the others. About 60 letters. (The format is also the rules': a change of shareBlessings, or of ns.BLESS_ORDER
+-- and the points it goes by, needs a new number, or two versions would make two plans.)
+-- s: { id = , on = true, rank = { [blessing] = }, extra = { [blessing] = }, choice = { [class] = a blessing or "none" } }
+function Parser.packShare(s, keys, classes, asks)
+	local at, know, want = { none = "0" }, {}, {}
+	for i, k in ipairs(keys) do
+		at[k] = tostring(i)
+		know[i] = math.min(s.rank[k] or 0, 9) .. math.min(s.extra[k] or 0, 9)
+	end
+	for i, c in ipairs(classes) do want[i] = at[s.choice[c]] or "-" end
+	return "1:" .. s.id .. ":" .. (s.on and "1" or "0") .. ":" .. table.concat(know) .. ":" .. table.concat(want) .. ":" .. (asks and "?" or "")
+end
+
+-- What such a message says, and whether it asks for an answer; nil: not one this version can read. (A newer version may
+-- add to its end.)
+function Parser.readShare(text, keys, classes)
+	if type(text) ~= "string" then return nil end
+	local id, on, know, want, rest = text:match("^1:([%w%-]+):([01]):(%d+):([%-%d]+):(.*)$")
+	if not id or #know < #keys * 2 or #want < #classes then return nil end
+	local s = { id = id, on = on == "1", rank = {}, extra = {}, choice = {} }
+	for i, k in ipairs(keys) do
+		s.rank[k], s.extra[k] = tonumber(know:sub(i * 2 - 1, i * 2 - 1)), tonumber(know:sub(i * 2, i * 2))
+	end
+	for i, c in ipairs(classes) do
+		local v = want:sub(i, i)
+		s.choice[c] = v == "0" and "none" or keys[tonumber(v) or 0]
+	end
+	return s, rest:sub(1, 1) == "?"
+end
+
+-- PallyPower's messages. Yours to it: s as above, and what you give each class; e.g.
+-- SELF 607010nnnnnn@221332112: the rank and the talent points of each blessing, then a blessing for each class (n: none).
+function Parser.packPally(s, row, keys, classes)
+	local at, know, give = {}, {}, {}
+	for i, k in ipairs(keys) do
+		at[k] = tostring(i)
+		know[i] = (s.rank[k] or 0) > 0 and math.min(s.rank[k], 9) .. math.min(s.extra[k] or 0, 9) or "nn"
+	end
+	for i = 1, 9 do give[i] = at[row[classes[i] or ""]] or "n" end
+	return "SELF " .. table.concat(know) .. "@" .. table.concat(give)
+end
+
+-- What they have of you after someone changed it: yours, with a choice of "set" below in it
+function Parser.changePally(text, choice, keys, classes)
+	local at, know, give = {}, text:match("^(.*@)(.*)$")
+	for i, k in ipairs(keys) do at[k] = tostring(i) end
+	for i, c in ipairs(classes) do
+		if choice[c] ~= nil then give = give:sub(1, i - 1) .. (at[choice[c]] or "n") .. give:sub(i + 1) end
+	end
+	return know .. give
+end
+
+-- What one says: { kind = "ask" }; "self": the sender's rank, extra and choice (of each class); "free": whether others may
+-- change the sender's (yes); "set": a change (choice, false: none) to the paladin called name; "clear". nil: nothing of use.
+function Parser.readPally(text, keys, classes)
+	if type(text) ~= "string" then return nil end
+	if text == "REQ" then return { kind = "ask" } end
+	if text:find("^CLEAR") then return { kind = "clear" } end
+	local function row(digits)
+		local out = {}
+		for i, c in ipairs(classes) do out[c] = keys[tonumber(digits:sub(i, i)) or 0] or false end
+		return out
+	end
+	local know, give = text:match("^SELF ([%xn]+)@([%dn]+)")
+	if know and #know >= #keys * 2 then
+		local out = { kind = "self", rank = {}, extra = {}, choice = row(give) }
+		for i, k in ipairs(keys) do
+			out.rank[k], out.extra[k] = tonumber(know:sub(i * 2 - 1, i * 2 - 1), 16) or 0, tonumber(know:sub(i * 2, i * 2)) or 0
+		end
+		return out
+	end
+	local free = text:match("^FREEASSIGN (%u+)")
+	if free then return { kind = "free", yes = free == "YES" } end
+	local name
+	name, give = text:match("^PASSIGN (.+)@([%dn]+)$")
+	if name then return { kind = "set", name = name, choice = row(give) } end
+	local class, b
+	name, b = text:match("^MASSIGN (.+) (%d+)$")
+	if not name then name, class, b = text:match("^ASSIGN (.+) (%d+) (%d+)$") end
+	local v = keys[tonumber(b) or 0]
+	if not name or not v and b ~= "0" then return nil end
+	local out = {}
+	for i, c in ipairs(classes) do if not class or tonumber(class) == i then out[c] = v or false end end
+	return { kind = "set", name = name, choice = out }
+end
+
+-- Which paladin gives a class which blessing: { [key] = blessing }, the same on each one's own computer as long as they
+-- know the same of each other. pals: { key, can = { [blessing] = how much theirs gives }, pick = the one they chose },
+-- in the same order for all. order: the blessings the class wants, the first ones first.
+-- What someone chose stays theirs (two chose the same: whose gives more). The others give as many of the wanted ones as
+-- they can, and each the one that is better from them than from another. One that gives far less than another's (a low
+-- level paladin's Might) counts only for what nobody else gives. fixed: one who keeps to what they chose whatever the
+-- others do.
+function Parser.shareBlessings(pals, order)
+	local plan, best, picked, free = {}, {}, {}, {}
+	for _, p in ipairs(pals) do if p.fixed then plan[p.key], picked[p.pick] = p.pick, p end end
+	for _, p in ipairs(pals) do
+		for kind, v in pairs(p.fixed and {} or p.can) do best[kind] = math.max(best[kind] or 0, v) end
+		local q = p.pick and picked[p.pick]
+		if p.pick and p.can[p.pick] and (not q or not q.fixed and p.can[p.pick] > q.can[p.pick]) then picked[p.pick] = p end
+	end
+	for kind, p in pairs(picked) do plan[p.key] = kind end
+	for _, p in ipairs(pals) do if not plan[p.key] then free[#free + 1] = p end end
+	-- someone for this one: who has none yet, else who can hand theirs on to another
+	local function find(kind, asked)
+		for pass = 1, 2 do
+			for _, p in ipairs(free) do
+				local has = plan[p.key]
+				if p.can[kind] and p.can[kind] >= best[kind] * 0.6 and not asked[p] and (pass == 2 or not has) then
+					asked[p] = true
+					if not has or find(has, asked) then
+						plan[p.key] = kind
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+	for _, kind in ipairs(order) do
+		if not picked[kind] and not find(kind, {}) then
+			for _, p in ipairs(free) do
+				if p.can[kind] and not plan[p.key] then
+					plan[p.key] = kind
+					break
+				end
+			end
+		end
+	end
+	-- two of them trade while that gives more
+	local function worth(p, kind) return kind and p.can[kind] / best[kind] or 0 end
+	local function trade(p, q)
+		local a, b = plan[p.key], plan[q.key]
+		if a == b or (a and not q.can[a]) or (b and not p.can[b]) then return false end
+		if worth(p, b) + worth(q, a) <= worth(p, a) + worth(q, b) + 0.001 then return false end
+		plan[p.key], plan[q.key] = b, a
+		return true
+	end
+	local again = true
+	while again do
+		again = false
+		for i, p in ipairs(free) do
+			for j = i + 1, #free do again = trade(p, free[j]) or again end
+		end
+	end
+	return plan
+end
+
 -- Seconds left as a short label: 2h, 38m, 4:12, 42.
 function Parser.fmtTime(sec)
 	if type(sec) ~= "number" or sec <= 0 then return "" end

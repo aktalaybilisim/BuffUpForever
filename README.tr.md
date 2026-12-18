@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.1.7. Her şey oyunun içinde çalışır.
+Sürüm 0.1.8. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -52,6 +52,9 @@ Sürüm 0.1.7. Her şey oyunun içinde çalışır.
 - **Grup buff'ları**: üç ya da daha fazla kişide eksikse ve reagent'ı çantandaysa yerine Arcane Brilliance, Prayer of
   Fortitude, Gift of the Wild ya da Greater Blessing atılır.
 - **Paladin**: her sınıfa bir blessing; kendiliğinden ya da senin seçtiğin. Başka bir paladinin verdiğine karışmaz.
+- **Birden fazla paladin**: addonu kullananlar kendiliğinden anlaşır, her biri başka bir blessing verir. Lider ya da ayar
+  gerekmez; elle seçtiğin sende kalır. PallyPower kullanan paladinlerle de çalışır: onlara atanan onlarda kalır, sen
+  eksik olanı verirsin; liderleri sana da sınıf başına atama yapabilir (tek bir oyuncuya özel atamalar okunmaz).
 - **Kimde ne var**: tek başınayken her buff'ın ve eşyan, kalan süresi bir çubukta; grupta herkesin buff'ları bir
   tabloda çubuklarla, altında kimde neyin eksik olduğu.
 
@@ -72,6 +75,7 @@ Sürüm 0.1.7. Her şey oyunun içinde çalışır.
 - **Senin seçtiklerin**: çantandaki iksir, scroll, zehir, silah yağı ya da yemeğe tıkla ya da listeye sürükle. Buff'ı
   yokken ve çantandayken düğmesi çıkar. Sırayı sürükleyerek değiştirirsin.
 - Yağ, zehir ve WoW Forever'ın silaha büyü veren scroll'ları için **ana el, yan el ya da iki el** seçilir.
+  Birbirini silen ikisi (iki yağ, iki scroll) birlikte çıkmaz: ikincisi, birincisi çantanda bitince gelir.
 - Her yerde, şehir ve han dışında ya da yalnız zindanda çıkarlar; sen seçersin. İstersen tek tuş bunları da kullanır.
 
 ### Dört diziliş, iki skin
@@ -134,6 +138,7 @@ ve rogue'ları atlar.
 | `/bu kim` | kimde ne var |
 | `/bu kilit` | düğmelerin yerini kilitler |
 | `/bu reset` | düğmeleri ilk yerine koyar |
+| `/bu minimap` | minimap düğmesini gösterir ya da gizler (üstüne Shift + sol tık da gizler) |
 | `/bu lang tr` · `/bu lang en` | dil |
 | `/bu rapor` | eklentinin ne gördüğü, hata bildirirken |
 | `/bu harf` | ş, ğ, ı harflerini olduğu gibi yazar (oyunun yazı tipinde yoklar, kutu görünebilirler) |

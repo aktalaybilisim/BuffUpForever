@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.1.7"
+ns.VERSION = "0.1.8"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -27,6 +27,8 @@ end
 function ns.secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) == true
 end
+
+ns.LOGO = "Interface\\AddOns\\BuffUpForever\\Media\\Logo"
 
 -- Each character's own settings (BuffUpForeverDB.chars["Name-Realm"]). lang, realLetters and the log are the
 -- account's (BuffUpForeverDB itself).
@@ -57,9 +59,12 @@ ns.DEFAULTS = {
 	groupScale = 1,     -- the group's buttons' size
 	track = {},         -- [buff key] = true / false; not set: on, unless the buff is a situational one (off)
 	bless = {},         -- [class] = a key of ns.BLESSINGS, "none" or "auto" (not set: auto)
+	share = true,       -- paladins of the group who have the addon agree who gives which blessing
+	assigned = {},      -- [class] = the blessing a leader gave you for it with PallyPower; it counts where bless is auto
 	pick = {},          -- [buff key] = the spell of a family you keep on (an armor, an aura, a demon): the one offered
 	items = {},         -- the food, elixirs and weapon oils you track, in your order: { id =, kind =, hand = }
 	itemAura = {},      -- [item ID] = the name of the buff it gave you, when it is not the name of its spell
+	itemImbues = {},    -- [item ID] = which of a weapon's two places it took, where its text told it wrong (true: the imbue's)
 	fedNames = {},      -- [buff name] = true: a food gave it in place of Well Fed
 	lasts = {},         -- [buff name] = its duration in seconds, as last seen on someone
 	places = {},        -- [bar] = { point, relativePoint, x, y } in UIParent's units ([bar .. "V"], "L", "N": its place
@@ -185,12 +190,13 @@ ns.CLASS_BUFFS = {
 -- A paladin's blessings: the blessing, its ranks, and its greater one, which goes on every member of the target's class
 -- (3 or more of a class miss it and a Symbol of Kings is in the bags). Its aura counts too.
 -- (WoW Forever has no Salvation, Light or Sanctuary: the window offers only the ones the game has.)
+-- talent: the talent that makes it stronger (its spell for each point; Classic Era only), better: by how much each point.
 ns.SYMBOL_OF_KINGS = 21177
 ns.BLESSINGS = {
-	might = { spell = 19740, short = "Might", camp = "power",
+	might = { spell = 19740, short = "Might", camp = "power", talent = { 20042, 20045, 20046, 20047, 20048 }, better = 0.04,
 		ranks = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, levels = { 4, 12, 22, 32, 42, 52, 60 },
 		points = { 14, 25, 40, 61, 83, 112, 133 }, group = { ranks = { 25782, 25916 }, levels = { 52, 60 } } },
-	wisdom = { spell = 19742, short = "Wisdom", camp = "mana",
+	wisdom = { spell = 19742, short = "Wisdom", camp = "mana", talent = { 20244, 20245 }, better = 0.1,
 		ranks = { 19742, 19850, 19852, 19853, 19854, 25290 }, levels = { 14, 24, 34, 44, 54, 60 },
 		points = { 12, 18, 24, 30, 36, 40 }, group = { ranks = { 25894, 25918 }, levels = { 54, 60 } } },
 	kings = { spell = 20217, short = "Kings", camp = "kings", ranks = { 20217 }, levels = { 20 }, points = { 10 },
@@ -201,6 +207,22 @@ ns.BLESSINGS = {
 		group = { ranks = { 25890 }, levels = { 60 } } },
 	sanctuary = { spell = 20911, short = "Sanctuary", ranks = { 20911, 20912, 20913, 20914 }, levels = { 30, 40, 50, 60 },
 		group = { ranks = { 25899 }, levels = { 60 } } },
+}
+-- (their order in the messages between paladins, as ns.CLASSES is: new ones only at the end)
+ns.BLESS_KEYS = { "might", "wisdom", "kings", "salvation", "light", "sanctuary" }
+-- PallyPower, the addon many paladins use: how its messages number the blessings and the classes. (Its ninth class is the
+-- shaman on WoW Forever and the pets on Classic Era.)
+ns.PALLY = { prefix = "PLPWR", keys = { "wisdom", "might", "kings", "salvation", "light", "sanctuary" },
+	classes = { "WARRIOR", "ROGUE", "PRIEST", "DRUID", "PALADIN", "HUNTER", "MAGE", "WARLOCK", "SHAMAN" } }
+-- What each class wants, the first ones first: one paladin gives the first, the next one the second... (Salvation never by
+-- itself for those who tank.)
+ns.BLESS_ORDER = {
+	WARRIOR = { "kings", "might", "light", "sanctuary" },
+	ROGUE = { "kings", "might", "salvation", "light", "sanctuary" },
+	PALADIN = { "kings", "wisdom", "might", "light", "sanctuary" },
+	DRUID = { "kings", "wisdom", "might", "light", "sanctuary" },
+	SHAMAN = { "kings", "wisdom", "might", "salvation", "light", "sanctuary" },
+	other = { "kings", "wisdom", "salvation", "light", "sanctuary" },
 }
 ns.BLESS_STEPS = { "auto", "might", "wisdom", "kings", "salvation", "light", "sanctuary", "none" }
 

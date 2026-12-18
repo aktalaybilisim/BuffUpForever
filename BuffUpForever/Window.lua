@@ -8,7 +8,7 @@ local Window = {}
 ns.Window = Window
 
 local Core, Parser, Buttons, T, L = ns.Core, ns.Parser, ns.Buttons, ns.T, ns.L
-local LOGO = "Interface\\AddOns\\BuffUpForever\\Media\\Logo"
+local LOGO = ns.LOGO
 local W, H = 610, 500
 local PAGE_W = W - 2 * 12 - 2 * 10
 local GOLD, WHITE, GREY = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.62, 0.62, 0.62 }
@@ -52,13 +52,17 @@ local function tooltip(f, title, ...)
 	f:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(T(type(title) == "function" and title() or title), 1, 0.82, 0)
-		for _, s in ipairs(lines) do GameTooltip:AddLine(T(s), 1, 1, 1, true) end
+		for _, s in ipairs(lines) do
+			if type(s) == "function" then s = s() end
+			if s then GameTooltip:AddLine(T(s), 1, 1, 1, true) end
+		end
 		GameTooltip:Show()
 	end)
 	f:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 local function changed()
+	Core.forgetPlan()
 	Buttons.queue()
 	Window.refresh()
 end
@@ -247,6 +251,28 @@ local function apartTip(b, list)
 		"It and " .. them .. " take each other's place. Tick one: the other goes off.")
 end
 
+-- What the group's paladins do about the blessings
+local function sharedWords()
+	local out, away, silent = {}, {}, {}
+	if not Core.sharing() then return "" end
+	local shares = {}
+	for _, p in ipairs(Core.sharers() or {}) do shares[p.key] = true end
+	for _, m in ipairs(Core.group()) do
+		if not m.me and m.class == "PALADIN" then
+			local on, pally = Core.sharing(m)
+			local list = shares[m.key] and out or on and away or silent
+			list[#list + 1] = Buttons.colored(m) .. (pally and " (PallyPower)" or "")
+		end
+	end
+	local s = #out > 0 and L("Paylaştıkların: ", "You share with: ") .. table.concat(out, ", ") .. ". " or ""
+	if #away > 0 then s = s .. L("Uzakta: ", "Too far away: ") .. table.concat(away, ", ") .. ". " end
+	if #silent > 0 then
+		s = s .. L("Paylaşmayanlar: ", "Not sharing: ") .. table.concat(silent, ", ")
+			.. L(" (attıklarına bakılır, aynısı verilmez).", " (what they give is seen, and not given twice).")
+	end
+	return s
+end
+
 local function buildBuffs(page)
 	heading(page, 4, -2, L("Kimin eksikleri çıksın", "Whose missing buffs show"))
 	settingCheck(page, 0, -18, "mine", L("Benim", "Mine"),
@@ -299,17 +325,36 @@ local function buildBuffs(page)
 			page.bless[class] = cycle(page, ((i - 1) % 3) * 186, y - 18 - math.floor((i - 1) / 3) * 25, 182, steps,
 				function() return db.bless[class] or "auto" end, function(v) db.bless[class] = v end,
 				function(v)
-					local bl = ns.BLESSINGS[v]
-					return className(class) .. ": " .. (bl and bl.short or (v == "none" and L("yok", "none") or L("otomatik", "auto")))
+					local bl, plan = ns.BLESSINGS[v], v ~= "none" and Core.blessPlan(class)
+					local s = className(class) .. ": " .. (bl and bl.short or (v == "none" and L("yok", "none") or L("otomatik", "auto")))
+					local yours = plan and plan[Core.group()[1].key]
+					if not plan and v == "auto" then plan, yours = Core.assigned(class), Core.assigned(class) end
+					if not plan or yours == v then return s end
+					return s .. " (" .. (yours and ns.BLESSINGS[yours].short or L("yok", "none")) .. ")" -- (what your share is)
 				end, className(class),
+				function() return Buttons.planLine(class) end,
+				function()
+					local a = (db.bless[class] or "auto") == "auto" and Core.assigned(class)
+					return a and L("PallyPower ile sana atanan: ", "Assigned to you with PallyPower: ") .. ns.BLESSINGS[a].short or nil
+				end,
 				L("Otomatik: biliyorsan Kings; yoksa warrior ve rogue'a Might, diğerlerine Wisdom. Başka bir paladin aynısını attıysa sıradaki.",
 					"Auto: Kings when you know it; else Might for warriors and rogues, Wisdom for the others. When another paladin gave the same one: the next."),
 				L("Tıkla: değiştir", "Click: change"))
 		end
-		y = y - 18 - 3 * 25 - 8
+		y = y - 18 - 3 * 25 - 6
+		page.share = settingCheck(page, 0, y, "share", L("Diğer paladinlerle paylaş", "Share with other paladins"),
+			L("Grupta Buff Up Forever kullanan paladinler kendiliğinden anlaşır: otomatik olanlarda her biri başka bir blessing verir. Elle seçtiğin sende kalır; ikiniz aynısını seçtiyse daha güçlü olanınki geçer. PallyPower kullananlara atanan onlarda kalır, sen eksik olanı verirsin; liderin sana atadığı, otomatik olan sınıflarda geçer.",
+				"Paladins of the group who use Buff Up Forever agree by themselves: where it says auto, each gives another blessing. What you choose stays yours; when two choose the same, the stronger one gives it. Those who use PallyPower keep what is assigned to them, and you give what is missing; what a leader assigns to you with it counts for the classes on auto."))
+		page.shared = hint(page, 4, y - 28, PAGE_W - 8, "")
 	end
 	page.status = hint(page, 4, y - 4, PAGE_W - 8, "")
+	if page.shared then -- (as many lines as the paladins need)
+		page.status:ClearAllPoints()
+		page.status:SetPoint("TOPLEFT", page.shared, "BOTTOMLEFT", 0, -8)
+	end
 	function page.refresh()
+		for _, b in pairs(page.bless) do b.refresh() end
+		if page.shared then page.shared:SetText(T(sharedWords())) end
 		page.status:SetText(T(Buttons.reason() or L("Bir düğmeyi Shift + sağ tıklarsan o buff'ı takip etmez; buradan geri açarsın.",
 			"Shift + right click a button and that buff is not tracked any more; turn it on again here.")))
 	end
@@ -409,6 +454,12 @@ local function buildItems(page)
 			if not it or dragged then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			if not pcall(GameTooltip.SetItemByID, GameTooltip, it.id) then GameTooltip:AddLine(Core.itemInfo(it.id) or "?") end
+			local first = Core.spareOf(self.index)
+			if first then
+				local name = Core.itemInfo(first) or "?"
+				GameTooltip:AddLine(T(L("Yedek: silahta " .. name .. " ile aynı yere sürülür, biri ötekini siler. O çantanda yokken sıra buna gelir.",
+					"Spare: it takes the same place on the weapon as " .. name .. ", one wipes the other. It comes when you have none of that.")), 1, 0.82, 0, true)
+			end
 			GameTooltip:AddLine(T(L("Sürükle: sırasını değiştir", "Drag: change its place")), 0.7, 0.7, 0.7)
 			GameTooltip:Show()
 		end)
@@ -1139,6 +1190,13 @@ local function buildGeneral(page)
 		OnAccept = function() ReloadUI() end,
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
+
+	if ns.MinimapButton then
+		heading(page, 4, -194, "Minimap")
+		page.minimap = check(page, 0, -210, L("Minimap düğmesini göster", "Show the minimap button"),
+			function() return ns.root.minimap ~= false end, ns.MinimapButton.show,
+			L("Tıkla: bu pencere. Sürükle: yerini değiştir. Shift + sol tık: gizle.", "Click it: this window. Drag: move it. Shift + left click: hide it."))
+	end
 end
 
 -- ---------------------------------------------------------------------------------------------

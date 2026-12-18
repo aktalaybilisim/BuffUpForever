@@ -188,6 +188,88 @@ case(P.shortKey(nil), "", "no key")
 -- letters
 case(ns.T("Sıradaki eksik buff'ı at, ŞĞİ çöü"), "Siradaki eksik buff'i at, SGI çöü", "letters the fonts lack")
 
+-- paladins: what they tell each other, and who gives what
+do
+	local keys, classes = ns.BLESS_KEYS, ns.CLASSES
+	local s = { id = "Player-4-0ABC", on = true, rank = { might = 7, wisdom = 6, kings = 1 }, extra = { might = 5 }, choice = { WARRIOR = "might", DRUID = "none" } }
+	local text = P.packShare(s, keys, classes, true)
+	case(text, "1:Player-4-0ABC:1:756010000000:1-------0:?", "a message")
+	local back, asks = P.readShare(text, keys, classes)
+	case(back.id == s.id and back.on and asks and back.rank.might == 7 and back.extra.might == 5 and back.rank.kings == 1 and back.rank.light == 0, true, "read again")
+	case(back.choice.WARRIOR .. " " .. back.choice.DRUID .. " " .. tostring(back.choice.MAGE), "might none nil", "with what they chose")
+	case(select(2, P.readShare(P.packShare(s, keys, classes), keys, classes)), false, "no question")
+	for _, t in ipairs({ "", "hello", "2:A-1:1:756010000000:1-------0:", "1:A-1:1:75:1-------0:", "1:A-1:1:756010000000:1:", "1:A-1:x:756010000000:1-------0:",
+		"1::1:756010000000:1-------0:" }) do
+		case(P.readShare(t, keys, classes), nil, "not a message: " .. t)
+	end
+	case(P.readShare(nil, keys, classes), nil, "nor is nothing")
+	case(P.readShare("1:A-1:1:7560100000009911:1-------0---:?more", keys, classes) ~= nil, true, "a newer version's longer one is read")
+
+	-- PallyPower's messages
+	local pk, pc = ns.PALLY.keys, ns.PALLY.classes
+	case(P.packPally(s, { WARRIOR = "might", MAGE = "wisdom", SHAMAN = "kings" }, pk, pc), "SELF 607510nnnnnn@2nnnnn1n3", "yours, as PallyPower writes it")
+	local era = {}
+	for i = 1, 8 do era[i] = pc[i] end
+	case(P.packPally(s, { WARRIOR = "might", SHAMAN = "kings" }, pk, era), "SELF 607510nnnnnn@2nnnnnnnn", "Classic Era: nothing for the ninth, the pets")
+	case(P.changePally("SELF 607510nnnnnn@2nnnnn1n3", { WARRIOR = "kings", ROGUE = "might", MAGE = false }, pk, pc), "SELF 607510nnnnnn@32nnnnnn3", "changed by a leader")
+	local r = P.readPally("SELF 6075101030nn@22133211n", pk, pc)
+	case(r.kind .. r.rank.wisdom .. r.rank.might .. r.extra.might .. r.rank.kings .. r.rank.salvation .. r.rank.light .. r.rank.sanctuary, "self6751130", "theirs: the ranks")
+	case(tostring(r.choice.WARRIOR) .. " " .. tostring(r.choice.PRIEST) .. " " .. tostring(r.choice.DRUID) .. " " .. tostring(r.choice.SHAMAN), "might wisdom kings false", "and what each class gets")
+	case(P.readPally("REQ", pk, pc).kind, "ask", "a question")
+	case(P.readPally("CLEAR SKIP", pk, pc).kind, "clear", "cleared")
+	r = P.readPally("ASSIGN Ali Veli 5 1", pk, pc)
+	case(r.name .. " " .. r.choice.PALADIN .. " " .. tostring(r.choice.MAGE), "Ali Veli wisdom nil", "one class")
+	case(P.readPally("ASSIGN Ali 1 0", pk, pc).choice.WARRIOR, false, "none for it")
+	r = P.readPally("PASSIGN Ali-Realm@22133211n", pk, pc)
+	case(r.name .. " " .. r.choice.ROGUE .. " " .. tostring(r.choice.SHAMAN), "Ali-Realm might false", "every class")
+	r = P.readPally("MASSIGN Ali Veli 3", pk, pc)
+	case(r.name .. " " .. r.choice.WARRIOR .. " " .. r.choice.SHAMAN, "Ali Veli kings kings", "one for all")
+	case(P.readPally("FREEASSIGN YES | SYMCOUNT 40 | COOLDOWNS:n:n:n:n", pk, pc).yes, true, "others may change theirs")
+	case(P.readPally("FREEASSIGN NO", pk, pc).yes, false, "or not")
+	for _, t in ipairs({ "", "SELF", "SELF 6070", "SELF 607010nnnnnn", "SELF @123", "ASSIGN Ali x 1", "ASSIGN Ali 1 7", "NASSIGN Ali 1 Can 3", "AASSIGN Ali 1", "ASELF nnnnnnnnnnnnnn@0", "PPLEADER Ali", "PASSIGN Ali" }) do
+		case(P.readPally(t, pk, pc), nil, "nothing of use: " .. t)
+	end
+	case(P.readPally(nil, pk, pc), nil, "nor is nothing")
+
+	local function plan(pals, order)
+		local out, got = {}, P.shareBlessings(pals, order)
+		for _, p in ipairs(pals) do out[#out + 1] = p.key .. "=" .. tostring(got[p.key]) end
+		return table.concat(out, " ")
+	end
+	local K, M, W = { kings = 1 }, { might = 100 }, { wisdom = 30 }
+	local function can(...)
+		local out = {}
+		for _, t in ipairs({ ... }) do for k, v in pairs(t) do out[k] = v end end
+		return out
+	end
+	local WAR, MAGE = { "kings", "might" }, { "kings", "wisdom" }
+	case(plan({ { key = "a", can = can(K, M) } }, WAR), "a=kings", "one paladin: the first wanted")
+	case(plan({ { key = "a", can = can(K, M) }, { key = "b", can = can(K, M) } }, WAR), "a=kings b=might", "two: one each")
+	case(plan({ { key = "a", can = can(K, M) }, { key = "b", can = M } }, WAR), "a=kings b=might", "only one knows Kings: theirs")
+	case(plan({ { key = "a", can = M }, { key = "b", can = can(K, M) } }, WAR), "a=might b=kings", "the same the other way round")
+	case(plan({ { key = "a", can = can(K, { might = 120 }) }, { key = "b", can = can(K, M) } }, WAR), "a=might b=kings", "the better Might gives Might")
+	case(plan({ { key = "a", can = can(K, M), pick = "kings" }, { key = "b", can = can(K, M) } }, WAR), "a=kings b=might", "chosen: theirs")
+	case(plan({ { key = "a", can = can(K, M) }, { key = "b", can = can(K, M), pick = "kings" } }, WAR), "a=might b=kings", "chosen by the other: the next one")
+	case(plan({ { key = "a", can = can(K, M), pick = "might" }, { key = "b", can = can(K, { might = 120 }), pick = "might" } }, WAR), "a=kings b=might", "both chose Might: the stronger")
+	case(plan({ { key = "a", can = can(K, M), pick = "might" }, { key = "b", can = can(K, M), pick = "might" } }, WAR), "a=might b=kings", "as strong: the first")
+	case(plan({ { key = "a", can = can(K, M, W) }, { key = "b", can = can(K, M, W) }, { key = "c", can = can(K, M, W) } }, MAGE), "a=kings b=wisdom c=nil", "more paladins than blessings")
+	case(plan({ { key = "a", can = {} }, { key = "b", can = can(K, M) } }, WAR), "a=nil b=kings", "one who knows none")
+	case(plan({ { key = "a", can = can(M, W), pick = "kings" }, { key = "b", can = can(K, M) } }, WAR), "a=might b=kings", "chose one they do not know: auto")
+	case(plan({ { key = "a", can = can(M, W) }, { key = "b", can = can(K, M) }, { key = "c", can = can(K, W) } }, { "kings", "might", "wisdom" }),
+		"a=might b=kings c=wisdom", "three, each what only they can")
+	case(plan({ { key = "a", can = can(K, M), pick = "wisdom" }, { key = "b", can = can(K, M, W), pick = "wisdom" } }, WAR), "a=kings b=wisdom", "chosen, though the class does not want it")
+	local LOW = { might = 14 }
+	case(plan({ { key = "a", can = LOW }, { key = "b", can = can(K, M, { light = 1 }) }, { key = "c", can = can(K, M, { light = 1 }) } }, { "kings", "might", "light" }),
+		"a=nil b=kings c=might", "a low level one's Might does not take the place of a strong one")
+	case(plan({ { key = "a", can = LOW }, { key = "b", can = can(K, M) } }, WAR), "a=might b=kings", "but counts when nobody else is left to give it")
+	case(plan({ { key = "a", can = can(K, { might = 120 }), pick = "might" }, { key = "b", can = M, pick = "might", fixed = true } }, WAR), "a=kings b=might", "fixed: theirs, though yours is stronger")
+	case(plan({ { key = "a", can = {}, pick = "kings", fixed = true }, { key = "b", can = can(K, M) }, { key = "c", can = {}, pick = "kings", fixed = true } }, WAR), "a=kings b=might c=kings", "two fixed on the same")
+	for class, order in pairs(ns.BLESS_ORDER) do
+		for _, k in ipairs(order) do case(ns.BLESSINGS[k] ~= nil, true, "wanted by " .. class .. ": " .. k) end
+	end
+	for _, k in ipairs(keys) do case(ns.BLESSINGS[k] ~= nil, true, "in the messages: " .. k) end
+end
+
 -- the tables: each rank has its level, its points (where given), each group rank its reagent
 local function whole(b, what)
 	if b.ranks then

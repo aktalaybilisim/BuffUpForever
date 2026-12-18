@@ -473,7 +473,32 @@ local function lasts(left)
 	return L("Bitmesine ", "Ends in ") .. Parser.fmtTime(left) .. L(" var", "")
 end
 
+-- "Ali: Kings, you: Might": what each paladin you share with gives that class. nil: you share with nobody.
+function Buttons.planLine(class)
+	local plan, out = Core.blessPlan(class), {}
+	for _, p in ipairs(plan and Core.sharers() or {}) do
+		local bl = ns.BLESSINGS[plan[p.key] or ""]
+		out[#out + 1] = colored(p.m) .. ": " .. (bl and bl.short or L("yok", "none"))
+	end
+	return #out > 0 and table.concat(out, ", ") or nil
+end
+
+-- The same for who a need is for, when they are all of one class
+local function sharedLine(need)
+	local m, class = need.unit and Core.memberOf(need.unit), nil
+	if m then class = m.class end
+	for _, en in ipairs(not m and need.entries or {}) do
+		if class and class ~= en.class then return end
+		class = en.class
+	end
+	local plan = class and Core.blessPlan(class)
+	if not plan or plan[Core.group()[1].key] ~= need.blessing then return end -- (yours is on them from another: you give theirs)
+	local s = Buttons.planLine(class)
+	if s then line(L("Paladinler: ", "Paladins: ") .. s) end
+end
+
 local function footer(need, bar)
+	if need.blessing then sharedLine(need) end
 	if need.blessing then line(L("Hangi sınıfa hangi blessing: /bu", "Which blessing for each class: /bu"), GREY) end
 	if need.kind == "water" then
 		line(L("Shift + sağ tık: su kendiliğinden çıkmasın", "Shift + right click: no water by itself"), GREY)

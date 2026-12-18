@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.1.7. Everything runs inside the game.
+Version 0.1.8. Everything runs inside the game.
 
 ## Features
 
@@ -57,6 +57,10 @@ Version 0.1.7. Everything runs inside the game.
   Fortitude, Gift of the Wild or a Greater Blessing is cast instead.
 - **Paladins**: a blessing for each class, chosen by itself or by you. A blessing another paladin already gave is left
   alone.
+- **More than one paladin**: those who have the addon agree by themselves, and each gives a class another blessing. Nobody
+  has to lead or set anything, and what you choose stays yours. It also works with paladins who use PallyPower: theirs
+  stays as assigned, you give what is missing, and their leader can assign you a blessing for a class (not for a single
+  player).
 - **Who has what**: alone, each of your buffs and items with the time left in a bar; in a group, a table with a bar
   for each buff of each player, and who misses what under it.
 
@@ -76,7 +80,8 @@ Version 0.1.7. Everything runs inside the game.
   first: the one key (when it uses your items too) has you drink, then it casts your buffs.
 - **The ones you choose**: click an elixir, a scroll, a poison, a weapon oil or a food in your bags, or drag it into the
   list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
-- **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon.
+- **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon. Two that would
+  wipe each other (two oils, two scrolls) are never both offered: the second waits until you have none of the first.
 - They show everywhere, not in cities and inns, or only in dungeons, as you like. The one key can use them too.
 
 ### Four layouts, two skins
@@ -139,6 +144,7 @@ game. After the first installation a full restart is needed; `/reload` is not en
 | `/bu who` | who has what |
 | `/bu lock` | locks the buttons' place |
 | `/bu reset` | puts the buttons back in their first place |
+| `/bu minimap` | shows or hides the minimap button (Shift + left click on it hides it too) |
 | `/bu lang tr` · `/bu lang en` | the language |
 | `/bu report` | what the addon sees, for a bug report |
 
