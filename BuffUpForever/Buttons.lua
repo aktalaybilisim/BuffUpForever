@@ -862,20 +862,46 @@ function Buttons.resetPlaces()
 	Buttons.place()
 end
 
--- Every character's places in layout `from`: copied to layout `to`, or moved there (nil: dropped).
-local function layoutPlaces(from, to, copy)
+-- A character's places in an Edit Mode layout, and the table they are in. nil: none.
+local function placesIn(c, layout)
+	local all = type(c) == "table" and type(c.places) == "table" and c.places.layouts
+	local of = type(all) == "table" and all[layout]
+	if type(of) == "table" then return of, all end
+end
+
+-- Every character's places in layout `from` go to layout `to` (nil: dropped).
+local function layoutPlaces(from, to)
 	if type(from) ~= "string" then return end
 	for _, c in pairs(ns.root.chars) do
-		local all = type(c) == "table" and type(c.places) == "table" and c.places.layouts
-		local of = type(all) == "table" and all[from]
-		if type(of) == "table" then
-			if copy then
-				local new = {}
-				for k, p in pairs(of) do new[k] = { p[1], p[2], p[3], p[4] } end
-				if to then all[to] = new end
-			else
-				all[from] = nil
-				if to then all[to] = of end
+		local of, all = placesIn(c, from)
+		if of then
+			all[from] = nil
+			if to then all[to] = of end
+		end
+	end
+end
+
+-- A layout was made: it starts with the places of the one it comes from (source), for every character, or for this one
+-- alone when the layout is its own. The library says which one only for a copy: "New Layout", and Save on the game's own
+-- Modern, come from the one in use. And it takes the last of the game's list for the new one, where the account's layouts
+-- stand before a character's: the new one is what the library's list, still the old one now, does not have. Places that
+-- are there already stay as they are.
+local function newLayout(source)
+	local from = source or layoutName()
+	if not from then return end
+	if from == LAYOUT_STYLE_MODERN then from = "Modern" elseif from == LAYOUT_STYLE_CLASSIC then from = "Classic" end -- (the library's names for them)
+	local old = {}
+	for _, l in ipairs(ns.LibEditMode.layoutCache or {}) do old[l.layoutName] = true end
+	for _, l in ipairs(C_EditMode.GetLayouts().layouts) do
+		if not old[l.layoutName] then
+			local own = l.layoutType == (Enum.EditModeLayoutType and Enum.EditModeLayoutType.Character or 2)
+			for _, c in pairs(own and { db } or ns.root.chars) do
+				local of, all = placesIn(c, from)
+				if of and all[l.layoutName] == nil then
+					local new = {}
+					for k, p in pairs(of) do new[k] = { p[1], p[2], p[3], p[4] } end
+					all[l.layoutName] = new
+				end
 			end
 		end
 	end
@@ -1053,12 +1079,14 @@ local function hookEditMode()
 	if lem and lem.RegisterCallback and EditModeManagerFrame then
 		local ok, err = pcall(function()
 			lem:RegisterCallback("layout", function() Buttons.place() end)
-			lem:RegisterCallback("create", function(name, _, source)
-				layoutPlaces(source, name, true)
-				Buttons.place()
-			end)
+			lem:RegisterCallback("create", function(_, _, source) newLayout(source) end)
 			lem:RegisterCallback("rename", function(old, new) layoutPlaces(old, new) end)
 			lem:RegisterCallback("delete", function(name) layoutPlaces(name, nil) end)
+			-- The library looks at the number of the layout in use only: a new one may take the number of the last one
+			EventRegistry:RegisterFrameEventAndCallback("EDIT_MODE_LAYOUTS_UPDATED", function() C_Timer.After(0, Buttons.place) end, Buttons)
+			-- A number typed in its X or Y box: the library would move the bar in a fight too, which the game blocks
+			local move = lem.internal.MoveParentToPoint
+			lem.internal.MoveParentToPoint = function(...) if not locked() then return move(...) end end
 		end)
 		if not ok then Core.report("Edit Mode", err) end
 	end
@@ -1698,6 +1726,7 @@ end
 
 -- In a fight nothing may move: a button whose buff is on its unit by now fades.
 local function dim()
+	Core.group() -- (who is in it now, if that changed)
 	local function one(b, unit)
 		local need = b.need
 		if not need or not b:IsShown() then return end

@@ -863,7 +863,7 @@ local function newGame(o)
 	G.layouts = { layouts = {} }
 	C_EditMode = { GetLayouts = function()
 		local l = {}
-		for i, x in ipairs(G.layouts.layouts) do l[i] = { layoutName = x.layoutName } end
+		for i, x in ipairs(G.layouts.layouts) do l[i] = { layoutName = x.layoutName, layoutType = x.layoutType } end
 		return { activeLayout = G.layouts.activeLayout, layouts = l }
 	end }
 	local Pool = {}

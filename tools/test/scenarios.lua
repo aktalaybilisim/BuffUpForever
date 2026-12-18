@@ -567,6 +567,14 @@ do
 	changed("party2")
 	is(party(2), "Blessing of Kings>party2", "Ali gave Might, yours to give: you give Ali's Kings")
 	expect(not tip(BuffUpForeverParty2_1):find("Ali: Kings", 1, true), "and the tooltip does not say Ali gives it")
+	wait(1) -- (what is known of the warrior is from before the change, and stays)
+	G.units.party1, G.units.party3 = G.units.party3, G.units.party1
+	fire("GROUP_ROSTER_UPDATE")
+	wait(1)
+	is(party(2), "Blessing of Kings>party2", "the group's order changes: it is still Ali's Might")
+	G.units.party1, G.units.party3 = G.units.party3, G.units.party1
+	fire("GROUP_ROSTER_UPDATE")
+	wait(1)
 	G.units.party2.auras = {}
 	give("party2", 25291, { by = "party3" })
 	changed("party2")
@@ -3070,4 +3078,297 @@ do
 		"who misses what, and whose ends soon (not a warrior's Intellect)")
 	SlashCmdList.BUFFUPFOREVER("")
 	clean("who, in a group")
+end
+
+print("-- Edit Mode: a new layout starts where the one it comes from has the bars")
+do
+	local ACCOUNT, OWN = 1, 2
+	-- as Blizzard's EditModeManager.lua does it: the account's layouts stand before a character's. source: of a copy only
+	local function makes(G, name, kind, source)
+		EditModeManagerFrame:ShowNewLayoutDialog(source)
+		local list, at = G.layouts.layouts, 1
+		while list[at] and list[at].layoutType <= kind do at = at + 1 end
+		table.insert(list, at, { layoutName = name, layoutType = kind })
+		EventRegistry:TriggerEvent("EditMode.SavedLayouts")
+		G.layouts.activeLayout = 1 + at -- (1: Modern)
+		EventRegistry:TriggerEvent("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts())
+		wait(0.5)
+	end
+	local function x() return BuffUpForeverBar._pt[4] * BuffUpForeverBar:GetScale() end
+	local function at(v) return { mine = { "CENTER", "CENTER", v, 50 } } end
+	local function game(layouts, active, mine, alt)
+		local ns, G = newGame({ class = "MAGE", known = MAGE, before = function(g) g.layouts = { layouts = layouts, activeLayout = active } end,
+			saved = { chars = { ["guid-Me"] = { places = { layouts = mine } }, ["guid-Alt"] = { places = { layouts = alt } } } } })
+		return ns, G, ns.db.places.layouts, BuffUpForeverDB.chars["guid-Alt"].places.layouts
+	end
+
+	local ns, G, me, alt = game({}, 1, { Modern = at(-300) }, { Modern = at(40) })
+	expect(x() == -300, "moved on Modern")
+	makes(G, "Mine", ACCOUNT)
+	expect(x() == -300 and me.Mine and me.Mine.mine[3] == -300, "New Layout, or Save on Modern: the bars stay where they are")
+	expect(alt.Mine and alt.Mine.mine[3] == 40, "your other characters' too")
+	me.Mine.mine[3] = -200
+	expect(me.Modern.mine[3] == -300, "a place of its own from then on")
+	makes(G, "Solo", OWN, G.layouts.layouts[1])
+	expect(me.Solo.mine[3] == -200 and alt.Solo == nil, "a copy for this character alone: nothing in the others' settings")
+
+	-- The new account layout goes before the character's own one, and gets the number of the one in use
+	ns, G, me, alt = game({ { layoutName = "All", layoutType = ACCOUNT }, { layoutName = "MyChar", layoutType = OWN } }, 3,
+		{ All = at(111), MyChar = at(-222) }, { All = at(7), Twin = at(8) })
+	expect(x() == -222, "a layout of this character")
+	makes(G, "Copy", ACCOUNT, { layoutName = "All" })
+	expect(me.MyChar.mine[3] == -222, "a copy of another layout: this one's places are not touched")
+	expect(me.Copy and me.Copy.mine[3] == 111 and alt.Copy.mine[3] == 7, "the new one has the copied one's")
+	expect(G.layouts.activeLayout == 3 and x() == 111, "and the bars go there, though it has the number of the last one")
+	makes(G, "Twin", ACCOUNT)
+	expect(me.Twin.mine[3] == 111 and alt.Twin.mine[3] == 8, "a name another character has places for: they stay")
+
+	LAYOUT_STYLE_MODERN = "Moderno"
+	ns, G, me = game({}, 1, { Modern = at(-300) }, {})
+	makes(G, "Mio", ACCOUNT, { layoutName = "Moderno" })
+	LAYOUT_STYLE_MODERN = nil
+	expect(me.Mio and me.Mio.mine[3] == -300, "a copy of Modern under its name in another language")
+	clean("a new layout")
+end
+
+print("-- Edit Mode: a number typed in its X box as a fight starts")
+do
+	local ns, G = newGame({ class = "MAGE", known = MAGE, before = function(g) g.layouts.activeLayout = 1 end })
+	local bar, lem = BuffUpForeverBar, ns.LibEditMode
+	G.geometry = true
+	EditModeManagerFrame:Show()
+	local coords = lem.internal.dialog.Coords
+	coords:Update(lem.frameSelections[bar]) -- (the bar is picked)
+	local edit = coords.XEditBox
+	local function types(v)
+		edit:SetText(v)
+		edit._OnEnterPressed(edit)
+	end
+	types("120")
+	local was = bar._pt[4]
+	expect(math.abs(was - 120) < 0.01, "typed: the bar goes there")
+	fight(true)
+	pcall(types, "300")
+	expect(#G.blocked == 0 and bar._pt and bar._pt[4] == was, "in a fight: the bar stays, and the game has nothing to block")
+	fight(false)
+	types("300")
+	expect(math.abs(bar._pt[4] - 300) < 0.01, "after it: it goes there")
+	clean("typed in a fight")
+end
+
+print("-- a class with nothing for others: the raid's buffs are not read for it")
+do
+	local function raid()
+		local list = {}
+		for i = 1, 39 do list[i] = { name = "P" .. i, class = i % 2 == 0 and "WARRIOR" or "PRIEST", sub = math.floor(i / 5) + 1 } end
+		return list
+	end
+	-- Classic Era: UnitBuff, counted for the others
+	local ns, G = newGame({ client = "classic", class = "ROGUE", raid = raid(), before = function(g)
+		local buff = UnitBuff
+		UnitBuff = function(u, i) if u ~= "player" then g.others = (g.others or 0) + 1 end return buff(u, i) end
+	end })
+	local looks, look = 0, ns.Core.look
+	ns.Core.look = function() looks = looks + 1 return look() end
+	for _ = 1, 12 do
+		for i = 2, 40 do
+			give("raid" .. i, 10938)
+			fire("UNIT_AURA", "raid" .. i, {})
+		end
+		wait(0.25)
+	end
+	expect((G.others or 0) == 0, "a rogue in a raid: nobody's buffs are read")
+	expect(looks <= 4, "nor looked again each time one of them changes")
+	SlashCmdList.BUFFUPFOREVER("kim")
+	local line = ns.Window.frame.pages[3].lines[2]
+	local function cells(l) local t = {} for _, c in ipairs(l.cells) do t[#t + 1] = c._text or "" end return table.concat(t, " ") end
+	expect(G.others > 39 and cells(line):find("59m", 1, true), "Who has what opened: it reads them itself")
+	SlashCmdList.BUFFUPFOREVER("kim")
+	clean("a rogue's raid")
+
+	-- WoW Forever hides them in a fight: two of the group are read each second, for the tab then
+	ns, G = newGame({ class = "ROGUE", raid = raid() })
+	for i = 2, 40 do give("raid" .. i, 10938) end
+	wait(25)
+	local reads = G.reads
+	wait(5)
+	expect(G.reads == reads, "nothing changed: nothing is read")
+	for i = 2, 40 do fire("UNIT_AURA", "raid" .. i, {}) end
+	wait(1)
+	expect(G.reads - reads <= 8 and G.reads > reads, "they all changed: a few at a time")
+	fight(true)
+	SlashCmdList.BUFFUPFOREVER("kim")
+	line = ns.Window.frame.pages[3].lines[9]
+	expect(line.name._text:find("P8", 1, true) and cells(line):find("5%dm"), "the tab in a fight: the last ones seen")
+	fight(false)
+	SlashCmdList.BUFFUPFOREVER("kim")
+	clean("a rogue's raid on WoW Forever")
+
+	-- A warlock asks for the others' buffs only to find the own Soulstone
+	ns, G = newGame({ class = "WARLOCK", known = { 706, 688, 693, 20752, 20755 }, party = { { name = "Ali", class = "PRIEST" } }, bags = { { 6265, 3 } } })
+	give("player", 706)
+	G.units.pet = { name = "Pet", auras = {} }
+	give("party1", 20763)
+	changed("player")
+	changed("party1")
+	is(mine(), "", "your Soulstone is on someone: no new one")
+	take("party1")
+	fire("UNIT_AURA", "party1", {})
+	wait(1.5)
+	expect(mine():find("Create Soulstone"), "used up: make one")
+	ns.db.track.breath = true
+	G.known[5697] = true
+	fire("SPELLS_CHANGED")
+	wait(1)
+	is(party(1), "Unending Breath>party1", "a buff for others ticked: theirs show")
+	give("party1", 5697)
+	fire("UNIT_AURA", "party1", {})
+	wait(0.5)
+	is(party(1), "", "and are looked at as they change")
+	clean("a warlock's group")
+end
+
+print("-- the group changes: read again once, and only who is new")
+do
+	local list = {}
+	for i = 1, 39 do list[i] = { name = "P" .. i, class = "PRIEST", sub = math.floor(i / 5) + 1 } end
+	local ns, G = newGame({ class = "MAGE", known = MAGE, raid = list, before = function(g)
+		local guid = UnitGUID
+		UnitGUID = function(u) g.guids = (g.guids or 0) + 1 return guid(u) end
+	end })
+	for _, id in ipairs({ 10157, 7302 }) do give("player", id) end
+	for i = 2, 40 do
+		give("raid" .. i, 10157)
+		fire("UNIT_AURA", "raid" .. i, {})
+	end
+	changed("player")
+	wait(1)
+	is(group(), "", "everyone has it")
+	local guids, reads = G.guids, G.reads
+	for i = 2, 40 do fire("UNIT_NAME_UPDATE", "raid" .. i) end
+	fire("GROUP_ROSTER_UPDATE")
+	wait(1)
+	expect(G.guids - guids <= 45, "40 events in a row: one reading of the group")
+	expect(G.reads == reads, "nobody is new: no buffs are read again")
+	-- raid40 leaves; someone new comes in their place
+	local gone = G.units.raid40
+	G.units.raid40 = { name = "New", class = "PRIEST", sub = 8, auras = {}, level = 60 }
+	fire("GROUP_ROSTER_UPDATE")
+	wait(1)
+	is(group(), "Arcane Intellect>raid40", "someone new: their buffs are read")
+	expect(G.reads - reads <= 4, "theirs alone")
+	-- back a moment later, and the buff ran out meanwhile
+	gone.auras = {}
+	give("raid40", 10157)
+	G.units.raid40 = gone
+	fire("GROUP_ROSTER_UPDATE")
+	wait(1)
+	expect(group() == "Arcane Intellect>raid40" and tip(BuffUpForeverGroup1):find("P39"), "back in the group: what was seen of them is old")
+	-- two change places, and a buff runs out before the group is read again
+	give("raid40", 10157)
+	changed("raid40")
+	is(group(), "", "everyone has it again")
+	G.units.raid5, G.units.raid6 = G.units.raid6, G.units.raid5
+	fire("GROUP_ROSTER_UPDATE")
+	take("raid5")
+	fire("UNIT_AURA", "raid5", {})
+	wait(1)
+	expect(group() == "Arcane Intellect>raid5" and tip(BuffUpForeverGroup1):find("P5", 1, true), "a change that comes with it counts for who is there now")
+	give("raid5", 10157)
+	changed("raid5")
+	-- they change back, and the game tells of the buff first
+	is(group(), "", "everyone has it once more")
+	G.units.raid5, G.units.raid6 = G.units.raid6, G.units.raid5
+	take("raid5")
+	fire("UNIT_AURA", "raid5", {})
+	fire("GROUP_ROSTER_UPDATE")
+	wait(1)
+	expect(group() == "Arcane Intellect>raid5" and tip(BuffUpForeverGroup1):find("P4", 1, true), "a change told just before it counts for who is there now")
+	give("raid5", 10157)
+	changed("raid5")
+	-- once more, with a look between the two: it reads one player in the other's name
+	is(group(), "", "everyone has it, the fourth time")
+	G.units.raid5, G.units.raid6 = G.units.raid6, G.units.raid5
+	take("raid5")
+	fire("UNIT_AURA", "raid5", {})
+	wait(0.3)
+	is(group(), "Arcane Intellect>raid5", "a look before the game tells of the group")
+	fire("GROUP_ROSTER_UPDATE")
+	wait(1)
+	local names = tip(BuffUpForeverGroup1)
+	expect(names:find("P5", 1, true) and not names:find("P4", 1, true), "both are read again: P5 misses it, P4 has it")
+	give("raid5", 10157)
+	changed("raid5")
+	G.units.raid5.off = true
+	fire("UNIT_CONNECTION", "raid5", false)
+	wait(1)
+	G.units.raid5.off, G.units.raid5.auras = nil, {}
+	fire("UNIT_CONNECTION", "raid5", true)
+	wait(1)
+	is(group(), "Arcane Intellect>raid5", "online again: their buffs are read")
+	clean("the group changes")
+
+	-- those who left are forgotten
+	local function known(i) return ns.Core.auras({ key = "guid-P" .. i, unit = "nobody" }) end
+	expect(known(20), "one of the group")
+	G.units.raid21.off = true
+	for i = 22, 40 do G.units["raid" .. i] = nil end
+	fire("GROUP_ROSTER_UPDATE")
+	wait(5)
+	expect(known(30), "they left: kept for a moment (a loading screen)")
+	wait(30)
+	expect(not known(30) and not known(39), "half a minute later: forgotten")
+	expect(known(5) and known(20), "those who are here stay, offline too")
+	clean("they left")
+end
+
+print("-- how long a buff lasts is kept only for what you cast")
+do
+	local ns, G = newGame({ class = "MAGE", known = MAGE, party = { { name = "Ali", class = "PRIEST" } }, bags = { { 13452, 1 } },
+		saved = { chars = { ["guid-Me"] = { items = { { id = 13452, kind = "elixir" } },
+			lasts = { ["Arcane Intellect"] = 3000, ["Arcane Brilliance"] = 3601, ["Elixir of the Mongoose"] = 3602, ["Inner Fire"] = 600, ["Some Trinket"] = 90 } } } } })
+	wait(10)
+	local l = ns.db.lasts
+	expect(l["Inner Fire"] == nil and l["Some Trinket"] == nil, "others' from before: dropped")
+	expect(l["Arcane Intellect"] == 3000 and l["Arcane Brilliance"] == 3601 and l["Elixir of the Mongoose"] == 3602, "your class's and your elixirs': kept")
+	give("party1", 588, { by = "party1" })
+	give("party1", 10938, { by = "party1" })
+	give("party1", 10157)
+	changed("party1")
+	expect(l["Inner Fire"] == nil and l["Power Word: Fortitude"] == nil, "what others cast is not kept")
+	expect(l["Arcane Intellect"] == 3600, "what you cast is")
+	-- the game has not loaded the elixir yet
+	ns, G = newGame({ class = "MAGE", known = MAGE, saved = { chars = { ["guid-Me"] = { items = { { id = 999, kind = "elixir" } }, lasts = { ["Unknown Draught"] = 1200 } } } },
+		before = function()
+			local spell = C_Item.GetItemSpell
+			C_Item.GetItemSpell = function(id) if id ~= 999 then return spell(id) end end
+			local info = C_TooltipInfo.GetItemByID
+			C_TooltipInfo.GetItemByID = function(id) if id ~= 999 then return info(id) end end
+		end })
+	wait(10)
+	expect(ns.db.lasts["Unknown Draught"] == 1200, "an elixir whose spell is not known yet: nothing is dropped")
+	clean("how long")
+end
+
+print("-- Who has what asks once what Well Fed is called")
+do
+	local list = {}
+	for i = 1, 39 do list[i] = { name = "P" .. i, class = "PRIEST", sub = math.floor(i / 5) + 1 } end
+	local ns, G = newGame({ class = "MAGE", known = MAGE, raid = list, before = function(g)
+		local name = C_Spell.GetSpellName
+		C_Spell.GetSpellName = function(id) if id == 19705 then g.fed = (g.fed or 0) + 1 end return name(id) end
+	end })
+	for i = 2, 40 do
+		for _, id in ipairs({ 10157, 10938, 588 }) do give("raid" .. i, id) end
+		fire("UNIT_AURA", "raid" .. i, {})
+	end
+	SlashCmdList.BUFFUPFOREVER("kim")
+	local fed = G.fed
+	wait(3)
+	expect(G.fed - fed <= 1, "not for each buff of the raid")
+	fire("SPELLS_CHANGED")
+	wait(2)
+	expect(G.fed - fed >= 1 and G.fed - fed <= 2, "again when your spells change")
+	SlashCmdList.BUFFUPFOREVER("kim")
+	clean("Well Fed's name")
 end

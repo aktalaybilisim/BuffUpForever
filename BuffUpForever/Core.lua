@@ -283,8 +283,10 @@ function Core.itemText(id)
 	return table.concat(out, "\n"):lower()
 end
 
+local fedName -- (asked for once: Who has what compares it with every buff of the whole raid)
 function Core.wellFedName()
-	return Core.spellName(ns.WELL_FED_SPELL) or "Well Fed"
+	fedName = fedName or Core.spellName(ns.WELL_FED_SPELL)
+	return fedName or "Well Fed"
 end
 
 -- "food", "elixir", "weapon" or nil (nothing you would keep up): see Parser.itemKind. Second: it imbues (a poison, a
@@ -656,12 +658,22 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- You and your group
 
-local roster -- a list of { unit, key (its GUID), class, sub (its raid group), name }; you first
+local roster -- a list of { unit, key (its GUID), class, sub (its raid group), name }; you first. nil: to be read again
 local incomplete -- the game has not told someone's class yet: asked again at the next look
 local byUnit = {}
+local stale = {}   -- [member's key] = true: something changed on them since their buffs were read
+local touched = {} -- [unit] = time: something changed on them just now, or while the group is to be read again
 
 local plans -- which paladin gives each class what (Core.blessPlan), made again after a change
-function Core.forgetGroup() roster, plans = nil, nil end
+-- The group changed. It is read again by whoever asks for it next, the next look at the latest: as a raid forms the game
+-- tells of it many times in a row. What changed on a unit a moment before may be on who has that unit now.
+function Core.forgetGroup()
+	if roster then
+		local now = GetTime()
+		for unit, at in pairs(touched) do if now - at > 0.5 then touched[unit] = nil end end
+	end
+	roster, plans = nil, nil
+end
 
 function Core.inRaid() return yes(ask(IsInRaid)) end
 
@@ -673,6 +685,11 @@ end
 
 function Core.group()
 	if roster then return roster end
+	local had = {}
+	for unit, m in pairs(byUnit) do
+		had[m.key] = true
+		if touched[unit] then stale[m.key] = true end -- (they may have been read from a unit that was someone else by then)
+	end
 	roster, byUnit = { member("player") }, {}
 	incomplete = false
 	if Core.inRaid() then
@@ -701,6 +718,11 @@ function Core.group()
 		byUnit[m.unit] = m
 		if not m.class then incomplete = true end
 	end
+	-- The others' buffs need no new reading. Someone new may have been here before: what was seen of them is old.
+	for unit, m in pairs(byUnit) do
+		if touched[unit] or not had[m.key] or m.key == m.unit then stale[m.key] = true end
+	end
+	touched = {}
 	return roster
 end
 
@@ -750,7 +772,6 @@ end
 
 local seen = {}    -- [member's key] = { name = { [buff name] = aura }, id = { [spell ID] = aura }, list = { auras } };
                    -- sure: you died, all was gone then; partial: only your own casts are in it
-local stale = {}   -- [member's key] = true: something changed on them
 local away = {}    -- [member's key] = true: too far for the game to know their buffs (another zone)
 local recent = {}  -- [member's key] = { [buff name] = time }: you cast it on them just now, its aura is on the way
 local blocked = {} -- [member's key .. "|" .. buff] = time: the game refused it (a stronger one is on them)
@@ -769,6 +790,8 @@ end
 
 local function readAuras(unit)
 	local s = { name = {}, id = {}, list = {} }
+	local shares = Core.playerClass() == "PALADIN" -- (only they ask whose it is)
+	local function key(src) return shares and src and (byUnit[src] and byUnit[src].key or ask(UnitGUID, src)) or nil end
 	for i = 1, 60 do
 		local e
 		if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
@@ -779,11 +802,12 @@ local function readAuras(unit)
 			if whole or secret(a.name) then
 				if Core.hidden() then return nil end -- (else only this one is hidden: passed over)
 			else
-				-- by whom: "player", another unit, or nil when they are not around (isFromPlayerOrPlayerPet says any player)
+				-- by whom: "player", another unit, or nil when they are not around (isFromPlayerOrPlayerPet says any player).
+				-- Kept as their key: the unit is someone else once the group changes.
 				local src = a.sourceUnit
 				e = { name = a.name, id = not secret(a.spellId) and a.spellId or nil, icon = not secret(a.icon) and a.icon or nil,
 					exp = not secret(a.expirationTime) and a.expirationTime or 0, dur = not secret(a.duration) and a.duration or 0,
-					mine = secret(src) or src == "player", by = not secret(src) and src or nil }
+					mine = secret(src) or src == "player", by = not secret(src) and key(src) or nil }
 				local p = a.points
 				if type(p) == "table" and not secret(p) and not secret(p[1]) then e.points = p[1] end
 			end
@@ -791,7 +815,7 @@ local function readAuras(unit)
 			local ok, n, icon, _, _, dur, exp, src, _, _, id = pcall(UnitBuff, unit, i)
 			if not ok or secret(n) then return nil end
 			if n == nil then break end
-			e = { name = n, id = id, icon = icon, exp = exp or 0, dur = dur or 0, mine = src == "player", by = src }
+			e = { name = n, id = id, icon = icon, exp = exp or 0, dur = dur or 0, mine = src == "player", by = key(src) }
 		else
 			return nil
 		end
@@ -820,14 +844,18 @@ function Core.auras(m)
 	if not fresh then return s end
 	seen[m.key], stale[m.key] = fresh, nil
 	for n, e in pairs(fresh.name) do
-		if type(e.dur) == "number" and e.dur >= 60 then db.lasts[n] = e.dur end
+		if e.mine and type(e.dur) == "number" and e.dur >= 60 then db.lasts[n] = e.dur end -- (for noteOn)
 	end
 	return fresh
 end
 
+-- Something changed on a unit. Is it you or one of your group?
 function Core.changed(unit)
 	local m = byUnit[unit]
-	if m then stale[m.key] = true end
+	if roster and not m then return false end
+	touched[unit] = GetTime() -- (the unit may be someone else by now)
+	if roster then stale[m.key] = true end
+	return true
 end
 
 function Core.forgetAuras()
@@ -893,6 +921,21 @@ local function noteOn(m, name, id)
 		s.name[name] = e
 		if id then s.id[id] = e end
 	end
+end
+
+-- 0.1.8 and before kept how long every buff on anyone lasts. noteOn asks only for your class's buffs and what you track.
+-- While the game does not tell yet what one of those does, nothing is dropped.
+local function cleanLasts()
+	local keep = {}
+	for _, b in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do
+		for n in pairs(b.blessing and blessingNames() or buffNames(b)) do keep[n] = true end
+	end
+	for _, it in ipairs(db.items) do
+		local spell = Core.itemSpell(it.id)
+		if not spell then return end
+		keep[spell] = true
+	end
+	for n in pairs(db.lasts) do if not keep[n] then db.lasts[n] = nil end end
 end
 
 -- You died: your buffs are gone (the game may be hiding that).
@@ -1339,8 +1382,8 @@ local function shareLines(add)
 	end
 end
 
--- Those who left or went offline are forgotten: they may come back with other talents, or without the addon. Half a minute
--- later: on a loading screen the group is not all there for a moment.
+-- Those who left are forgotten, with their buffs. And what a paladin told who left or went offline: they may come back with
+-- other talents, or without the addon. Half a minute later: on a loading screen the group is not all there for a moment.
 local pruning
 local function prune()
 	if pruning or not C_Timer then return end
@@ -1351,6 +1394,9 @@ local function prune()
 		for _, m in ipairs(Core.group()) do here[m.key] = ask(UnitIsConnected, m.unit) ~= false end
 		for _, t in ipairs({ heard, toldTo, pally.rows }) do
 			for key in pairs(t) do if not here[key] then t[key] = nil end end
+		end
+		for _, t in ipairs({ seen, stale, away, recent, behind }) do
+			for key in pairs(t) do if here[key] == nil then t[key] = nil end end
 		end
 		if not Core.inRaid() and not yes(ask(IsInGroup)) then forgetPally() end -- (you left while you were offline)
 	end)
@@ -1373,8 +1419,7 @@ function Core.blessingFor(m)
 		if not kind then break end
 		if free(kind) then return kind end
 		local e = Core.find(m, blessingNames(kind))
-		local by = e and e.by and ask(UnitGUID, e.by)
-		kind = by and plan[by] or nil
+		kind = e and e.by and plan[e.by] or nil
 	end
 	if plan and yours ~= v or v == "salvation" and m.tank then v = "auto" end
 	if v ~= "auto" and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) then return free(v) and v or nil end
@@ -1751,18 +1796,42 @@ function Core.quiet()
 	return nil
 end
 
+-- Does a buff you track go on others, and do theirs show? As of the last look. If not, nobody's buffs are read for it but
+-- yours: a rogue has no use for a raid's. The Who has what tab reads them itself while it is open. On WoW Forever it has
+-- only the last ones seen in a fight, so two of the group are read each second there.
+local theirs = false
+local turn, turnAt = 0, 0
+local function readSome()
+	if theirs or not Core.isForever() or GetTime() < turnAt or Core.hidden() then return end
+	turnAt = GetTime() + 1
+	local all, some = Core.group(), 2
+	for _ = 2, #all do
+		turn = turn % (#all - 1) + 1
+		local m = all[turn + 1]
+		local had = seen[m.key]
+		if Core.auras(m) ~= had then some = some - 1 end -- (nothing changed on them: not read)
+		if some == 0 then return end
+	end
+end
+
 -- Everything missing now: { mine = { needs }, others = { needs }, hidden = the game hides the auras, quiet = why
 -- nothing shows }. others: each need with its entries, never you. Out of a fight.
 function Core.look()
 	local out = { mine = {}, others = {} }
 	if incomplete then Core.forgetGroup() end
+	Core.group()
 	checkShare()
 	checkPally()
+	readSome()
 	out.quiet = Core.quiet()
 	if out.quiet then return out end
-	local members, me = {}, Core.group()[1]
+	local members, me, buffs = {}, Core.group()[1], Core.classBuffs()
+	theirs = false
+	if (db.party and not Core.inRaid()) or (db.raid and Core.inRaid()) then
+		for _, b in ipairs(buffs) do theirs = theirs or (b.party and Core.wanted(b)) or false end
+	end
 	for _, m in ipairs(Core.group()) do
-		if m.me or ((db.party and not Core.inRaid()) or (db.raid and Core.inRaid())) then
+		if m.me or theirs then
 			Core.auras(m)
 			if buffable(m) and Core.visible(m) then members[#members + 1] = m end
 		end
@@ -1771,7 +1840,7 @@ function Core.look()
 	out.hidden = hidden
 	out.eating, out.eats, out.drinks = Core.eating(me)
 	local needs = {}
-	for _, b in ipairs(Core.classBuffs()) do
+	for _, b in ipairs(buffs) do
 		if Core.wanted(b) then
 			if b.blessing then
 				blessingNeeds(b, members, hidden, needs)
@@ -2113,7 +2182,7 @@ end
 
 local function learned()
 	knows, tops, names = {}, {}, {}
-	fedIcon, dear = nil, nil
+	fedIcon, fedName, dear = nil, nil, nil
 	ns.Buttons.queue()
 end
 
@@ -2153,21 +2222,18 @@ local function start()
 	ns.Buttons.build(db)
 	if ns.MinimapButton then -- (a new file: not there until the game is started again)
 		ns.Print = Print
-		ns.MinimapButton.build({ name = "BuffUpForeverMinimapButton", title = "Buff Up Forever", icon = ns.LOGO, db = root, angle = 265,
+		ns.MinimapButton.build({ name = "BuffUpForeverMinimapButton", title = "Buff Up Forever", icon = ns.LOGO, db = root, angle = 352,
 			slash = "/bu minimap", open = function() ns.Window.toggle() end, changed = function() ns.Window.refresh() end })
 	end
 
 	local queue = ns.Buttons.queue
 	on("UNIT_AURA", function(unit)
-		if secret(unit) or type(unit) ~= "string" or byUnit[unit] == nil then return end -- (only you and your group)
-		Core.changed(unit)
+		if secret(unit) or type(unit) ~= "string" or not Core.changed(unit) then return end
 		if unit == "player" then taste() end
-		queue(unit == "player")
+		if unit == "player" or theirs then queue(unit == "player") end
 	end)
 	local function regroup()
 		Core.forgetGroup()
-		Core.group()
-		Core.forgetAuras()
 		prune()
 		queue()
 	end
@@ -2183,11 +2249,13 @@ local function start()
 	on("GROUP_ROSTER_UPDATE", regroup)
 	on("PLAYER_ENTERING_WORLD", function()
 		blocked = {}
+		Core.forgetAuras() -- (what changed behind the loading screen)
 		regroup()
 	end)
 	on("UNIT_NAME_UPDATE", function(unit) if not secret(unit) and byUnit[unit] then regroup() end end)
 	on("UNIT_CONNECTION", function(unit, online)
-		local m = not secret(unit) and byUnit[unit]
+		local m = not secret(unit) and Core.memberOf(unit)
+		if m then Core.changed(unit) end -- (what they had may have run out while they were away)
 		if m and online == false then heard[m.key], toldTo[m.key], pally.rows[m.key], plans = nil, nil, nil, nil end
 		if m and online and m.class == "PALADIN" and C_Timer then
 			C_Timer.After(20, function() askPally(true) end) -- (once they are in the game)
@@ -2260,7 +2328,10 @@ local function start()
 	on("ADDON_ACTION_FORBIDDEN", function(...) blocked("forbidden", ...) end)
 	Core.group()
 	queue()
-	if C_Timer then C_Timer.After(8, docksToo) end
+	if C_Timer then
+		C_Timer.After(8, docksToo)
+		C_Timer.After(8, cleanLasts) -- (the game loads the items' spells in the meantime)
+	end
 end
 on("PLAYER_LOGIN", start)
 

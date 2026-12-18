@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.9
+
+- The minimap button starts at the minimap's right, between the mail icon and the zoom buttons: on Classic Era it covered the
+  clock. If you have dragged it, it stays where you put it.
+- Edit Mode: a new layout starts with the buttons where they are. With New Layout, or Save on the game's own Modern layout,
+  they went back to their first place.
+- Edit Mode: a copy of a layout gets that layout's places. With a layout of this character's own in the list, a copy for the
+  whole account could change where the buttons are in that one.
+- Edit Mode: a number typed in the X or Y box during a fight does nothing. The game blocked that, and could say so in a
+  message.
+- Less work in a raid. Classes with nothing to give others no longer read the whole raid's buffs, only while the Who has
+  what tab is open (on WoW Forever two players a second, as the game hides buffs in a fight and the tab shows the last ones
+  seen). As a raid forms the group is read once, not for every event, and only the buffs of those who are new.
+- Players who left your group are forgotten half a minute later. Their buffs were kept until you logged out.
+- The settings file no longer keeps how long other people's buffs last. What it has of them is cleared as you log in.
+
 ## 0.1.8
 
 - Paladins of a group who have the addon agree on the blessings by themselves: where a class is on auto, each gives it
