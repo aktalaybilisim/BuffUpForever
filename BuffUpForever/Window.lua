@@ -135,36 +135,74 @@ local function tile(parent, x, y, word, get, set)
 	return b
 end
 
--- A layout small on its tile: your portrait and buttons by it, a list's with the game's bars. { x from the middle, y from
--- the top, w, h }
-local STRIP = true
-local SKETCH = {
-	row = { me = { 0, 5 }, { -16, 27, 7, 7 }, { -8, 27, 7, 7 }, { 0, 27, 7, 7 }, { 8, 27, 7, 7 } },
-	column = { me = { 12, 9 }, { -14, 4, 7, 7 }, { -14, 12, 7, 7 }, { -14, 20, 7, 7 }, { -14, 28, 7, 7 } },
-	list = { me = { 26, 10 }, { -30, 5, 6, 6 }, { -30, 13, 6, 6 }, { -30, 21, 6, 6 }, { -30, 29, 6, 6 },
-		{ -22, 6, 30, 4, STRIP }, { -22, 14, 30, 4, STRIP }, { -22, 22, 30, 4, STRIP }, { -22, 30, 30, 4, STRIP } },
-	next = { me = { 0, 3 }, { -7, 23, 14, 14 }, { 9, 32, 5, 5 }, { 16, 32, 5, 5 }, { 23, 32, 5, 5 } },
-}
-local function sketch(b, way, icon)
+-- A layout small on its tile, the way its buttons stand on the screen: the icons of the buffs that row shows (4 side by
+-- side, 3 one under another), a list's with the game's bars. As big as the 37 px above the tile's word let them be.
+local function sketch(b, way, icons)
+	local n = math.min(#icons, (way == "column" or way == "list") and 3 or 4)
+	b.pics = {}
 	local function box(x, y, w, h, file)
 		local t = b:CreateTexture(nil, "ARTWORK")
-		if file then t:SetTexture(file) end
+		t:SetTexture(file)
 		t:SetPoint("TOPLEFT", b, "TOP", x, -y)
 		t:SetSize(w, h)
 		return t
 	end
-	local s = SKETCH[way]
-	b.me = box(s.me[1] - 10, s.me[2], 20, 20)
-	local function me() if SetPortraitTexture then SetPortraitTexture(b.me, "player") end end
-	b:HookScript("OnShow", me)
-	me()
-	for _, p in ipairs(s) do
-		if p[5] == STRIP then
-			box(p[1], p[2], p[3], p[4], "Interface\\TargetingFrame\\UI-StatusBar"):SetVertexColor(0.6, 0.5, 0.36)
-		else
-			box(p[1], p[2], p[3], p[4], icon):SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	local function icon(i, x, y, s)
+		local t = box(x, y, s, s, icons[i])
+		t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		b.pics[i] = t
+	end
+	if way == "row" then
+		local w = n * 21 - 3
+		for i = 1, n do icon(i, -w / 2 + (i - 1) * 21, 13, 18) end
+	elseif way == "column" or way == "list" then
+		local top = 4 + (37 - (n * 13 - 2)) / 2
+		for i = 1, n do
+			if way == "column" then
+				icon(i, -5.5, top + (i - 1) * 13, 11)
+			else
+				icon(i, -31, top + (i - 1) * 13, 11)
+				box(-17, top + (i - 1) * 13 + 1, 48, 9, "Interface\\TargetingFrame\\UI-StatusBar"):SetVertexColor(0.6, 0.5, 0.36)
+			end
+		end
+	else -- the next one big, the rest small beside it, their bottoms in line
+		local w = 26 + (n > 1 and (n - 1) * 13 + 1 or 0)
+		icon(1, -w / 2, 9, 26)
+		for i = 2, n do icon(i, -w / 2 + 29 + (i - 2) * 13, 24, 11) end
+	end
+end
+
+-- The icons a row of the layouts shows: the buffs you track before the others, the ones you know before those you do
+-- not, one of each (one of those that take each other's place). Mine: all of yours and food; the group's: those you give
+-- others, and their group version.
+local function layoutIcons(group)
+	local out, seen, apart = {}, {}, {}
+	local function add(id)
+		local t = id and Core.spellIcon(id)
+		if t and not seen[t] then
+			seen[t] = true
+			out[#out + 1] = t
 		end
 	end
+	for pass = 1, 3 do
+		for _, b in ipairs(Core.classBuffs(true)) do
+			local known = b.blessing or Core.buffSpell(b) ~= nil
+			local now = pass == 1 and known and Core.wanted(b) or pass == 2 and known and not Core.wanted(b) or pass == 3 and not known
+			if now and (b.party or not group) and not (b.apart and apart[b.apart]) then
+				if b.apart then apart[b.apart] = true end
+				if b.blessing then
+					for _, k in ipairs({ "kings", "might", "wisdom" }) do add(ns.BLESSINGS[k].spell) end
+				else
+					add(Core.buffSpell(b) or b.spell or (b.prefer or b.family or {})[1] or b.carry and b.carry[1][1])
+					if group and b.group then add(b.group.ranks[1]) end
+				end
+			end
+		end
+	end
+	if not group then add(ns.WELL_FED_SPELL) end
+	if #out == 0 and group then return layoutIcons(false) end
+	if #out == 0 then out[1] = "Interface\\Icons\\INV_Misc_QuestionMark" end
+	return out
 end
 
 local function button(parent, x, y, w, label, onClick)
@@ -200,6 +238,15 @@ end
 
 local FAMILY_TIP = { "Hangisi: en son kullandığın. Başkasını bir kez atman yeter.", "Which one: the one you used last. To change it, cast another one once." }
 
+-- "Amplify Magic takes its place: ticking one takes the other off."
+local function apartTip(b, list)
+	local names = {}
+	for _, o in ipairs(list) do if o ~= b and o.apart == b.apart then names[#names + 1] = Core.buffLabel(o) end end
+	local them = table.concat(names, ", ")
+	return L(them .. " ile aynı anda olmaz, biri diğerini siler. Birini işaretleyince diğeri kapanır.",
+		"It and " .. them .. " take each other's place. Tick one: the other goes off.")
+end
+
 local function buildBuffs(page)
 	heading(page, 4, -2, L("Kimin eksikleri çıksın", "Whose missing buffs show"))
 	settingCheck(page, 0, -18, "mine", L("Benim", "Mine"),
@@ -216,8 +263,9 @@ local function buildBuffs(page)
 	page.checks = {}
 	for i, b in ipairs(list) do
 		local x, y = ((i - 1) % 2) * 280, -72 - math.floor((i - 1) / 2) * 24
-		local cb = check(page, x, y, Core.buffLabel(b), function() return Core.wanted(b) end, function(on) db.track[b.key] = on end,
-			b.combat and L("Sende yokken düğmesi çıkar. Savaş başlayınca hep gelir, savaş bitene kadar durur. Verdiği buff'lar kalan süreleriyle büyük görünür: savaşta bekleme süresi bitince, savaş dışında hemen.",
+		local cb = check(page, x, y, Core.buffLabel(b), function() return Core.wanted(b) end, function(on) Core.track(b, on) end,
+			b.apart and apartTip(b, list)
+			or b.combat and L("Sende yokken düğmesi çıkar. Savaş başlayınca hep gelir, savaş bitene kadar durur. Verdiği buff'lar kalan süreleriyle büyük görünür: savaşta bekleme süresi bitince, savaş dışında hemen.",
 				"Its button shows while it is not on you. As a fight starts it always comes, and stays until it ends. The buffs it gives you show big, with the time left: in a fight once its cooldown is over, out of one at once.")
 			or b.make and L("Çantanda yokken düğmesi çıkar; tıkla, yapılsın. Tek tuş da yapar, buff'lardan sonra.",
 				"Its button shows while there is none in your bags; click it to make one. The one key does too, after the buffs.")
@@ -447,7 +495,14 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Who has what
 
-local NAME_W, COL_W, LINE, LINES, EXTRAS = 130, 36, 18, 19, 5
+-- Alone: you in full, a row for each buff and item with its time in a bar. In a group: yours in a strip on top, then a
+-- table under the game's Who list headers (a row for each one, a bar for each buff), and under it who misses what.
+local NAME_W, LINE, LINES, EXTRAS, WHO_H = 150, 20, 19, 5, 372 -- WHO_H: the page's height
+local SELF_LINES, SELF_LINE, STRIP = 15, 22, 20
+local TABS = "Interface\\FriendsFrame\\WhoFrame-ColumnTabs"
+local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+local CLASS_ART = "Interface\\TargetingFrame\\UI-Classes-Circles"
+local GREEN_BAR, SOON_BAR, RED = { 0.15, 0.62, 0.15 }, { 0.8, 0.62, 0 }, { 1, 0.3, 0.3 }
 
 -- The columns shown now: a buff someone in the group can cast, or one that someone has
 function Window.columns()
@@ -475,41 +530,226 @@ function Window.cell(m, c)
 	end
 	if e then return "have", e end
 	if not known or not Core.visible(m) then return "unknown" end
-	if (c.key == "intellect" or c.key == "spirit") and (m.class == "WARRIOR" or m.class == "ROGUE") then return "no" end
-	if c.class == "PALADIN" or c.food then return "no" end -- (one blessing of each paladin; food is their own business)
-	return "missing"
+	return Window.wants(m, c) and "missing" or "no"
 end
 
-local function buildWho(page)
-	page.heads, page.lines = {}, {}
+-- Is that buff of use to m, and missing it something to tell? (Not a blessing: one of each paladin; food is their own business.)
+function Window.wants(m, c)
+	if (c.key == "intellect" or c.key == "spirit") and (m.class == "WARRIOR" or m.class == "ROGUE") then return false end
+	return not (c.class == "PALADIN" or c.food)
+end
+
+-- The game's Who list column header (WhoFrame-ColumnTabs): its left end, middle and right end
+local function columnTab(parent)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(24)
+	local function part(l, r, w)
+		local t = f:CreateTexture(nil, "BACKGROUND")
+		t:SetTexture(TABS)
+		t:SetTexCoord(l, r, 0, 0.75)
+		if w then t:SetSize(w, 24) end
+		return t
+	end
+	local left, right, mid = part(0, 0.078125, 5), part(0.90625, 0.96875, 4), part(0.078125, 0.90625)
+	left:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	right:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+	mid:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+	mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+	return f
+end
+
+-- A time in a bar: full as it starts, empty as it ends
+local function timeBar(parent, w, h)
+	local b = CreateFrame("StatusBar", nil, parent)
+	b:SetSize(w, h)
+	b:SetStatusBarTexture(BAR)
+	b:SetMinMaxValues(0, 1)
+	b.bg = b:CreateTexture(nil, "BACKGROUND")
+	b.bg:SetAllPoints(b)
+	b.bg:SetColorTexture(0, 0, 0, 0.5)
+	b.text = text(b, GameFontHighlightSmall, nil, "CENTER")
+	return b
+end
+
+local function minutes(left) return (Parser.fmtTime(left):gsub(":%d+$", "m")) end
+
+-- One buff on a bar: green while it lasts, gold as it ends, empty with red "none" while it is missing, grey words
+-- ("off") for what is not tracked
+local function showTime(b, have, left, dur, word, off)
+	local soon = have and left and dur and dur > 0 and Parser.soon(left, dur, math.max(db.soon, 1))
+	b:SetValue(have and (left and dur and dur > 0 and math.min(1, left / dur) or 1) or 0)
+	local c = soon and SOON_BAR or GREEN_BAR
+	b:SetStatusBarColor(c[1], c[2], c[3])
+	b.text:SetText(T(have and left and minutes(left) or word or (have and "" or L("yok", "none"))))
+	c = off and GREY or soon and GOLD or have and WHITE or RED
+	b.text:SetTextColor(c[1], c[2], c[3])
+end
+
+local function classIcon(t, class)
+	local c = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
+	t:SetShown(c ~= nil)
+	if c then
+		t:SetTexture(CLASS_ART)
+		t:SetTexCoord(c[1], c[2], c[3], c[4])
+	end
+end
+
+-- A member's lasting buffs, for the tooltip of their row
+local function auraTip(owner, m)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(T(Buttons.colored(m)))
+	local s, now = Core.auras(m), GetTime()
+	local any = false
+	for _, e in ipairs(s and s.list or {}) do
+		if e.name and (e.exp == 0 or e.exp > now) then
+			any = true
+			GameTooltip:AddDoubleLine(T(e.name), e.exp == 0 and "" or minutes(e.exp - now), 1, 1, 1, 0.62, 0.62, 0.62)
+		end
+	end
+	if not any then GameTooltip:AddLine(T(s and L("Buff'ı yok.", "No buffs.") or L("Buff'ları görülemiyor.", "Their buffs cannot be seen.")), 0.62, 0.62, 0.62) end
+	GameTooltip:Show()
+end
+
+local PARTS = { { "buffs", "Buff'ların", "Your buffs" }, { "items", "Eşyaların", "Your items" }, { "others", "Başkalarından", "From others" } }
+
+-- Alone: you in full
+local function buildSelf(page, box)
+	box.title = heading(box, 4, -2, L("Sende", "On you"))
+	box.who = text(box, GameFontHighlightSmall, GREY, "RIGHT", 300)
+	box.who:SetPoint("TOPRIGHT", box, "TOPRIGHT", -4, -4)
+	box.lines = {}
+	for i = 1, SELF_LINES do
+		local y = -24 - (i - 1) * SELF_LINE
+		local l = {}
+		l.head = text(box, GameFontNormalSmall or GameFontNormal, GOLD)
+		l.head:SetPoint("TOPLEFT", box, "TOPLEFT", 4, y - 6)
+		l.icon = box:CreateTexture(nil, "ARTWORK")
+		l.icon:SetSize(SELF_LINE - 3, SELF_LINE - 3)
+		l.icon:SetPoint("TOPLEFT", box, "TOPLEFT", 10, y)
+		l.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		l.name = oneLine(text(box, GameFontHighlight, nil, "LEFT", 270))
+		l.name:SetPoint("TOPLEFT", box, "TOPLEFT", 10 + SELF_LINE + 4, y - 4)
+		l.bar = timeBar(box, 250, 14)
+		l.bar:SetPoint("TOPRIGHT", box, "TOPRIGHT", -6, y - 3)
+		l.bar.text:SetJustifyH("RIGHT")
+		l.bar.text:SetPoint("RIGHT", l.bar, "RIGHT", -4, 0)
+		box.lines[i] = l
+	end
+	box.hint = hint(box, 4, -WHO_H + 14, PAGE_W - 8,
+		L("Partiye ya da raid'e girince grubundakiler de burada: kimde ne var, ne kadar kaldı.",
+			"In a party or a raid your group is here too: who has what, and for how long."))
+	box.first = 0
+	function box.refresh()
+		local me = Core.group()[1]
+		local level = me and Core.ask(UnitLevel, "player")
+		box.who:SetText(T((me and me.class and className(me.class) or "") .. (type(level) == "number" and ("  " .. level) or "")
+			.. "  ·  " .. L("tek başına", "on your own")))
+		local list = {}
+		local rows = Core.mine()
+		for _, part in ipairs(PARTS) do
+			local first = true
+			for _, r in ipairs(rows) do
+				if r.part == part[1] then
+					if first then list[#list + 1] = { head = L(part[2], part[3]) } end
+					first = false
+					list[#list + 1] = r
+				end
+			end
+		end
+		box.size = #list
+		box.first = math.max(0, math.min(box.first, #list - SELF_LINES))
+		for i, l in ipairs(box.lines) do
+			local r = list[i + box.first]
+			l.row = r
+			l.head:SetText(r and r.head and T(r.head) or "")
+			local row = r and not r.head
+			l.icon:SetShown(row and true or false)
+			l.name:SetShown(row and true or false)
+			l.bar:SetShown(row and true or false)
+			if row then
+				l.icon:SetTexture(r.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+				l.icon:SetDesaturated(r.off and true or false)
+				l.name:SetText(T(r.name))
+				local c = r.off and GREY or WHITE
+				l.name:SetTextColor(c[1], c[2], c[3])
+				showTime(l.bar, r.have, r.left, r.dur, r.word, r.off or r.unknown)
+			end
+		end
+	end
+end
+
+-- In a group: yours in a strip, the table, who misses what
+local function buildGroup(page, box)
+	-- yours, small
+	box.title = heading(box, 4, -3, L("Sende", "On you"))
+	box.strip = {}
+	for i = 1, STRIP do
+		local f = CreateFrame("Frame", nil, box)
+		f:SetSize(18, 18)
+		f:EnableMouse(true)
+		f.icon = f:CreateTexture(nil, "ARTWORK")
+		f.icon:SetAllPoints(f)
+		f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		f.time = text(f, GameFontHighlightSmall, nil, "CENTER", 30)
+		f.time:SetPoint("TOP", f, "BOTTOM", 0, -1)
+		tooltip(f, function() return f.row and (f.row.name .. " · " .. (f.row.left and minutes(f.row.left) or f.row.word or "")) or "" end)
+		box.strip[i] = f
+	end
+	-- the headers: the name, a buff each, the others
+	local top = -36
+	box.nameTab = columnTab(box)
+	box.nameTab:SetPoint("TOPLEFT", box, "TOPLEFT", 0, top)
+	box.nameTab:SetWidth(NAME_W)
+	local word = text(box.nameTab, GameFontNormalSmall or GameFontNormal, GOLD)
+	word:SetPoint("LEFT", box.nameTab, "LEFT", 10, 1)
+	word:SetText(T(L("Oyuncu", "Player")))
+	page.heads = {}
 	for i = 1, #ns.COLUMNS do
-		local h = CreateFrame("Frame", nil, page)
-		h:SetSize(20, 20)
-		h:SetPoint("TOPLEFT", page, "TOPLEFT", NAME_W + (i - 1) * COL_W + (COL_W - 20) / 2, 0)
+		local h = columnTab(box)
 		h:EnableMouse(true)
 		h.icon = h:CreateTexture(nil, "ARTWORK")
-		h.icon:SetAllPoints(h)
+		h.icon:SetSize(18, 18)
+		h.icon:SetPoint("CENTER", h, "CENTER", 0, 1)
 		h.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 		tooltip(h, function() return h.col and (h.col.food and Core.wellFedName() or Core.spellName(h.col.icon)) or "" end)
 		page.heads[i] = h
 	end
+	box.restTab = columnTab(box)
+	box.restWord = text(box.restTab, GameFontNormalSmall or GameFontNormal, GOLD)
+	box.restWord:SetPoint("LEFT", box.restTab, "LEFT", 8, 1)
+	box.restWord:SetText(T(L("Diğer", "Others")))
+	-- a row for each one
+	page.lines = {}
 	for i = 1, LINES do
-		local r = { cells = {}, extras = {} }
-		local y = -24 - (i - 1) * LINE
-		r.bg = page:CreateTexture(nil, "BACKGROUND")
-		r.bg:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+		local r = { cells = {}, bars = {}, extras = {} }
+		local y = top - 26 - (i - 1) * LINE
+		r.y = y
+		r.bg = box:CreateTexture(nil, "BACKGROUND")
+		r.bg:SetPoint("TOPLEFT", box, "TOPLEFT", 0, y)
 		r.bg:SetSize(PAGE_W, LINE)
 		r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0)
-		r.name = oneLine(text(page, GameFontHighlightSmall, nil, "LEFT", NAME_W - 6))
-		r.name:SetPoint("TOPLEFT", page, "TOPLEFT", 4, y - 3)
+		r.hit = CreateFrame("Button", nil, box)
+		r.hit:SetPoint("TOPLEFT", box, "TOPLEFT", 0, y)
+		r.hit:SetSize(PAGE_W, LINE)
+		light(r.hit, ROW_LIGHT):SetAlpha(0.6)
+		r.hit:SetScript("OnEnter", function(self) if r.m then auraTip(self, r.m) end end)
+		r.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		r.class = box:CreateTexture(nil, "ARTWORK")
+		r.class:SetSize(16, 16)
+		r.class:SetPoint("TOPLEFT", box, "TOPLEFT", 4, y - 2)
+		r.level = text(box, GameFontHighlightSmall, GREY, "LEFT")
+		r.level:SetPoint("TOPLEFT", box, "TOPLEFT", 23, y - 5)
+		r.name = oneLine(text(box, GameFontHighlightSmall, nil, "LEFT", NAME_W - 46))
+		r.name:SetPoint("TOPLEFT", box, "TOPLEFT", 42, y - 5)
 		for c = 1, #ns.COLUMNS do
-			local f = text(page, GameFontHighlightSmall, nil, "CENTER", COL_W)
-			f:SetPoint("TOPLEFT", page, "TOPLEFT", NAME_W + (c - 1) * COL_W, y - 3)
-			r.cells[c] = f
+			r.bars[c] = timeBar(box, 40, 14)
+			r.cells[c] = r.bars[c].text
+			r.cells[c]:SetPoint("CENTER", r.bars[c], "CENTER", 0, 0)
 		end
 		for x = 1, EXTRAS do -- other lasting buffs (elixirs, scrolls, a camp's): right of the table
-			local b = CreateFrame("Frame", nil, page)
+			local b = CreateFrame("Frame", nil, box)
 			b:SetSize(15, 15)
+			b:SetFrameLevel((r.hit:GetFrameLevel() or 1) + 2)
 			b:EnableMouse(true)
 			b.icon = b:CreateTexture(nil, "ARTWORK")
 			b.icon:SetAllPoints(b)
@@ -517,16 +757,38 @@ local function buildWho(page)
 			tooltip(b, function()
 				return b.aura and (b.aura.name .. " · " .. Parser.fmtTime(b.aura.exp - GetTime())) or ""
 			end)
-			b.y = y - 1
+			b.y = y - 2
 			r.extras[x] = b
 		end
 		page.lines[i] = r
 	end
-	page.status = hint(page, 4, -24 - LINES * LINE - 4, PAGE_W - 8, "")
+	-- who misses what
+	box.missingHead = heading(box, 4, 0, L("Eksikler", "Missing"))
+	box.missing = {}
+	for i = 1, #ns.COLUMNS do
+		local m = { icon = box:CreateTexture(nil, "ARTWORK"), text = oneLine(text(box, GameFontHighlightSmall, nil, "LEFT", PAGE_W - 34)) }
+		m.icon:SetSize(15, 15)
+		m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		box.missing[i] = m
+	end
+end
+
+local function buildWho(page)
+	page.solo = CreateFrame("Frame", nil, page)
+	page.solo:SetAllPoints(page)
+	page.party = CreateFrame("Frame", nil, page)
+	page.party:SetAllPoints(page)
+	buildSelf(page, page.solo)
+	buildGroup(page, page.party)
+	page.status = hint(page, 4, -WHO_H + 14, PAGE_W - 8, "")
 	page.first = 0
 	page:EnableMouseWheel(true)
 	page:SetScript("OnMouseWheel", function(_, d)
-		page.first = math.max(0, math.min(page.first - d * 3, #Core.group() - LINES))
+		if page.solo:IsShown() then
+			page.solo.first = math.max(0, math.min(page.solo.first - d * 3, (page.solo.size or 0) - SELF_LINES))
+		else
+			page.first = math.max(0, math.min(page.first - d * 3, #Core.group() - (page.rows or LINES)))
+		end
 		page.refresh()
 	end)
 	local waited = 0
@@ -537,54 +799,148 @@ local function buildWho(page)
 		page.refresh()
 	end)
 	function page.refresh()
-		local members, cols, now = Core.group(), Window.columns(), GetTime()
-		page.first = math.max(0, math.min(page.first, #members - LINES))
+		local members = Core.group()
+		local alone = #members <= 1
+		page.solo:SetShown(alone)
+		page.party:SetShown(not alone)
+		if alone then
+			page.solo.refresh()
+			page.status:SetText(T(Core.hidden() and L("Oyun şu an buff'ları gizliyor: son görülenler.", "The game hides the buffs now: these are the last ones seen.") or ""))
+			page.solo.hint:SetShown(not Core.hidden())
+			return
+		end
+		local box, cols, now = page.party, Window.columns(), GetTime()
+		-- yours, small
+		local mine, n = Core.mine(), 0
+		for _, r in ipairs(mine) do
+			if r.part ~= "others" and not r.off and n < STRIP then
+				n = n + 1
+				local f = box.strip[n]
+				f.row = r
+				f.icon:SetTexture(r.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+				f.icon:SetDesaturated(not r.have and not r.unknown)
+				f.time:SetText(T(r.have and (r.left and minutes(r.left) or r.n and tostring(r.n) or "") or r.unknown and "?" or L("yok", "none")))
+				local c = r.unknown and GREY or not r.have and RED or (r.left and r.dur and Parser.soon(r.left, r.dur, math.max(db.soon, 1))) and GOLD or WHITE
+				f.time:SetTextColor(c[1], c[2], c[3])
+				f:Show()
+			end
+		end
+		for i = n + 1, STRIP do box.strip[i]:Hide() end
+		local step = math.min(31, math.floor((PAGE_W - 64) / math.max(n, 1))) -- (room for the times, side by side)
+		for i = 1, n do
+			box.strip[i]:ClearAllPoints()
+			box.strip[i]:SetPoint("TOPLEFT", box, "TOPLEFT", 64 + (i - 1) * step, 0)
+		end
+		-- the headers
+		local colW = math.max(36, math.min(58, math.floor((PAGE_W - NAME_W - 96) / math.max(#cols, 1))))
+		local restX = NAME_W - 2 + #cols * (colW - 2)
 		local inCols = {}
 		for i, h in ipairs(page.heads) do
 			local c = cols[i]
 			h.col = c
 			h:SetShown(c ~= nil)
 			if c then
+				h:ClearAllPoints()
+				h:SetPoint("TOPLEFT", box.nameTab, "TOPLEFT", NAME_W - 2 + (i - 1) * (colW - 2), 0)
+				h:SetWidth(colW)
 				h.icon:SetTexture(Core.spellIcon(c.icon))
-				for n in pairs(c.ids and Core.namesOf("col." .. c.key, c.ids) or {}) do inCols[n] = true end
+				for nm in pairs(c.ids and Core.namesOf("col." .. c.key, c.ids) or {}) do inCols[nm] = true end
 			end
 		end
-		local raid = Core.inRaid()
-		for i, r in ipairs(page.lines) do
-			local m = members[i + page.first]
-			r.bg:SetShown(m ~= nil)
-			r.name:SetText(m and T((raid and ("|cff9d9d9d" .. m.sub .. "|r ") or "") .. Buttons.colored(m)) or "")
-			for c, f in ipairs(r.cells) do
-				local state, e = nil, nil
-				if m and cols[c] then state, e = Window.cell(m, cols[c]) end
-				if state == "have" then
-					local left = e.exp ~= 0 and e.exp - now or nil
-					local s = left and Parser.fmtTime(left):gsub(":%d+$", "m") or "+"
-					f:SetText(s)
-					if left and Parser.soon(left, e.dur, math.max(db.soon, 1)) then f:SetTextColor(1, 0.82, 0) else f:SetTextColor(0.35, 1, 0.35) end
-				else
-					f:SetText(state == "missing" and T(L("yok", "none")) or state == "unknown" and "?" or state == "no" and "-" or "")
-					if state == "missing" then f:SetTextColor(1, 0.3, 0.3) else f:SetTextColor(0.45, 0.45, 0.45) end
+		box.restTab:ClearAllPoints()
+		box.restTab:SetPoint("TOPLEFT", box.nameTab, "TOPLEFT", restX, 0)
+		box.restTab:SetWidth(math.max(24, PAGE_W - restX))
+		-- who misses what: a line for each buff someone misses (or has for a short while yet)
+		local lacks = {}
+		for c, col in ipairs(cols) do
+			local who = {}
+			for _, m in ipairs(members) do
+				local state, e = Window.cell(m, col)
+				if state == "missing" then
+					who[#who + 1] = Buttons.colored(m)
+				elseif state == "have" and Window.wants(m, col) and e.exp ~= 0 and Parser.soon(e.exp - now, e.dur, math.max(db.soon, 1)) then
+					who[#who + 1] = Buttons.colored(m) .. " |cffffd100(" .. minutes(e.exp - now) .. ")|r"
 				end
 			end
-			local n, room = 0, math.min(EXTRAS, math.floor((560 - NAME_W - #cols * COL_W - 6) / 17)) -- (the page's width)
+			if #who > 0 then lacks[#lacks + 1] = { col = col, who = who } end
+		end
+		-- how many rows there is room for: the ones missing something get the rest
+		local room = WHO_H - 62 - 20
+		local want = #lacks > 0 and (24 + #lacks * 18) or 0
+		local rows = math.max(1, math.min(LINES, math.floor((room - want) / LINE)))
+		if rows < #members then rows = math.min(#members, math.max(rows, 8), LINES) end
+		page.rows = rows
+		page.first = math.max(0, math.min(page.first, #members - rows))
+		local raid = Core.inRaid()
+		for i, r in ipairs(page.lines) do
+			local m = i <= rows and members[i + page.first] or nil
+			r.m = m
+			r.bg:SetShown(m ~= nil)
+			r.hit:SetShown(m ~= nil)
+			classIcon(r.class, m and m.class)
+			if not m then r.class:Hide() end
+			local level = m and Core.ask(UnitLevel, m.unit)
+			r.level:SetText(type(level) == "number" and level > 0 and tostring(level) or "")
+			r.name:SetText(m and T((raid and ("|cff9d9d9d" .. m.sub .. "|r ") or "") .. Buttons.colored(m)) or "")
+			for c, b in ipairs(r.bars) do
+				local col = cols[c]
+				b:SetShown(m ~= nil and col ~= nil)
+				local f = r.cells[c]
+				if m and col then
+					b:ClearAllPoints()
+					b:SetPoint("TOPLEFT", box, "TOPLEFT", NAME_W - 2 + (c - 1) * (colW - 2) + 5, r.y - 3)
+					b:SetWidth(colW - 10)
+					local state, e = Window.cell(m, col)
+					if state == "have" then
+						local left = e.exp ~= 0 and e.exp - now or nil
+						showTime(b, true, left, e.dur, left and nil or "+")
+					else
+						showTime(b, false, nil, nil, state == "missing" and L("yok", "none") or state == "unknown" and "?" or "-", state ~= "missing")
+						b.bg:SetShown(state == "missing")
+					end
+					if state == "have" then b.bg:Show() end
+				else
+					f:SetText("")
+				end
+			end
+			local k, fit = 0, math.min(EXTRAS, math.floor((PAGE_W - restX - 10) / 17))
 			local s = m and Core.auras(m)
 			for _, e in ipairs(s and s.list or {}) do
-				if n < room and (e.dur or 0) >= 600 and e.exp > now and not inCols[e.name] and not Core.isWellFed(e) and e.icon then
-					n = n + 1
-					local b = r.extras[n]
+				if k < fit and (e.dur or 0) >= 600 and e.exp > now and not inCols[e.name] and not Core.isWellFed(e) and e.icon then
+					k = k + 1
+					local b = r.extras[k]
 					b.aura = e
 					b.icon:SetTexture(e.icon)
 					b:ClearAllPoints()
-					b:SetPoint("TOPLEFT", page, "TOPLEFT", NAME_W + #cols * COL_W + 6 + (n - 1) * 17, b.y)
+					b:SetPoint("TOPLEFT", box, "TOPLEFT", restX + 8 + (k - 1) * 17, b.y)
 					b:Show()
 				end
 			end
-			for x = n + 1, EXTRAS do r.extras[x]:Hide() end
+			for x = k + 1, EXTRAS do r.extras[x]:Hide() end
 		end
-		local more = #members - LINES
+		-- who misses what, under the rows
+		local y = -36 - 26 - math.min(rows, #members) * LINE - 8
+		local fit = math.floor((WHO_H - 20 + y - 22) / 18)
+		box.missingHead:ClearAllPoints()
+		box.missingHead:SetPoint("TOPLEFT", box, "TOPLEFT", 4, y)
+		box.missingHead:SetShown(#lacks > 0 and fit > 0)
+		for i, m in ipairs(box.missing) do
+			local l = i <= fit and lacks[i]
+			m.icon:SetShown(l and true or false)
+			m.text:SetShown(l and true or false)
+			if l then
+				m.icon:ClearAllPoints()
+				m.icon:SetPoint("TOPLEFT", box, "TOPLEFT", 8, y - 20 - (i - 1) * 18)
+				m.icon:SetTexture(Core.spellIcon(l.col.icon))
+				m.text:ClearAllPoints()
+				m.text:SetPoint("TOPLEFT", box, "TOPLEFT", 28, y - 22 - (i - 1) * 18)
+				m.text:SetText(T((l.col.food and Core.wellFedName() or Core.spellName(l.col.icon) or "?") .. ": " .. table.concat(l.who, ", ")))
+			end
+		end
+		page.missingLines = #lacks
+		local more = #members - rows
 		page.status:SetText(T(Core.hidden() and L("Oyun şu an buff'ları gizliyor: son görülenler.", "The game hides the buffs now: these are the last ones seen.")
-			or more > 0 and L("Fare tekerleği: diğerleri", "Mouse wheel: the others") or ""))
+			or more > 0 and L("Fare tekerleği: diğerleri", "Mouse wheel: the others") or L("Satırın üstüne gel: o kişinin bütün buff'ları.", "Point at a row: all of that one's buffs.")))
 	end
 end
 
@@ -607,6 +963,7 @@ local function buildLook(page)
 	local first = Core.classBuffs()[1]
 	local icon = first and Core.spellIcon(first.spell or first.family and first.family[1] or first.carry and first.carry[1][1] or ns.WELL_FED_SPELL) or Core.spellIcon(ns.WELL_FED_SPELL)
 	page.way = {}
+	local pics = { mine = layoutIcons(false), group = layoutIcons(true) }
 	for r, w in ipairs({ { "mine", L("Benimkiler:", "Mine:") }, { "group", L("Grubunkiler:", "The group's:") } }) do
 		local y = -20 - (r - 1) * (TILE_H + 6)
 		local lab = oneLine(text(page, GameFontHighlight, nil, "LEFT", 88))
@@ -616,7 +973,7 @@ local function buildLook(page)
 		for i, way in ipairs(Buttons.LAYOUTS) do
 			local b = tile(page, 94 + (i - 1) * (TILE_W + 6), y, Buttons.layoutName(way), function() return Buttons.layoutOf(w[1]) == way end,
 				function() Buttons.setLayout(w[1], way) end)
-			sketch(b, way, icon)
+			sketch(b, way, pics[w[1]])
 			tooltip(b, Buttons.layoutName(way), L(LAYOUT_TIPS[way][1], LAYOUT_TIPS[way][2]))
 			page.way[w[1]][way] = b
 		end

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.7
+
+- Dampen Magic and Amplify Magic take each other's place: ticking one under Buffs takes the other off.
+- The pictures of the layouts show your own buffs, each once, on Mine, and the ones you give others on The group's, in
+  place of your portrait and one icon repeated. They are bigger too.
+- Who has what: on your own it shows each of your buffs and items, and the lasting buffs others gave you, with the time
+  left in a bar. In a group your own are in a strip on top, then a table under the game's Who list headers, with each
+  player's class, level and a bar for each buff, and under it who misses what (and whose ends soon). Point at a row:
+  all of that player's buffs.
+
 ## 0.1.6
 
 - Fixed the game's message "BuffUpForever has been blocked from an action only available to the Blizzard UI", seen when

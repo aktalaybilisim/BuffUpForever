@@ -106,7 +106,12 @@ take, so the cast does not fail because they are too low level.
 - **Group versions by themselves.** When three or more miss a buff and you carry the reagent, Arcane Brilliance, Prayer of
   Fortitude, Gift of the Wild or a Greater Blessing is cast instead.
 - **Paladins:** a blessing for each class, picked for you or by you. Another paladin's blessing is left alone.
-- **Who has what:** your whole group and its buffs in one table, with the time left on each.
+
+![Who has what: the table in a group, and your own list](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/12_who.jpg)
+
+**Who has what:** on your own, each of your buffs and items with the time left in a bar, and what others gave you. In a
+group, one table with a bar for each buff of each player, and under it who misses what. Point at a player: all of their
+buffs.
 
 ## Elixirs, scrolls, weapon oils, poisons
 
@@ -289,7 +294,8 @@ rütbe atılır; seviyesi yetmediği için büyünüz boşa gitmez.
 - **Grup buff'ları kendiliğinden.** Üç ya da daha fazla kişide eksikse ve reagent'ı yanınızdaysa yerine Arcane Brilliance,
   Prayer of Fortitude, Gift of the Wild ya da Greater Blessing atılır.
 - **Paladin:** her sınıfa bir blessing; kendiliğinden ya da sizin seçtiğiniz. Başka bir paladinin verdiğine karışmaz.
-- **Kimde ne var:** bütün grubunuz ve buff'ları tek tabloda, kalan süreleriyle.
+- **Kimde ne var:** tek başınızayken her buff'ınız ve eşyanız, kalan süresi bir çubukta. Grupta herkesin buff'ları tek
+  tabloda çubuklarla, altında kimde neyin eksik olduğu.
 
 ### İksir, scroll, silah yağı, zehir
 

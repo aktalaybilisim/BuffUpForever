@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.1.6. Her şey oyunun içinde çalışır.
+Sürüm 0.1.7. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -52,9 +52,12 @@ Sürüm 0.1.6. Her şey oyunun içinde çalışır.
 - **Grup buff'ları**: üç ya da daha fazla kişide eksikse ve reagent'ı çantandaysa yerine Arcane Brilliance, Prayer of
   Fortitude, Gift of the Wild ya da Greater Blessing atılır.
 - **Paladin**: her sınıfa bir blessing; kendiliğinden ya da senin seçtiğin. Başka bir paladinin verdiğine karışmaz.
-- **Kimde ne var**: grubun ve buff'ları bir tabloda, her birinin kalan süresiyle.
+- **Kimde ne var**: tek başınayken her buff'ın ve eşyan, kalan süresi bir çubukta; grupta herkesin buff'ları bir
+  tabloda çubuklarla, altında kimde neyin eksik olduğu.
 
-<p align="center"><img src="media/shot_who.png" width="480" alt="Kimde ne var: herkesin buff'ları, kalan süreleriyle"></p>
+<p align="center"><img src="media/shot_who_group.png" width="480" alt="Kimde ne var, grupta: herkesin buff'ları, kalan süreleri ve eksikler">
+<img src="media/shot_who.png" width="480" alt="Kimde ne var, tek başınayken: buff'ların, eşyaların ve başkalarının verdikleri"><br>
+<sub>Addonun kendi penceresinden, örnek oyuncularla çizildi.</sub></p>
 
 ### Yemek, iksir, scroll, zehir, silah yağı
 

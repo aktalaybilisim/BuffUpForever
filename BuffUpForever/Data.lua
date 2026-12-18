@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.1.6"
+ns.VERSION = "0.1.7"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -102,9 +102,10 @@ ns.CLASS_BUFFS = {
 			label = { "Zırh (Frost / Ice / Mage Armor)", "Armor (Frost / Ice / Mage Armor)" } },
 		{ key = "barrier", spell = 11426, combat = true, cooldown = 30, -- Ice Barrier (a talent)
 			show = { { 11426, 13031, 13032, 13033 }, { 1326891 } } }, -- the shield, Frigid Power (WoW Forever only)
-		{ key = "dampen", spell = 604, party = true, off = true,
+		-- (Dampen and Amplify Magic take each other's place on a player: "apart", only one of them is tracked)
+		{ key = "dampen", spell = 604, party = true, off = true, apart = "magic",
 			ranks = { 604, 8450, 8451, 10173, 10174 }, levels = { 12, 24, 36, 48, 60 } },
-		{ key = "amplify", spell = 1008, party = true, off = true,
+		{ key = "amplify", spell = 1008, party = true, off = true, apart = "magic",
 			ranks = { 1008, 8455, 10169, 10170 }, levels = { 18, 30, 42, 54 } },
 		{ key = "gem", make = true, carry = { { 759, 5514 }, { 3552, 5513 }, { 10053, 8007 }, { 10054, 8008 } }, -- Agate, Jade, Citrine, Ruby
 			label = { "Çantada mana taşı", "Mana gem in your bags" } },

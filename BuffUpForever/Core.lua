@@ -816,10 +816,29 @@ end
 -- Which buffs
 
 -- Does a buff come on the screen? Each one has its check box; the situational ones (off) start off.
-function Core.wanted(b)
+local function ticked(b)
 	local v = db.track[b.key]
 	if v == nil then return not b.off end
 	return v
+end
+-- Of the buffs that take each other's place (b.apart), only the first one ticked counts.
+function Core.wanted(b)
+	if not ticked(b) then return false end
+	if b.apart then
+		for _, o in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do
+			if o == b then break end
+			if o.apart == b.apart and ticked(o) then return false end
+		end
+	end
+	return true
+end
+-- Tick one, or take its tick off: ticking one of those that take each other's place takes it off the others.
+function Core.track(b, on)
+	db.track[b.key] = on
+	if not (on and b.apart) then return end
+	for _, o in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do
+		if o ~= b and o.apart == b.apart then db.track[o.key] = false end
+	end
 end
 
 -- The class's buffs you can have here: not another race's, not a passive one. all: the ones you have not learned too.
@@ -1635,6 +1654,9 @@ local function start()
 	if db.align == nil then ns.Buttons.recentre(db) end
 	copyDefaults(db, ns.DEFAULTS)
 	ns.db = db
+	for _, b in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do -- (both ticked, from before they took each other's place)
+		if b.apart and db.track[b.key] and not Core.wanted(b) then db.track[b.key] = false end
+	end
 	-- the interface language: the one you chose, else Turkish on a Turkish client
 	ns.lang = (root.lang == "tr" or root.lang == "en") and root.lang or (ask(GetLocale) == "trTR" and "tr" or "en")
 	ns.realLetters = root.realLetters and true or false
@@ -1718,6 +1740,101 @@ local function start()
 	if C_Timer then C_Timer.After(8, docksToo) end
 end
 on("PLAYER_LOGIN", start)
+
+-- ---------------------------------------------------------------------------------------------
+-- You, in full (the Who has what tab)
+
+-- Each buff of yours, each thing you track from your bags, and the lasting buffs others gave you, as rows: { part =
+-- "buffs", "items" or "others", icon, name, have, left = seconds (nil: it has no end), dur, word = what shows in place
+-- of the time, off = drawn faded (one you do not track), unknown = the game has not shown it (hidden since you logged in) }.
+function Core.mine()
+	local rows, me, now = {}, Core.group()[1], GetTime()
+	local s = Core.auras(me)
+	local known = s ~= nil and not s.partial
+	local onRow = {} -- the auras that have a row of their own
+	local function row(part, icon, name, e, word, off, n, unknown)
+		if e and e.name then onRow[e.name] = true end
+		local left = leftOf(e)
+		if left and left <= 0 then e, left = nil, nil end
+		rows[#rows + 1] = { part = part, icon = icon, name = name or "?", have = e ~= nil, left = left, dur = e and e.dur or nil,
+			word = word, off = off, n = n, unknown = unknown and e == nil or nil }
+	end
+	local function bags(n) return L("çantada ", "in bags: ") .. n end
+	local NONE = L("yok", "none")
+	local MISSING = known and NONE or "?" -- (for what is read from your buffs)
+	for _, b in ipairs(Core.classBuffs()) do
+		local spell = Core.buffSpell(b)
+		local name = spell and not b.carry and Core.spellName(spell) or Core.buffLabel(b)
+		local icon = Core.spellIcon(spell or b.spell or (b.family or {})[1])
+		local off = not Core.wanted(b)
+		if b.blessing then
+			local e = Core.find(me, blessingNames())
+			row("buffs", e and e.icon or Core.spellIcon(ns.BLESSINGS.kings.spell), e and e.name or name, e, not e and MISSING or nil, off and not e, nil, not known)
+		elseif b.carry then
+			local n, from, id = 0, Core.carryRank(b) or 1, nil
+			for k = from, b.make and #b.carry or from do -- (as Core.carried: a better one another warlock gave you counts too)
+				for i = 2, #b.carry[k] do
+					local have = Core.count(b.carry[k][i])
+					if have > 0 then n, id = n + have, b.carry[k][i] end
+				end
+			end
+			id = id or b.carry[from][2]
+			local _, _, _, art = Core.itemInfo(id)
+			row("items", art or icon, Core.itemInfo(id) or name, n > 0 and { exp = 0 } or nil, n > 0 and bags(n) or NONE, off, n)
+		elseif b.pet then
+			local out = yes(ask(UnitExists, "pet")) and not yes(ask(UnitIsDead, "pet"))
+			row("buffs", icon, out and ask(UnitName, "pet") or name, out and { exp = 0 } or nil, out and L("yanında", "with you") or NONE, off and not out)
+		elseif b.weapon then
+			local left
+			for _, e in ipairs(Core.weaponEnchants(1) or {}) do if e.imbue ~= false then left = math.max(left or 0, e.left) end end
+			row("buffs", icon, name, left and { exp = now + left, dur = Core.isForever() and 3600 or 300 } or nil, not left and (off and L("kapalı", "off") or NONE) or nil, off and not left)
+		else
+			local set = buffNames(b)
+			local e = Core.find(me, set, not (b.party or b.any)) -- (another paladin's aura is not yours)
+			if e == nil and b.form and Core.inForm(set) then e = { exp = 0 } end
+			local word = not e and (off and L("kapalı", "off") or not known and "?" or b.combat and L("savaşta gelir", "comes in a fight") or NONE) or nil
+			row("buffs", e and e.icon or icon, b.family and e and e.name or name, e, word, off and not e, nil, not known)
+		end
+	end
+	local fed, foods = Core.fed(me), false
+	for _, it in ipairs(db.items) do
+		local name, _, _, icon = Core.itemInfo(it.id)
+		local kind = it.kind or Core.itemKind(it.id)
+		local n = Core.count(it.id)
+		local e
+		if kind == "food" then
+			e, foods = fed, true
+		elseif kind == "weapon" then
+			local left, _, imbues = nil, Core.itemKind(it.id)
+			for _, x in ipairs(Core.weaponEnchants(it.hand or 1) or {}) do
+				if x.imbue == nil or x.imbue == (imbues and true or false) then left = math.max(left or 0, x.left) end -- (an oil, or a poison)
+			end
+			e = left and { exp = now + left, dur = 1800 } or nil
+		elseif s then
+			local spell, id = Core.itemSpell(it.id)
+			e = (id and s.id[id]) or (spell and s.name[spell]) or (db.itemAura[it.id] and s.name[db.itemAura[it.id]]) or nil
+			if e and e.exp ~= 0 and e.exp <= now then e = nil end
+		end
+		local hid = kind ~= "weapon" and not known
+		row("items", icon, name and (n > 0 and name .. " (" .. n .. ")" or name), e, not e and (hid and "?" or n > 0 and NONE or bags(0)) or nil, nil, n, hid)
+	end
+	if not foods and (fed or db.autoFood) then
+		row("items", fed and fed.icon or Core.spellIcon(ns.WELL_FED_SPELL), fed and fed.name or Core.wellFedName(), fed, not fed and MISSING or nil, nil, nil, not known)
+	end
+	if db.water and not NO_MANA[Core.playerClass()] then
+		local id = Core.bagWater()
+		if id then
+			local name, _, _, icon = Core.itemInfo(id)
+			row("items", icon, name, { exp = 0 }, bags(Core.count(id)), nil, Core.count(id))
+		end
+	end
+	for _, e in ipairs(s and s.list or {}) do
+		if not onRow[e.name] and e.icon and (e.dur or 0) >= 600 and e.exp > now and not Core.isWellFed(e) then
+			row("others", e.icon, e.name, e)
+		end
+	end
+	return rows
+end
 
 -- ---------------------------------------------------------------------------------------------
 -- /bu

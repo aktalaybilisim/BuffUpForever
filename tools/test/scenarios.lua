@@ -1743,6 +1743,19 @@ do
 	expect(not mine():find("Intellect"), "unticked: not on the screen")
 	ticks.intellect:SetChecked(true)
 	click(ticks.intellect)
+	-- Dampen and Amplify Magic take each other's place
+	local function tick(cb, on) cb:SetChecked(on) click(cb) end
+	tick(ticks.dampen, true)
+	expect(ticks.dampen:GetChecked() and not ticks.amplify:GetChecked(), "Dampen Magic ticked")
+	tick(ticks.amplify, true)
+	expect(ticks.amplify:GetChecked() and not ticks.dampen:GetChecked() and ns.db.track.dampen == false, "Amplify Magic ticked: Dampen goes off")
+	tick(ticks.amplify, false)
+	expect(not ticks.amplify:GetChecked() and not ticks.dampen:GetChecked(), "neither")
+	ns.db.track.dampen, ns.db.track.amplify = true, true -- (saved by an older version)
+	ns.Window.refresh()
+	expect(ticks.dampen:GetChecked() and not ticks.amplify:GetChecked(), "both saved ticked: the first one counts")
+	ns.db.track.dampen, ns.db.track.amplify = nil, nil
+	ns.Window.refresh()
 	-- items
 	local win = ns.Window.frame
 	win.select(2)
@@ -2363,7 +2376,11 @@ do
 	click(page.way.mine.list)
 	wait(1)
 	expect(one.strip:IsShown() and one.strip._atlas == "UI-HUD-CoolDownManager-Bar-BG", "a list: its bars")
-	expect(page.way.mine.list.me._portrait == "player", "your own portrait on the layouts' pictures")
+	local function texs(t) local o = {} for i, x in ipairs(t.pics) do o[i] = tostring(x._tex) end return table.concat(o, " ") end
+	expect(texs(page.way.mine.row) == "i1459 i168 i11426 i604" and texs(page.way.mine.next) == texs(page.way.mine.row),
+		"the layouts' pictures: your own buffs, each once, the ones you know first; no portrait")
+	expect(texs(page.way.group.row) == "i1459 i23028 i604" and texs(page.way.group.list) == texs(page.way.group.row),
+		"the group's: those you give others, the group version too; Dampen or Amplify Magic, not both")
 	fight(true)
 	click(page.skin.game)
 	expect(one.bg:IsShown() and one.strip:IsShown() and one.strip._atlas == "UI-HUD-CoolDownManager-Bar-BG" and not one.hl._mask and not icon.icon._mask, "back, in a fight too")
@@ -2413,4 +2430,96 @@ do
 	expect(chatHas("Docks Forever"), "with it: told once how to turn its own off")
 	DocksForeverBuffBar = nil
 	clean("settings")
+end
+
+print("-- who has what: you in full when alone; in a group a strip of yours, the table, who misses what")
+do
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 3552), bags = { { 13452, 2 }, { 5513, 1 } } })
+	ns.Core.addItem(13452)
+	give("player", 10157, { left = 1300 })
+	give("player", 17538, { left = 1000 })
+	give("player", 10938, { left = 600 })
+	changed("player")
+	SlashCmdList.BUFFUPFOREVER("kim")
+	local page = ns.Window.frame.pages[3]
+	local function solo()
+		page = ns.Window.frame.pages[3]
+		local t = {}
+		for _, l in ipairs(page.solo.lines) do
+			if l.head._text ~= "" then t[#t + 1] = "[" .. l.head._text .. "]"
+			elseif l.icon:IsShown() then t[#t + 1] = l.name._text .. "=" .. tostring(l.bar.text._text) end
+		end
+		return table.concat(t, " | ")
+	end
+	expect(page.solo:IsShown() and not page.party:IsShown(), "alone: you in full, not the table")
+	is(solo(), "[Buff'larin] | Arcane Intellect=21m | Ice Armor=yok | Ice Barrier=savasta gelir | [Esyalarin] | "
+		.. "Mana Jade=çantada 1 | Elixir of the Mongoose (2)=16m | Well Fed=yok | [Baskalarindan] | Power Word: Fortitude=10m",
+		"each buff of yours, each thing you track, what others gave you: with the time left")
+	expect(page.solo.lines[3].icon:IsShown() and page.solo.lines[4].bar.text._text == "savasta gelir", "Ice Barrier: it comes in a fight")
+	give("player", 19709, { left = 800 })
+	changed("player")
+	page.refresh()
+	expect(solo():find("Well Fed=13m", 1, true), "Well Fed shows with no food tracked")
+	SlashCmdList.BUFFUPFOREVER("")
+	clean("who, alone")
+
+	ns, G = newGame({ class = "MAGE", known = plus(MAGE, 604, 1008), bags = { { 901, 3 }, { 902, 5 } },
+		saved = { chars = { ["guid-Me"] = { track = { dampen = true, amplify = true } } } } })
+	expect(ns.db.track.dampen == true and ns.db.track.amplify == false, "both ticked in an older version: only the first stays")
+	ns.Core.addItem(901)
+	ns.Core.addItem(902)
+	give("player", 19709, { left = 850 })
+	changed("player")
+	SlashCmdList.BUFFUPFOREVER("kim")
+	expect(solo():find("Spicy Skewer (3)=14m | Hearty Roast (5)=14m", 1, true) and not solo():find("Well Fed"), "two foods: Well Fed counts for both")
+	clean("who, two foods")
+
+	ns, G = newGame({ class = "HUNTER", known = { 13165, 5118 } })
+	give("player", 5118)
+	changed("player")
+	SlashCmdList.BUFFUPFOREVER("kim")
+	expect(solo():find("Aspect of the Cheetah=", 1, true) and not solo():find("Hawk"), "the aspect that is on, by its own name")
+	clean("who, an aspect")
+
+	ns, G = newGame({ class = "PALADIN", known = { 7294, 19740 }, party = { { name = "Pal", class = "PALADIN" } } })
+	give("player", 465, { by = "party1" })
+	changed("player")
+	local own = {}
+	for _, r in ipairs(ns.Core.mine()) do own[#own + 1] = r.name .. "=" .. tostring(r.have) end
+	expect(table.concat(own, " "):find("Retribution Aura=false", 1, true), "another paladin's aura is not yours")
+	clean("who, an aura")
+
+	ns, G = newGame({ class = "WARLOCK", known = { 706, 688, 6201, 6202, 5699 }, bags = { { 9421, 1 } } })
+	SlashCmdList.BUFFUPFOREVER("kim")
+	expect(solo():find("Major Healthstone=çantada 1", 1, true), "a better Healthstone than you can make counts")
+	clean("who, a Healthstone")
+
+	ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426), before = function(g) g.battleground = true end })
+	SlashCmdList.BUFFUPFOREVER("kim")
+	expect(solo():find("Arcane Intellect=? | Ice Armor=? | Ice Barrier=?", 1, true) and solo():find("Well Fed=?", 1, true), "hidden since you logged in: not called missing")
+	clean("who, hidden")
+
+	ns, G = newGame({ class = "MAGE", known = MAGE, party = { { name = "Ali", class = "PRIEST" }, { name = "Veli", class = "WARRIOR" },
+		{ name = "Ece", class = "DRUID" } } })
+	give("player", 10157, { left = 1300 })
+	give("party2", 10157, { left = 100 })
+	give("party3", 10157, { left = 100 })
+	changed("player")
+	changed("party2")
+	changed("party3")
+	SlashCmdList.BUFFUPFOREVER("kim")
+	page = ns.Window.frame.pages[3]
+	expect(page.party:IsShown() and not page.solo:IsShown(), "in a group: the table")
+	local strip = page.party.strip
+	expect(strip[1]:IsShown() and strip[1].time._text == "21m" and strip[2].time._text == "yok", "yours in a strip on top: the time, or none")
+	expect(page.lines[2].name._text:find("Ali") and page.lines[2].level._text == "60", "a row for each one, with the level")
+	expect(strip[2]._pt[4] - strip[1]._pt[4] == 31 and page.party.missingHead._pt[5] == -62 - 4 * 20 - 8, "room between the times; who misses what right under the rows")
+	local line
+	for _, m in ipairs(page.party.missing) do if m.text:IsShown() and m.text._text:find("^Arcane Intellect") then line = m end end
+	expect(page.party.missing[1].text._text:find("^Power Word: Fortitude: .*sen.*Ali.*Veli.*Ece"), "Fortitude: on none of them")
+	expect(page.party.missingHead:IsShown() and line and line.text._text:find("Arcane Intellect: ", 1, true)
+		and line.text._text:find("Ali") and line.text._text:find("Ece") and line.text._text:find("(1m)", 1, true) and not line.text._text:find("Veli"),
+		"who misses what, and whose ends soon (not a warrior's Intellect)")
+	SlashCmdList.BUFFUPFOREVER("")
+	clean("who, in a group")
 end

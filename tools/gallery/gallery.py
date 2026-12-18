@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 from PIL import Image, ImageFilter
 
@@ -149,10 +150,16 @@ def render(cards):
             f.write(cards[n])
         try:
             subprocess.run(
-                [EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=" + os.path.join(tmp, "edge"),
+                [EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=" + os.path.join(tmp, "edge" + str(i)),
                  "--window-size=1920,1080", "--virtual-time-budget=6000", "--screenshot=" + png,
                  "file:///" + page_file.replace("\\", "/")],
                 capture_output=True, timeout=90)
+            for _ in range(300):  # (Edge may come back before the picture is written, or while it is)
+                try:
+                    Image.open(png).load()
+                    break
+                except (OSError, SyntaxError):
+                    time.sleep(0.1)
         finally:
             os.remove(page_file)
         if not os.path.exists(png):

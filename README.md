@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.1.6. Everything runs inside the game.
+Version 0.1.7. Everything runs inside the game.
 
 ## Features
 
@@ -57,9 +57,12 @@ Version 0.1.6. Everything runs inside the game.
   Fortitude, Gift of the Wild or a Greater Blessing is cast instead.
 - **Paladins**: a blessing for each class, chosen by itself or by you. A blessing another paladin already gave is left
   alone.
-- **Who has what**: your group and its buffs in a table, with the time left on each.
+- **Who has what**: alone, each of your buffs and items with the time left in a bar; in a group, a table with a bar
+  for each buff of each player, and who misses what under it.
 
-<p align="center"><img src="media/shot_who.png" width="480" alt="Who has what: each player's buffs with the time left"></p>
+<p align="center"><img src="media/shot_who_group.png" width="480" alt="Who has what, in a group: each player's buffs with the time left, and who misses what">
+<img src="media/shot_who.png" width="480" alt="Who has what, on your own: your buffs, your items and what others gave you"><br>
+<sub>Drawn from the addon's own window, with example players.</sub></p>
 
 ### Food, elixirs, scrolls, poisons, oils
 

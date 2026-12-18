@@ -173,6 +173,14 @@ C["11_settings"] = page("bg_ruins", ALL, '''<div class=in><h1>Only what you want
 <div class=abs style="left:96px;top:400px;width:840px"><img class=shot src=win_buffs.png style="width:840px"><div class=lab style="margin-top:26px;font-size:34px">Your own class's buffs, here a mage's</div></div>
 <div class=abs style="left:984px;top:400px;width:840px"><img class=shot src=win_general.png style="width:840px"><div class=lab style="margin-top:26px;font-size:34px">Your key, and when the buttons show</div></div>''')
 
+# ---- 12: the window's third tab (windows.py draws it from the addon's own code)
+C["12_who"] = page("bg_ship", DARK, '''<div class=in><h1>Who has what, and for how long</h1><p class=s style="width:1700px"><span style="color:#5fd35f">Green</span> lasts,
+<span style="color:#ffd24a">gold</span> ends soon, <span style="color:#ff6a5a">red</span> is missing. Point at a player to see all of their buffs.</p></div>''' + "".join(
+    f'<div class=abs style="left:{x}px;top:344px;width:{w}px"><div style="height:512px"><img class=shot src={f}.png style="width:{w}px"></div><div class=h2 style="margin:34px 0 0 10px">{t}</div>'
+    f'<div class=lab style="margin:6px 0 0 10px">{s}</div></div>' for x, w, f, t, s in (
+        (86, 1000, "win_who_group", "In a group", "Everyone in one table, and who misses what under it"),
+        (1118, 716, "win_who", "On your own", "Your buffs, your items, and what others gave you"))) + says("Drawn illustration: a priest's view"))
+
 if __name__ == "__main__":
     game_art.save(SPELLS, ITEMS, ART)
     render(C)
