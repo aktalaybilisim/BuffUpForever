@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.2.0. Her şey oyunun içinde çalışır.
+Sürüm 0.2.1. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -52,18 +52,19 @@ Sürüm 0.2.0. Her şey oyunun içinde çalışır.
 - **Mage'in manası %10'un altındayken**: çantandaki en iyi mana taşı. Manan bitince ya da taş kalmayınca Evocation da
   çıkar. Tuşu taşı kullanır, Evocation'ı ancak taş kullanılınca atar: manan doluyken oyun taşı kullandırmaz, ikisi de
   boşa gitmez. Taşın yoksa ikinci basışta gelir. İstersen Evocation'ı tuştan çıkarabilir ya da her ikinci basışa
-  koyabilirsin.
+  koyabilirsin. Evocation düğmesi iki tıklama ister, yanlış bir tıklama onu başlatmaz.
 - **Healer'lar**: en hızlı heal'in ya da seçtiğin en çok dört heal, her birinin kendi tuşuyla. Dost hedefine, o yoksa
-  focus'a, o da yoksa sana atılır; canı %50'nin altına inince çıkar. Manan en yüksek rank'a yetmiyorsa yanında yettiği bir
-  rank'ın düğmesi çıkar (R4). Tuşla: Shift orta rank'ı, Ctrl en düşüğü atar.
+  focus'a, o da yoksa sana atılır; canı %50'nin (seninki %35'in) altına inince çıkar. Manan en yüksek rank'a yetmiyorsa
+  yanında yettiği bir rank'ın düğmesi çıkar (R4). Tuşla: Shift orta rank'ı, Ctrl en düşüğü atar.
 - **Biri ötekini kesmez**: her birinin yeri ayrıdır, hiçbir büyü durdurulmaz; mana düğmeleri de tek tuş da Evocation'ı
   kesmez.
-- Hepsi penceredeki **Acil** sekmesinde: her birini aç ya da kapat, sınırları ve tuşları seç. Eksik buff düğmelerinin hemen
-  üstünde çıkarlar. Can ve mana tuşları savaş dışında bir şey yapmaz. Can tuşu ve düğmeleri canın az değilken de bir şey
-  harcamaz: oyun canını savaşta eklentilere söylemediği için oyunun kendi düşük can uyarısına bakarlar (%35'in altı).
-  Kutusundan kapatılır; o uyarı oyunun ayarlarından kapalıysa ya da kendi sınırın %35'ten yüksekse her zaman çalışırlar. Alt
-  basılıyken canın ne olursa olsun çalışırlar. Oyunun Düzen Modu'nda ayrı bir kutuları var: istediğin yere taşı; boyutu,
-  hizalaması, sıra ya da sütun olması ayrıca seçilir. Konumu Sıfırla onları yine buff'ların üstüne alır.
+- Hepsi penceredeki **Acil** sekmesinde: her birini aç ya da kapat, sınırları ve tuşları seç. Eksik buff düğmelerinin
+  hemen üstünde çıkarlar. Can ve mana tuşları savaş dışında bir şey yapmaz. Can tuşu ve düğmeleri canın az değilken de
+  bir şey harcamaz (tıklaman oyun dünyasına gider): oyun canını savaşta eklentilere söylemediği için oyunun kendi düşük
+  can uyarısına bakarlar (%35'in altı). Kutusundan kapatılır; o uyarı oyunun ayarlarından kapalıysa ya da kendi sınırın
+  %35'ten yüksekse her zaman çalışırlar. Alt basılıyken canın ne olursa olsun çalışırlar. Oyunun Düzen Modu'nda ayrı bir
+  kutuları var: istediğin yere taşı; boyutu, hizalaması, sıra ya da sütun olması ayrıca seçilir. Konumu Sıfırla onları
+  yine buff'ların üstüne alır.
 
 ### Partin ve raid'in
 
@@ -176,10 +177,12 @@ taşınır, boyutlanır ve dizilişleri değişir. Diziliş, skin, boyut ve yer 
 ## Oyunun izin vermedikleri
 
 - Eklenti kendiliğinden büyü atamaz. Her buff senin tıklaman ya da tuşunla atılır.
-- Savaşta hiçbir düğme çıkamaz, yer değiştiremez, değişemez. Düğmeler savaş başladığındaki gibi kalır, attıkların solar. Bu
-  yüzden acil düğmeler savaşın başından beri yerlerindedir, gerekene kadar görünmezler ve oraya sol tıklaman onlara gider:
-  can düğmeleri yalnız canın azken, mana ve heal düğmeleri her zaman çalışır. Sık tıkladığın bir yerdeyseler Düzen Modu'nda
-  başka yere koy. İstersen soluk dursunlar, yerlerini görürsün.
+- Savaşta hiçbir düğme çıkamaz, yer değiştiremez, değişemez. Düğmeler savaş başladığındaki gibi kalır, attıkların solar.
+  Bu yüzden acil düğmeler savaşın başından beri yerlerindedir, gerekene kadar görünmezler. Oraya tıklaman gerekmeyenleri
+  geçer: can düğmeleri tıklamayı yalnız canın azken alır (bunu kapatmadıysan ve sınırın %35'ten yüksek değilse), heal
+  düğmeleri bir de dost hedefin ya da focus'un varken, onun canı ne olursa olsun. İkisi de yokken sana heal en erken
+  %35'te görünür. Mana düğmeleri her tıklamayı alır, çünkü oyunda düşük mananın belirtisi yok (Evocation iki tıklama
+  ister): sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy. İstersen soluk dursunlar, yerlerini görürsün.
 - Manan azken tuş kendiliğinden düşük rank'a geçemez: oyun, atılamayan bir büyüden sonra ikincisini denemez. Shift, Ctrl ve
   düşük rank düğmeleri bunun için.
 - WoW Forever kimsenin canını ve manasını eklentilere söylemez. Acil düğmeleri senin sınırında oyunun kendisi gösterir;

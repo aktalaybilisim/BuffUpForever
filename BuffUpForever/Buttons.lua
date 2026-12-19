@@ -337,6 +337,15 @@ local TURN = [[
 		local low = self:GetFrameRef("low")
 		if low and not low:IsVisible() and not (self:GetAttribute("alt") and IsAltKeyDown()) then return false end
 	end
+	local armed = self:GetAttribute("twice") and self:GetFrameRef("armed")
+	if armed then
+		if armed:IsShown() then return end
+		if not down then
+			armed:Show()
+			armed:RegisterAutoHide(self:GetAttribute("twice"))
+		end
+		return false
+	end
 	local most = self:GetAttribute("presses") or 0
 	if most < 2 then return end
 	local n = (self:GetAttribute("press") or 0) % most + 1

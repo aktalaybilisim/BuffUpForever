@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1
+
+- The rescue buttons no longer take the mouse's clicks in a fight while you do not need them. Those for your health take
+  clicks only while the game's low health warning shows (under 35%), the heal buttons also while you have a friendly target
+  or focus. Before, a click on an unseen one kept you from choosing an enemy there or turning the camera, and could cast a
+  heal. With Alt held they take clicks at any time. With the box "work only while it is low" off, the warning off in the
+  game's settings, or your own mark for your health above 35%, they take every click as before.
+- Healers: with no friendly target or focus, the button of a heal for you shows under 35% of your health at the soonest, when
+  it takes clicks. The heals' keys work at any health, as before.
+- Mages: Evocation's button takes two clicks. The game has no sign for low mana, so that button can be clicked while it is
+  unseen, and one stray click started Evocation. The second counts while the pointer is still on it, and two seconds longer.
+
 ## 0.2.0
 
 - New, rescue buttons for a fight (the window's Rescue tab). With your health under 20% the best Healthstone and healing

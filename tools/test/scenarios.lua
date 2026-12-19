@@ -3658,14 +3658,14 @@ for _, client in ipairs({ "forever", "classic" }) do
 	is(keys(4), "", "in a fight with full health: no potion, no Ice Block")
 	expect(saidLast():find("not low: nothing was used", 1, true), "and it says why")
 	do
-		local n, said = #G.casts, #G.said
+		local n = #G.casts
 		hurt("player", 0.9)
-		click(BuffUpForeverRescueButton1)
-		click(BuffUpForeverRescueButton2)
-		is(castsFrom(n), "", "nor does a click on their places")
-		expect(saidLast():find("not low: nothing was used", 1, true), "which says the same")
-		is(#G.said - said, 2, "once for each click")
-		expect(BuffUpForeverRescueButton1._mouse and not BuffUpForeverRescueButton1._motion, "a place not seen does not hide what is under the pointer")
+		expect(not mouse(BuffUpForeverRescueButton1) and not mouse(BuffUpForeverRescueButton2), "a click on their places goes to the world")
+		is(castsFrom(n), "", "and uses nothing")
+		expect(mouse(BuffUpForeverRescueButton1, "LeftButton", "alt"), "with Alt held they take it")
+		is(castsFrom(n), "item:13446", "and it is used")
+		expect(not mouse(BuffUpForeverRescueButton1), "Alt let go: the world's again")
+		G.itemCD = {}
 	end
 	hurt("player", 0.6)
 	is(keys(3), "", "three fifths: still nothing")
@@ -3835,7 +3835,7 @@ end
 
 print("-- a mage's mana: the gem, then Evocation")
 for _, client in ipairs({ "forever", "classic" }) do
-	local ns, G = newGame({ client = client, class = "MAGE", known = plus(MAGE, 11426, 12051), bags = { { 8007, 1 }, { 8008, 1 }, { 13446, 1 } } })
+	local ns, G = newGame({ client = client, class = "MAGE", known = plus(MAGE, 11426, 12051), bags = { { 8007, 1 }, { 8008, 1 }, { 13446, 1 } }, locale = "enUS" })
 	G.mana = client == "classic" and { 1000, 1000 } or nil
 	G.pool = { 1000, 1000 }
 	local function mana(v)
@@ -3856,14 +3856,18 @@ for _, client in ipairs({ "forever", "classic" }) do
 	wait(0.5)
 	is(seen("mana"), "Evocation", "the gem used up: Evocation at 10% already")
 	local n = #G.casts
-	click(BuffUpForeverManaButton2)
-	is(castsFrom(n), "Evocation>player", "a click casts it")
+	mouse(BuffUpForeverManaButton2)
+	is(castsFrom(n), "", "one click on it: not yet")
+	expect(saidLast():find("click again", 1, true), "and you are told")
+	mouse(BuffUpForeverManaButton2)
+	is(castsFrom(n), "Evocation>player", "the second casts it")
 	-- while it goes on nothing of ours for mana, nor the one key, breaks it off
 	G.channel = "Evocation"
 	n = #G.casts
 	click(BuffUpForeverNext)
 	click(BuffUpForeverMana)
-	click(BuffUpForeverManaButton2)
+	mouse(BuffUpForeverManaButton2)
+	mouse(BuffUpForeverManaButton2)
 	is(castsFrom(n), "", "Evocation goes on")
 	G.channel = nil
 	click(BuffUpForeverNext)
@@ -4103,6 +4107,194 @@ do
 	clean("a warlock")
 end
 
+print("-- what is not seen does not take the mouse's clicks")
+for _, client in ipairs({ "forever", "classic" }) do
+	local function on(row, ns)
+		local t = {}
+		for _, c in ipairs(ns.Rescue.rows[row]) do if c.b:IsVisible() and c.b._mouse ~= false then t[#t + 1] = c.b._name end end
+		return #t
+	end
+	local ns, G = newGame({ client = client, class = "PRIEST", known = HEALER, bags = { { 13446, 5 } }, party = { { name = "Ali", class = "WARRIOR" }, { name = "Veli", class = "MAGE" } }, locale = "enUS" })
+	G.units.boss = { name = "Boss", foe = true, auras = {} }
+	G.target = "boss"
+	fight(true)
+	wait(0.5)
+	local health, heals = #ns.Rescue.rows.health, #ns.Rescue.rows.heal
+	expect(health >= 3 and heals == 3, client .. ": the potion and the priest's own heals, a heal and its lower ranks")
+	is(on("health", ns) .. on("heal", ns), "00", "full health, an enemy as your target: every place is the world's")
+	local n = #G.casts
+	expect(not mouse(BuffUpForeverHeal1) and not mouse(BuffUpForeverRescueButton1), "a click there")
+	is(castsFrom(n), "", "casts nothing")
+	click(BuffUpForeverHeal1)
+	is(castsFrom(n), "Flash Heal>player", "the heal's key works all the same")
+	-- you, with nobody to heal: the heal shows when it takes clicks, not before
+	hurt("player", 0.45)
+	is(seen("heal") .. on("heal", ns), "0", "45%: not seen yet, though the mark is 50%")
+	hurt("player", 0.3)
+	expect(seen("heal"):find("Flash Heal", 1, true) and on("heal", ns) == heals and on("health", ns) == health, "30%: seen, and all take clicks")
+	n = #G.casts
+	expect(mouse(BuffUpForeverHeal1), "a click is the button's")
+	is(castsFrom(n), "Flash Heal>player", "and heals you")
+	hurt("player", 0.9)
+	is(on("health", ns) .. on("heal", ns), "00", "better, in the same fight: the world's again")
+	-- someone to heal: the heals, not what is for you
+	G.target = "party1"
+	fire("PLAYER_TARGET_CHANGED")
+	is(on("health", ns) .. on("heal", ns), "03", "a friend as your target: the heals only")
+	expect(BuffUpForeverHeal1._passes, "the pointer itself goes through them")
+	n = #G.casts
+	mouse(BuffUpForeverHeal1)
+	is(castsFrom(n), "Flash Heal>party1", "a click heals them")
+	G.units.party1.dead = true
+	wait(0.5)
+	is(on("heal", ns), 0, "dead: the world's")
+	G.units.party1.dead, G.target, G.focus = nil, "boss", "party2"
+	fire("PLAYER_TARGET_CHANGED")
+	is(on("heal", ns), 3, "an enemy as your target, a friend as your focus")
+	G.target, G.focus = nil, nil
+	fire("PLAYER_TARGET_CHANGED")
+	is(on("heal", ns), 0, "neither")
+	-- at no health and with no target is one of them seen that does not take a click
+	local dead, idle = {}, {}
+	for _, who in ipairs({ "boss", "party1", "player" }) do
+		G.target = who
+		fire("PLAYER_TARGET_CHANGED")
+		for share = 2, 100, 7 do
+			hurt("player", share / 100)
+			hurt("party1", share / 100)
+			fire("UNIT_HEALTH", "target")
+			wait(0.25)
+			for _, row in ipairs({ "health", "heal" }) do
+				for _, c in ipairs(ns.Rescue.rows[row]) do
+					if c.host._alpha > 0 and c.b._mouse == false then dead[#dead + 1] = who .. " " .. share .. "% " .. c.b._name end
+					if c.b._mouse ~= false and share > 35 and (row == "health" or who == "boss") then idle[#idle + 1] = who .. " " .. share .. "% " .. c.b._name end
+				end
+			end
+		end
+	end
+	is(table.concat(dead, ", "), "", "none is seen and dead")
+	is(table.concat(idle, ", "), "", "none is in the way without need")
+	fight(false)
+	wait(1)
+	-- the mark raised in a fight: none is seen before it takes clicks, until the next fight
+	G.target = nil
+	fire("PLAYER_TARGET_CHANGED")
+	hurt("player", 0.9)
+	fight(true)
+	ns.db.rescueAt = 60
+	hurt("player", 0.5)
+	is(seen("health") .. on("health", ns), "0", "your mark raised to 60% in the fight: at 50% not seen, as it takes no click yet")
+	hurt("player", 0.3)
+	expect(seen("health") ~= "" and on("health", ns) == health, "30%: seen, and takes clicks")
+	fight(false)
+	wait(1)
+	hurt("player", 0.5)
+	ns.Rescue.touch()
+	fight(true)
+	expect(seen("health") ~= "" and on("health", ns) == health, "the next fight: at 50% seen and takes clicks")
+	ns.db.rescueAt = 20
+	fight(false)
+	wait(1)
+	-- in Edit Mode neither Alt nor a target turns them on
+	G.target = nil
+	fire("PLAYER_TARGET_CHANGED")
+	EditModeManagerFrame:Show()
+	G.target = "party1"
+	fire("PLAYER_TARGET_CHANGED")
+	expect(not mouse(BuffUpForeverHeal1) and not mouse(BuffUpForeverRescueButton1, "LeftButton", "alt"), "in Edit Mode: none")
+	EditModeManagerFrame:Hide()
+	-- the box off: as your mark says, and every click is theirs
+	ns.db.rescueLow = false
+	ns.Rescue.touch()
+	G.target = "boss"
+	hurt("player", 0.9)
+	fight(true)
+	is(on("health", ns) .. on("heal", ns), health .. heals, "the box off: they take all")
+	hurt("player", 0.45)
+	expect(seen("heal"):find("Flash Heal", 1, true), "and a heal for you shows at your mark, 50%")
+	fight(false)
+	wait(1)
+	-- only the heals turned on
+	ns.db.rescueLow, ns.db.rescue = true, false
+	ns.Rescue.touch()
+	hurt("player", 0.9)
+	fight(true)
+	is(on("heal", ns), 0, "the heals without the potion's: the same")
+	hurt("player", 0.2)
+	is(on("heal", ns), heals, "low")
+	-- another addon's fault kept the game from showing its warning
+	hurt("player", 0.9)
+	fire("ADDON_ACTION_BLOCKED", "SomeAddon", "LowHealthFrame:Show()")
+	expect(saidLast():find("hold Alt", 1, true), "the warning could not show: you are told of Alt")
+	expect(not mouse(BuffUpForeverHeal1) and mouse(BuffUpForeverHeal1, "LeftButton", "alt"), "with which they work")
+	fight(false)
+	wait(1)
+	fight(true)
+	is(on("heal", ns), heals, "from the next fight on they take all")
+	clean("unseen, not in the way")
+end
+
+print("-- Evocation's button: two clicks")
+for _, client in ipairs({ "forever", "classic" }) do
+	local ns, G = newGame({ client = client, class = "MAGE", known = plus(MAGE, 12051), bags = { { 8008, 1 } }, locale = "enUS" })
+	fight(true)
+	local function clicks(n)
+		local from = #G.casts
+		for _ = 1, n do mouse(BuffUpForeverManaButton2) end
+		return castsFrom(from)
+	end
+	is(clicks(1), "", client .. ": a click meant for the world starts nothing")
+	expect(saidLast():find("Evocation: click again", 1, true), "it says what was there")
+	G.pointer = nil
+	wait(4)
+	is(clicks(1), "", "much later another one: still nothing")
+	G.pointer = nil
+	wait(1)
+	is(clicks(1), "Evocation>player", "soon after it: Evocation")
+	G.pointer = nil
+	wait(4)
+	is(clicks(1), "", "later on it starts anew")
+	wait(6)
+	is(clicks(1), "Evocation>player", "the pointer still there: it waits for you")
+	G.pointer = nil
+	wait(4)
+	-- refused (the global cooldown): the next click tries again, it does not start anew
+	clicks(1)
+	local said = #G.said
+	G.cdStart, G.cdDur = G.clock, 1.5
+	is(clicks(1), "", "the second click on the global cooldown: refused")
+	G.cdStart, G.cdDur = 0, 0
+	is(clicks(1), "Evocation>player", "a third one casts it")
+	is(#G.said, said, "and nothing more is said")
+	fight(false)
+	wait(1)
+	fight(true)
+	is(clicks(1), "", "nor does one of the last fight count")
+	local n = #G.casts
+	mouse(BuffUpForeverManaButton1)
+	is(castsFrom(n), "item:8008", "the gem: one click")
+	fight(false)
+	wait(1)
+	-- without a gem Evocation has the first button, with one again the second
+	G.bags = {}
+	fire("BAG_UPDATE_DELAYED")
+	fight(true)
+	n = #G.casts
+	mouse(BuffUpForeverManaButton1)
+	is(castsFrom(n), "", "no gem, Evocation on the first button: one click is not enough")
+	mouse(BuffUpForeverManaButton1)
+	is(castsFrom(n), "Evocation>player", "two are")
+	fight(false)
+	wait(1)
+	G.bags, G.itemCD = { { id = 8008, n = 1 } }, {}
+	fire("BAG_UPDATE_DELAYED")
+	fight(true)
+	n = #G.casts
+	mouse(BuffUpForeverManaButton1)
+	is(castsFrom(n), "item:8008", "a gem there again: one click")
+	clean("Evocation's button")
+end
+
 print("-- off, faint, Edit Mode")
 do
 	local ns, G = newGame({ class = "PRIEST", known = HEALER, bags = { { 13446, 1 } } })
@@ -4131,8 +4323,9 @@ do
 	expect(BuffUpForeverHeal1R3:IsVisible() and BuffUpForeverHeal1R3._alpha == 1, "with the lower ranks' places")
 	EditModeManagerFrame:Hide()
 	expect(not BuffUpForeverRescueBar:IsShown(), "and lets go of them")
+	hurt("player", 0.1)
 	fight(true)
-	expect(BuffUpForeverRescueButton1._mouse == true, "in a fight they take clicks")
+	expect(BuffUpForeverRescueButton1._mouse == true, "in a fight, your health low, they take clicks")
 	fight(false)
 	clean("off")
 	ns, G = newGame({ class = "WARRIOR" })

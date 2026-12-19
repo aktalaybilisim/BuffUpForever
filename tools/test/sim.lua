@@ -194,10 +194,38 @@ local function protected(f, seen)
 	return false
 end
 local function guard(f, what)
-	if G and G.combat and protected(f) then
+	if G and G.combat and not G.restricted and protected(f) then
 		G.blocked[#G.blocked + 1] = tostring(f._name) .. ":" .. what
 		error("ADDON_ACTION_BLOCKED " .. tostring(f._name) .. ":" .. what .. "()", 3)
 	end
+end
+
+-- The game's restricted code: what a frame lets it do (RestrictedFrames.lua), and the globals it has. Another one is an error.
+local HANDLES = {}
+for k in ([[GetName GetID IsShown IsVisible GetWidth GetHeight GetScale GetEffectiveScale GetRect GetFrameLevel GetFrameStrata IsMouseEnabled
+	IsMouseClickEnabled IsMouseMotionEnabled IsProtected GetAttribute GetFrameRef GetEffectiveAttribute GetChildren GetChildList GetParent
+	GetMousePosition IsUnderMouse GetNumPoints GetPoint Show Hide SetID SetWidth SetHeight SetScale SetAlpha ClearAllPoints SetPoint SetAllPoints
+	SetAttribute ClearBindings ClearBinding SetBindingClick SetBinding Raise Lower SetFrameLevel SetFrameStrata SetParent EnableMouse
+	RegisterAutoHide UnregisterAutoHide AddToAutoHide Disable Enable Run RunFor RunAttribute ChildUpdate CallMethod]]):gmatch("%a+") do HANDLES[k] = true end
+local function handle(f)
+	return setmetatable({}, { __index = function(_, k)
+		if not HANDLES[k] then error("a frame in the game's restricted code has no " .. tostring(k)) end
+		return function(_, ...)
+			if G.combat and not protected(f) then error("Invalid frame handle") end
+			local was = G.restricted
+			G.restricted = true
+			local r = { pcall(f[k], f, ...) }
+			G.restricted = was
+			if not r[1] then error(r[2], 0) end
+			if k == "GetFrameRef" then return r[2] and handle(r[2]) end
+			return unpack(r, 2)
+		end
+	end })
+end
+local function restricted(f, body, names, ...)
+	if body:find("function") then error("The function keyword is not permitted") end
+	local only = setmetatable({ IsAltKeyDown = IsAltKeyDown }, { __index = function(_, k) error("the game's restricted code has no " .. k) end })
+	return assert(load("local self, " .. names .. " = ... " .. body, "restricted", "t", only))(handle(f), ...)
 end
 
 local M = {} -- the methods that do something; any other capitalized one does nothing
@@ -239,8 +267,13 @@ function M:GetText() return rawget(self, "_text") end
 function M:SetTextColor(r, g, b) self._color = { r, g, b } end
 function M:GetStringWidth() return #(rawget(self, "_text") or "") * 5 end
 function M:SetTexture(t) self._tex = t end
-function M:EnableMouse(v) self._mouse, self._motion = v and true or false, v and true or false end
-function M:SetMouseMotionEnabled(v) self._motion = v and true or false end
+function M:EnableMouse(v) guard(self, "EnableMouse") self._mouse, self._motion = v and true or false, v and true or false end
+function M:SetMouseMotionEnabled(v) guard(self, "SetMouseMotionEnabled") self._motion = v and true or false end
+function M:SetPropagateMouseMotion(v) guard(self, "SetPropagateMouseMotion") self._passes = v and true or false end
+function M:RegisterAutoHide(ttl) -- (SecureHoverDriver.lua: it waits for the pointer to come, counts once that has left)
+	if not G.restricted then error("not a frame's own function") end
+	G.hovers[self] = { state = "new", ttl = ttl }
+end
 function M:SetAtlas(a) self._atlas = a end
 function M:AddMaskTexture(m) self._mask = m end
 function M:RemoveMaskTexture(m)
@@ -253,7 +286,13 @@ function M:GetNormalTexture() return rawget(self, "_normal") end
 function M:SetScale(v) guard(self, "SetScale") self._scale = v end
 function M:GetScale() return rawget(self, "_scale") or 1 end
 function M:GetEffectiveScale() return (rawget(self, "_scale") or 1) * (rawget(self, "_parent") and self._parent:GetEffectiveScale() or 1) end
-function M:SetAttribute(a, v) if not G.restricted then guard(self, "SetAttribute") end self["@" .. a] = v end
+function M:SetAttribute(a, v)
+	guard(self, "SetAttribute")
+	self["@" .. a] = v
+	local state = rawget(self, "_states") and a:match("^state%-(.+)")
+	local body = state and rawget(self, "@_onstate-" .. state)
+	if body then restricted(self, body, "stateid, newstate", state, v) end
+end
 function M:GetAttribute(a) return rawget(self, "@" .. a) end
 function M:SetPoint(p, rel, rp, x, y)
 	guard(self, "SetPoint")
@@ -358,7 +397,18 @@ function M:SetCooldownFromDurationObject(d) self._durObj = d end
 function M:Clear() self._cd = nil end
 function M:GetName() return self._name end
 function M:GetParent() return rawget(self, "_parent") end
-function M:SetParent(p) guard(self, "SetParent") self._parent = p end
+function M:SetParent(p)
+	guard(self, "SetParent")
+	local was, old = self:IsVisible(), rawget(self, "_parent")
+	for i, k in ipairs(old and rawget(old, "_kids") or {}) do if k == self then table.remove(old._kids, i) break end end
+	self._parent = p
+	if p then
+		p._kids = rawget(p, "_kids") or {}
+		table.insert(p._kids, self)
+	end
+	local is = self:IsVisible()
+	if was ~= is then tell(self, is and "OnShow" or "OnHide") end
+end
 function M:GetChildren()
 	local out = {}
 	for _, k in ipairs(rawget(self, "_kids") or {}) do if k._kind ~= "Texture" then out[#out + 1] = k end end
@@ -396,6 +446,44 @@ local function onUnit(u, name)
 	for _, a in ipairs(G.units[u].auras) do if a.name == name and (a.exp == 0 or a.exp > G.clock) then return a end end
 end
 
+-- The state drivers (SecureStateDriver.lua): "[conditions] value; value", set anew only when it is another one
+local conditions
+local function drive()
+	local was = G.restricted
+	for f, drivers in pairs(G.drivers) do
+		for attribute, values in pairs(drivers) do
+			for clause in (values .. "; "):gmatch("(.-); ") do
+				local cond, value = clause:match("^(%[.*%]) (.+)$")
+				if not cond or conditions(cond) then
+					value = value or clause
+					G.restricted = true
+					if f:GetAttribute(attribute) ~= value then f:SetAttribute(attribute, value) end
+					G.restricted = was
+					break
+				end
+			end
+		end
+	end
+end
+local function hover(elapsed)
+	for f, h in pairs(G.hovers) do
+		local at = rawget(f, "_pt")
+		if not f:IsVisible() then G.hovers[f] = nil
+		elseif G.pointer and (G.pointer == f or at and at[2] == G.pointer) then h.state = true
+		elseif h.state == true then h.state = h.ttl
+		elseif h.state == "new" then h.state = false
+		elseif h.state then
+			h.state = h.state - elapsed
+			if h.state <= 0 then
+				G.hovers[f], G.restricted = nil, true
+				f:Hide()
+				G.restricted = false
+			end
+		end
+	end
+end
+local DRIVES = { PLAYER_TARGET_CHANGED = true, PLAYER_FOCUS_CHANGED = true, PLAYER_REGEN_DISABLED = true, PLAYER_REGEN_ENABLED = true, MODIFIER_STATE_CHANGED = true }
+
 local function fire(event, ...)
 	for _, f in ipairs(G.frames) do
 		local ev = rawget(f, "_events")
@@ -406,6 +494,7 @@ local function fire(event, ...)
 		end
 		if units and mine and rawget(f, "_OnEvent") then f._OnEvent(f, event, ...) end
 	end
+	if DRIVES[event] then drive() end
 end
 
 -- Time passes: timers run as they are due, OnUpdate four times a second on the frames shown.
@@ -420,6 +509,8 @@ local function wait(seconds)
 		local due = {}
 		for i = #G.timers, 1, -1 do if G.timers[i].at <= G.clock then table.insert(due, 1, table.remove(G.timers, i)) end end
 		for _, t in ipairs(due) do t.fn() end
+		drive()
+		hover(0.25)
 		for _, f in ipairs(G.frames) do
 			if rawget(f, "_OnUpdate") and f:IsVisible() then f._OnUpdate(f, 0.25) end
 		end
@@ -569,7 +660,7 @@ function useItem(id, slot, guid)
 end
 
 -- What a macro line's conditions say: the unit to cast on; false: none of them holds. ("[@target,help,nodead][@player]")
-local function conditions(text)
+function conditions(text)
 	if not text then return "player" end
 	for set in text:gmatch("%[(.-)%]") do
 		local unit, ok = nil, true
@@ -581,6 +672,7 @@ local function conditions(text)
 			elseif c == "harm" then ok = ok and m ~= nil and m.foe == true
 			elseif c == "nodead" then ok = ok and not (m and m.dead)
 			elseif c:find("^nochanneling:") then ok = ok and G.channel ~= c:match(":(.+)$")
+			elseif c == "mod:alt" then ok = ok and G.alt == true
 			elseif c:find("^form:") then ok = ok and (G.stance or 0) == tonumber(c:match("%d+"))
 			else error("a macro condition the game does not know: " .. c) end
 		end
@@ -668,9 +760,7 @@ function click(b, button, modifier)
 		local go = true -- (false from the wrap: the game leaves the click itself out, not what is after it)
 		if rawget(b, "_PreClick") then b._PreClick(b, button, down) end
 		if rawget(b, "_wrap") then -- (the game's own code, which may change a button in a fight)
-			G.restricted = true
 			go = b._wrap(b, button, down) ~= false
-			G.restricted = false
 		end
 		if go and not down and b._secure then
 			local kind = get("type")
@@ -683,6 +773,20 @@ function click(b, button, modifier)
 	end
 	G.inClick = outer
 	G.shift, G.alt = false, alt
+end
+
+-- A click of the mouse on a button's place (`click` is a key's, or a macro's). False: the button does not take it, it goes to the
+-- world. The pointer stays there until G.pointer is nil.
+local function mouse(b, button, modifier)
+	local alt = G.alt
+	G.pointer, G.alt = b, alt or modifier == "alt"
+	fire("MODIFIER_STATE_CHANGED")
+	local takes = b:IsVisible() and rawget(b, "_mouse") ~= false
+	if takes then click(b, button, modifier) end
+	hover(0) -- (the same frame: the pointer is still there)
+	G.alt = alt
+	fire("MODIFIER_STATE_CHANGED")
+	return takes
 end
 
 -- A fight starts or ends
@@ -706,7 +810,7 @@ local function newGame(o)
 		or k:find("^BINDING_") or k:find("^SLASH_") or k:find("^C_%u")) then _G[k] = nil end end
 	G = { client = forever and "forever" or "classic", clock = 100000, frames = {}, timers = {}, units = {}, known = {}, bags = {}, casts = {},
 		said = {}, chat = {}, blocked = {}, errors = {}, enchants = { {}, {} }, equipped = { [16] = 100 }, bindings = {}, unknownEvents = {}, power = 0,
-		auraFrames = {}, itemCD = {}, red = {} }
+		auraFrames = {}, itemCD = {}, red = {}, drivers = {}, hovers = {} }
 	G.units.player = { name = "Me", class = o.class, race = o.race or "Human", level = o.level or 60, auras = {}, sub = 1 }
 	for _, id in ipairs(o.known or {}) do G.known[id] = true end
 	for _, e in ipairs(o.bags or {}) do G.bags[#G.bags + 1] = { id = e[1], n = e[2] or 1 } end
@@ -754,6 +858,15 @@ local function newGame(o)
 			end
 		end
 		if template and template:find("Secure") then f._secure = true end
+		if template and template:find("SecureHandlerStateTemplate") then f._states = true end
+		if template and template:find("SecureHandlerShowHideTemplate") then
+			for _, ev in ipairs({ "OnShow", "OnHide" }) do
+				f["_" .. ev] = function(self)
+					local body = self:GetAttribute("_" .. ev:lower())
+					if body then restricted(self, body, "_") end
+				end
+			end
+		end
 		if name then _G[name] = f end
 		if type(template) == "string" and template:find("^EditModeSystemSelection") then -- Edit Mode's box over a frame
 			f.parent = parent
@@ -1001,8 +1114,23 @@ local function newGame(o)
 	end
 	SecureHandlerWrapScript = function(f, script, header, body)
 		if script ~= "OnClick" or not header._secure then error("not a wrap the game takes") end
-		local only = setmetatable({ IsAltKeyDown = IsAltKeyDown }, { __index = function(_, k) error("the game's restricted code has no " .. k) end })
-		f._wrap = assert(load("local self, button, down = ... " .. body, "wrap", "t", only))
+		if rawget(f, "_wrap") then error("wrapped twice") end
+		f._wrap = function(b, button, down) return restricted(b, body, "button, down", button, down) end
+	end
+	SecureHandlerExecute = function(f, body)
+		guard(f, "Execute")
+		if not f._secure then error("Header frame must be explicitly protected") end
+		restricted(f, body, "_")
+	end
+	RegisterStateDriver = function(f, state, values)
+		guard(f, "SetAttribute")
+		G.drivers[f] = G.drivers[f] or {}
+		G.drivers[f]["state-" .. state] = values
+		drive()
+	end
+	UnregisterStateDriver = function(f, state)
+		guard(f, "SetAttribute")
+		if G.drivers[f] then G.drivers[f]["state-" .. state] = nil end
 	end
 	SecureHandlerSetFrameRef = function(f, label, ref)
 		guard(f, "SetAttribute")
@@ -1012,7 +1140,11 @@ local function newGame(o)
 	-- the game's own low health warning: its code may show it in a fight too (o.noFlash: turned off in the game's settings)
 	LowHealthFrame = newFrame("LowHealthFrame")
 	LowHealthFrame._shown = false
-	LowHealthFrame:SetScript("OnEvent", function(self) self._shown = not G.units.player.dead and (G.units.player.hp or 1) <= 0.35 end)
+	LowHealthFrame:SetScript("OnEvent", function(self)
+		G.restricted = true -- (the game's own code)
+		self:SetShown(not G.units.player.dead and (G.units.player.hp or 1) <= 0.35)
+		G.restricted = false
+	end)
 	LowHealthFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 	if o.noFlash then LowHealthFrame._OnEvent = nil else LowHealthFrame:RegisterUnitEvent("UNIT_HEALTH", "player") end
 	Enum = { EditModeSettingDisplayType = { Dropdown = 0, Checkbox = 1, Slider = 2 }, LuaCurveType = { Linear = 0, Step = 1, Cosine = 2, Cubic = 3 } }

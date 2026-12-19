@@ -209,7 +209,9 @@ No. The game lets an addon cast only from your own click or key press. One press
 The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. If you are a mage
 with Ice Barrier, the key's presses go in turn there: one tries Ice Barrier, the next one casts a buff of yours that was
 missing as the fight began, each once. The rescue buttons are in their place from the start of the fight, unseen until
-your health or mana is low. A left click there goes to them, so keep them where you do not click: Edit Mode moves them.
+your health or mana is low. A click there passes the ones for your health while that is fine. The mana gem and Evocation
+have no such sign from the game and take the click, so Evocation wants two. A healer's heals take it too while a friend is
+your target or focus: keep those where you do not click. Edit Mode moves them all.
 
 **Does it drink a potion by itself?**
 No. It shows the button; you click it or press your key. That key goes by the game's own low health warning, which comes
@@ -408,7 +410,9 @@ Hayır. Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tu�
 Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar.
 Mage iseniz ve Ice Barrier'ınız varsa basışlar sırayla gider: biri Ice Barrier'ı dener, sonraki savaş başında eksik olan
 buff'larınızdan birini atar, her birini bir kez. Acil düğmeleri savaşın başından beri yerindedir; canınız ya da mananız
-azalana kadar görünmezler. Oraya sol tıklamanız onlara gider; tıklamadığınız bir yerde dursunlar, yerlerini Düzen
+azalana kadar görünmezler. Canınız iyiyken oraya tıklamanız can düğmelerini geçer, oyun dünyasına gider. Mana taşı ile
+Evocation için oyunda böyle bir belirti yok, tıklamayı onlar alır; bu yüzden Evocation iki tıklama ister. Dost bir hedefiniz
+ya da focus'unuz varken heal düğmeleri de tıklamayı alır; onlar tıklamadığınız bir yerde dursun. Hepsinin yerini Düzen
 Modu'nda değiştirebilirsiniz.
 
 **Kendiliğinden potion içer mi?**

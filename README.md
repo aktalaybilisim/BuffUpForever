@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.2.0. Everything runs inside the game.
+Version 0.2.1. Everything runs inside the game.
 
 ## Features
 
@@ -55,18 +55,20 @@ Version 0.2.0. Everything runs inside the game.
 - **A mage's mana under 10%**: the best mana gem in your bags. With the mana gone, or no gem left, Evocation shows too.
   Their key uses the gem, and casts Evocation only once that went off: with full mana the game refuses the gem, so
   neither is wasted. With no gem it takes a second press. You can also keep Evocation off the key, or have it with every
-  second press.
-- **Healers**: your fastest heal, or up to four you choose, each with a key of its own. It goes on your friendly target, else
-  your focus, else you, and shows when their health is under 50%. With too little mana for the highest rank, the button of
-  a lower one you can pay for shows next to it (R4). With the key, Shift casts the middle rank and Ctrl the lowest.
+  second press. Evocation's button takes two clicks, so that a stray one does not start it.
+- **Healers**: your fastest heal, or up to four you choose, each with a key of its own. It goes on your friendly target,
+  else your focus, else you, and shows when their health is under 50% (yours: under 35%). With too little mana for the
+  highest rank, the button of a lower one you can pay for shows next to it (R4). With the key, Shift casts the middle
+  rank and Ctrl the lowest.
 - **None cuts off another**: each has its own place, no cast is stopped, and neither the mana buttons nor the one key break
   off Evocation.
-- All on the window's **Rescue** tab: turn each on or off, choose the marks and the keys. They stand right over the buttons
-  of your missing buffs. The keys for your health and mana do nothing out of a fight. The key and the buttons for your
-  health do nothing while it is not low: they go by the game's own low health warning (under 35%), as the game does not tell
-  addons your health in a fight. A box turns that off; with the warning off in the game's settings, or your own mark above
-  35%, they always work. With Alt held they work at any health. In the game's Edit Mode they have a box of their own: put
-  them anywhere, with their own size, side, and a row or a column. Reset Position takes them back over your buffs.
+- All on the window's **Rescue** tab: turn each on or off, choose the marks and the keys. They stand right over the
+  buttons of your missing buffs. The keys for your health and mana do nothing out of a fight. The key and the buttons
+  for your health do nothing while it is not low (a click goes to the game world): they go by the game's own low health
+  warning (under 35%), as the game does not tell addons your health in a fight. A box turns that off; with the warning
+  off in the game's settings, or your own mark above 35%, they always work. With Alt held they work at any health. In
+  the game's Edit Mode they have a box of their own: put them anywhere, with their own size, side, and a row or a
+  column. Reset Position takes them back over your buffs.
 
 ### Your party and raid
 
@@ -181,9 +183,12 @@ resized and given another layout in the game's Edit Mode. Layout, skin, size and
 
 - An addon cannot cast by itself. Every buff is your own click or key press.
 - In a fight no button may appear, move or change. The buttons stay as they were when it started, and the ones you cast
-  fade. So the rescue buttons are in their place from the start of the fight, unseen until they are needed, and a left click
-  there goes to them: the health buttons work only while your health is low, the mana and heal buttons always. If you click
-  there often, put them elsewhere in Edit Mode. You can have them faint instead, to see where they are.
+  fade. So the rescue buttons are in their place from the start of the fight, unseen until they are needed, and a left
+  click there goes past those you do not need: the health buttons take clicks only while your health is low (unless you
+  turned that off, or your mark is above 35%), the heal buttons also while you have a friendly target or focus, at any
+  health of theirs. With neither, a heal for you shows under 35% at the soonest. The mana buttons take every click, as
+  the game has no sign for low mana (Evocation wants two): if you click there often, put them elsewhere in Edit Mode.
+  You can have them faint instead, to see where they are.
 - A key cannot choose a lower rank by itself when your mana is low: the game tries no second spell after one that failed.
   That is what Shift, Ctrl and the buttons of the lower ranks are for.
 - On WoW Forever addons are not told how much health or mana anyone has. The game itself shows the rescue buttons at your

@@ -1257,15 +1257,15 @@ local function buildRescue(page)
 		L(KEY_HELP[1], KEY_HELP[2]))
 
 	page.rescueLow = settingCheck(page, 0, -42, "rescueLow", L("Acil can tuşu ve düğmeleri yalnız canın azken çalışsın", "The key and buttons for your health work only while it is low"),
-		L("Canın az değilken tuşa basman ya da düğmelere tıklaman potion'ını ve büyünü harcamaz. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa ya da üstteki sınırın %35'ten yüksekse her zaman çalışırlar. Alt basılıyken canın ne olursa olsun çalışırlar.",
-			"While your health is not low a press or a click spends no potion and no spell. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings, or your mark above 35%, they always work. With Alt held they work at any health."))
+		L("Canın az değilken tuşa basman potion'ını ve büyünü harcamaz, düğmelerin yerine tıklaman da oyun dünyasına gider. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa ya da üstteki sınırın %35'ten yüksekse her zaman çalışırlar. Alt basılıyken canın ne olursa olsun çalışırlar. Dost hedefin ve focus'un yokken heal düğmeleri de böyledir; sana heal o zaman en erken %35'te görünür.",
+			"While your health is not low a press spends no potion and no spell, and a click where the buttons are goes to the game world. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings, or your mark above 35%, they always work. With Alt held they work at any health. With no friendly target or focus the heal buttons do the same: a heal for you then shows under 35% at the soonest."))
 
 	local y = -84
 	if Rescue.isMage() then
 		heading(page, 4, y, L("Manan azalınca (savaşta)", "Your mana low (in a fight)"))
 		page.mana = settingCheck(page, 0, y - 16, "manaRescue", L("Mana taşı ve Evocation", "Mana gem and Evocation"),
-			L("Çantandaki en iyi mana taşı. Manan bitince (%5) ya da taş kalmayınca Evocation da çıkar. Evocation sürerken hiçbiri onu kesmez.",
-				"The best mana gem in your bags. With your mana gone (5%), or no gem left, Evocation shows too. None of them cuts off Evocation."))
+			L("Çantandaki en iyi mana taşı. Manan bitince (%5) ya da taş kalmayınca Evocation da çıkar. Evocation sürerken hiçbiri onu kesmez. Evocation düğmesi iki tıklama ister: oyun düşük manayı bildirmediği için görünmezken de tıklanabilir, yanlış bir tıklama onu başlatmasın.",
+				"The best mana gem in your bags. With your mana gone (5%), or no gem left, Evocation shows too. None of them cuts off Evocation. Its button takes two clicks: the game tells nobody of low mana, so it can be clicked while unseen too, and a stray click must not start it."))
 		page.manaAt = mark(y - 17, "manaAt", function() return db.manaRescue end, L("Mana bunun altına inince çıkar", "Shows when your mana is under this"), change)
 		page.manaKey = keyButton(page, 420, y - 17, 140, ns.MANA_COMMAND, L("Acil mana tuşu", "The key for your mana"),
 			L("İlk basış mana taşını kullanır, sonraki Evocation atar (aşağıdaki seçime göre). Yalnız savaşta çalışır.", "The first press uses the mana gem, the next one casts Evocation (as chosen below). It works in a fight only."), L(KEY_HELP[1], KEY_HELP[2]))
@@ -1316,8 +1316,8 @@ local function buildRescue(page)
 		y = y - 62 - 5 * 25 - 8
 	end
 	page.faint = settingCheck(page, 0, y, "rescueFaint", L("Gerek yokken de soluk dursunlar", "Faint while there is no need, not unseen"),
-		L("Kapalıyken düğmeler gerekene kadar hiç görünmez. Oyun savaşta düğme ekletmediği için savaşta yerlerinde yine dururlar ve oraya sol tıklaman onlara gider: can düğmeleri yalnız canın azken, mana ve heal düğmeleri her zaman çalışır. Sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy.",
-			"Off: the buttons are not seen until they are needed. The game lets no button come in a fight, so in one they are in their place all the same and a left click there goes to them: the health buttons work only while your health is low, the mana and heal buttons always. If you click there often, put them elsewhere in Edit Mode."))
+		L("Kapalıyken düğmeler gerekene kadar hiç görünmez. Oyun savaşta düğme ekletmediği için savaşta yerlerinde yine dururlar. Üstteki \"yalnız canın azken\" kutusu açıkken can düğmelerinin yerine tıklaman canın az değilse oyun dünyasına gider, heal düğmelerininki de dost hedefin ya da focus'un yoksa. Dost hedefin varken heal düğmelerinin, her zaman da mana düğmelerinin yeri tıklamayı alır (Evocation iki tıklama ister): sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy.",
+			"Off: the buttons are not seen until they are needed. The game lets no button come in a fight, so in one they are in their place all the same. With the box \"only while it is low\" above on, a click where the health buttons are goes to the game world while your health is not low, and one where the heals are while you have no friendly target or focus either. With one the heals' place takes the click, the mana buttons' always does (Evocation wants two): if you click there often, put them elsewhere in Edit Mode."))
 	hint(page, 4, y - 30, PAGE_W - 8, L("Yerleri: eksik buff düğmelerinin üstü. Oyunun Düzen Modu'nda ayrı kutuları var: yerini, boyutunu, sıra ya da sütun olmasını seç.",
 		"Their place: over the buttons of your missing buffs. In the game's Edit Mode they have a box of their own: its place, size, a row or a column."))
 end

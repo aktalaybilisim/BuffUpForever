@@ -28,6 +28,8 @@ local MAX_HEALS = 4  -- a healer's buttons
 local EMPTY = 0.05   -- a mage's mana is gone: what Evocation waits for
 local FAINT, DIM = 0.25, 0.35 -- shown while there is no need (a setting); on cooldown
 local OTHERS = "[@target,help,nodead][@focus,help,nodead][@player]"
+local FLASH = 35     -- the game's own low health warning: at this share of your health
+local AGAIN = 2      -- Evocation's button: so many seconds for the second click, once the pointer has left it
 
 Rescue.MAX_HEALS = MAX_HEALS
 
@@ -35,6 +37,7 @@ local rows = {}    -- health, mana, heal: each a list of the cells in use { host
 local cells = {}   -- [button's name] = its cell, in use or not
 local keys = {}    -- [name] = a button that is never on the screen: a key presses it
 local dirty, drawn = true, nil
+local watching, guarded -- is the health's row, and the heals' one, bound to the game's low health warning? (watches)
 local now          -- what the buttons hold: { health = { needs }, mana = { needs }, heal = { needs }, key =, manaKey = }
 
 local function yes(v) return v == true or v == 1 end
@@ -327,9 +330,15 @@ local function healed()
 	return "player"
 end
 
-local function markOf(need)
-	if need.at == "health" then return "health", (tonumber(db.rescueAt) or 20) / 100 end
-	if need.at == "heal" then return "health", (tonumber(db.healAt) or 50) / 100 end
+local function markOf(need, unit)
+	-- (yours: not before it takes clicks, gate. The marks can be changed in a fight, what takes clicks cannot.)
+	if need.at == "health" or need.at == "heal" then
+		local heal = need.at == "heal"
+		local mark = tonumber(heal and db.healAt or not heal and db.rescueAt) or (heal and 50 or 20)
+		local held = watching
+		if heal then held = guarded and unit == "player" end
+		return "health", (held and math.min(mark, FLASH) or mark) / 100
+	end
 	-- Evocation waits until the mana is gone, but not when there is no gem to use before it
 	if need.at == "empty" and need.gem and Core.count(need.gem) > 0 and not cooling(need.gem) then return "mana", EMPTY end
 	return "mana", (tonumber(db.manaAt) or 10) / 100
@@ -343,7 +352,7 @@ local function fade()
 		for _, c in ipairs(row) do
 			local a = 1
 			if not kit.editing() then
-				local what, mark = markOf(c.need)
+				local what, mark = markOf(c.need, unit)
 				if dead then a = 0 elseif c.need.after and ready(c.need.after) then a = rest else a = Rescue.solid(c.need.at == "heal" and unit or "player", what, mark, rest) end
 			end
 			if not pcall(c.host.SetAlpha, c.host, a) then c.host:SetAlpha(1) end
@@ -419,6 +428,7 @@ local function cellOf(name, bar)
 		c.b:SetPoint("CENTER", c.host, "CENTER", 0, 0)
 		-- unseen, it must not be in the way of the mouse: the right button (the camera) goes through (and the pointer itself: put)
 		if c.b.SetPassThroughButtons then pcall(c.b.SetPassThroughButtons, c.b, "RightButton", "MiddleButton", "Button4", "Button5") end
+		if c.b.SetPropagateMouseMotion then pcall(c.b.SetPropagateMouseMotion, c.b, true) end -- (what is under it still knows the pointer)
 		c.b:SetScript("PreClick", passed)
 		cells[name] = c
 	end
@@ -448,7 +458,7 @@ function Rescue.arrange()
 end
 
 -- Your health's, your mana's, the heals
-local watched -- (below)
+local watched, twice, gate -- (below)
 local NAMES = { health = "BuffUpForeverRescueButton", mana = "BuffUpForeverManaButton", heal = "BuffUpForeverHeal" }
 local function put()
 	local bar, cols, lines, taken = Rescue.bar, 0, 1, {}
@@ -464,6 +474,7 @@ local function put()
 			local command = need.col and rank == 1 and ns.healCommand(need.col) or row ~= "heal" and i == 1 and (row == "mana" and ns.MANA_COMMAND or ns.RESCUE_COMMAND)
 			set(c.b, need.macro, need.shift and not holds(command, "SHIFT") and need.shift, need.ctrl and not holds(command, "CTRL") and need.ctrl)
 			if row == "health" then watched(c.b) end
+			if row == "mana" then twice(c.b, need.key == "evocation") end
 			c.b:EnableMouse(kit.fighting() or not kit.editing()) -- (in Edit Mode a click on one would use it)
 			if c.b.SetMouseMotionEnabled then c.b:SetMouseMotionEnabled(false) end -- (after that one, which turns both on)
 			kit.shape(c.b, "row")
@@ -480,6 +491,7 @@ local function put()
 			c.b:Hide()
 		end
 	end
+	gate()
 	local any = cols > 0
 	local step, under, down = Rescue.arrange()
 	cols = math.max(cols, 1)
@@ -506,17 +518,34 @@ function Rescue.touch() dirty = true end
 -- as long as that shows. They work always where that warning is turned off or hidden by another addon, where the button itself
 -- is to show sooner than it, and from the next fight on after the game was kept from showing it (lost). In that fight nothing
 -- can be changed any more: with Alt held they work at any time, so that none is dead when you need it.
-local FLASH = 35
-local probe, lost, watching
+--
+-- The same frame keeps the buttons nobody sees out of the mouse's way (gate): that code may turn a button's mouse on and off in
+-- a fight too. The health's take clicks while the warning shows, the heals' also while your target or focus is someone to heal
+-- (how that one is the game tells nobody), all of them with Alt held.
+local GATE = [[
+	local state = self:GetAttribute("state-mouse")
+	for i = 1, self:GetAttribute("count") or 0 do
+		local b = self:GetFrameRef("b" .. i)
+		b:EnableMouse(low or state == "alt" or (state == "heal" and b:GetAttribute("heals")))
+	end
+]]
+local WHEN = "[mod:alt] alt; [@target,help,nodead][@focus,help,nodead] heal; none"
+local probe, lost
 local function watches()
 	local f = _G.LowHealthFrame
-	local on = db.rescue and db.rescueLow and not lost and (tonumber(db.rescueAt) or 20) <= FLASH and type(f) == "table"
-		and yes(ask(f.IsEventRegistered, f, "UNIT_HEALTH")) and ask(f.GetParent, f) == nil -- (it has none: another addon's, to hide it)
+	local there = db.rescueLow and not lost and type(f) == "table" and yes(ask(f.IsEventRegistered, f, "UNIT_HEALTH"))
+		and ask(f.GetParent, f) == nil -- (it has none: another addon's, to hide it)
+	local health = there and db.rescue and (tonumber(db.rescueAt) or 20) <= FLASH
+	local heals = there and db.heal and Rescue.isHealer()
+	local on = health or heals
 	if on and not probe then
 		local ok, p = pcall(function()
-			local p = CreateFrame("Frame", nil, f, "SecureHandlerBaseTemplate")
+			local p = CreateFrame("Frame", nil, f, "SecureHandlerStateTemplate,SecureHandlerShowHideTemplate")
 			p:SetSize(1, 1)
 			p:EnableMouse(false)
+			p:SetAttribute("_onshow", "local low = true " .. GATE)
+			p:SetAttribute("_onhide", "local low = false " .. GATE)
+			p:SetAttribute("_onstate-mouse", "local low = self:IsVisible() " .. GATE)
 			return p
 		end)
 		if ok then probe = p else lost = true Core.log("no watch on your health: " .. tostring(p)) end
@@ -527,11 +556,29 @@ local function watches()
 		probe:SetParent(to)
 		probe:SetPoint("CENTER", to, "CENTER", 0, 0)
 	end
-	return on and probe ~= nil
+	return health and probe ~= nil, heals and probe ~= nil
+end
+function gate() -- (out of a fight; those not in it take every click)
+	if not probe then return end
+	local ok, err = pcall(function()
+		local n = 0
+		for row, on in pairs({ health = watching, heal = guarded }) do
+			for _, c in ipairs(on and kit.fighting() and rows[row] or {}) do
+				n = n + 1
+				SecureHandlerSetFrameRef(probe, "b" .. n, c.b)
+				c.b:SetAttribute("heals", row == "heal" and 1 or nil)
+			end
+		end
+		probe:SetAttribute("count", n)
+		if n == 0 then return UnregisterStateDriver(probe, "mouse") end
+		RegisterStateDriver(probe, "mouse", WHEN)
+		SecureHandlerExecute(probe, "local low = self:IsVisible() " .. GATE)
+	end)
+	if not ok then Core.report("Rescue", err) end
 end
 function Rescue.lose()
-	if watching and not lost and locked() then
-		kit.say(L("Oyunun düşük can uyarısı çıkamadı: bu savaşta acil can tuşuna Alt ile bas", "The game's low health warning could not show: in this fight hold Alt with the key for your health"))
+	if (watching or guarded) and not lost and locked() then
+		kit.say(L("Oyunun düşük can uyarısı çıkamadı: bu savaşta acil can tuşunu ve düğmelerini Alt basılıyken kullan", "The game's low health warning could not show: in this fight hold Alt to use the key and buttons for your health"))
 	end
 	lost, dirty = true, true
 	Core.log("the game could not show its low health warning: from the next fight on the key for your health works always")
@@ -551,6 +598,27 @@ function watched(b) -- (out of a fight; b: the key, or one of the buttons)
 	end
 	b:SetAttribute("lowonly", watching and 1 or nil)
 	b:SetAttribute("alt", (b ~= keys.BuffUpForeverRescue or not holds(ns.RESCUE_COMMAND, "ALT")) and 1 or nil)
+end
+
+-- Evocation's button. Nothing on the screen of the game tells low mana, so it takes clicks all through the fight, seen or not:
+-- one alone does nothing (the key's restricted code, TURN), that a click meant for the world does not start its 8 minutes. The
+-- first one shows a frame without a picture over it, which the game hides again AGAIN seconds after the pointer has left. Until
+-- then each click is a cast: one the game refuses (the global cooldown) is tried again with the next.
+local function again(b, _, down)
+	if not down and not b.was and b:GetAttribute("twice") and b.armed:IsShown() then kit.say(L("Evocation: bir daha tıkla", "Evocation: click again")) end
+end
+function twice(b, on)
+	if on and not b.armed then
+		b.armed = CreateFrame("Frame", nil, b, "SecureHandlerBaseTemplate")
+		b.armed:SetAllPoints(b)
+		b.armed:EnableMouse(false)
+		SecureHandlerSetFrameRef(b, "armed", b.armed)
+		kit.inTurn(b)
+		b:HookScript("PreClick", function() b.was = b.armed:IsShown() end)
+		b:HookScript("PostClick", again)
+	end
+	if b.armed then b.armed:Hide() end
+	b:SetAttribute("twice", on and AGAIN or nil)
 end
 
 -- Why a press of the mana key did nothing, where we can tell. begun: it was pressed in this fight, onward: its cast sequence
@@ -576,7 +644,7 @@ function Rescue.layout()
 	-- the two keys do something in a fight only: filled as it starts, empty again once it is over
 	local live = kit.fighting()
 	kit.setPresses(keyButton("BuffUpForeverRescue"), live and now.healthKey or {})
-	watching = watches()
+	watching, guarded = watches()
 	watched(keyButton("BuffUpForeverRescue"))
 	begun, onward = false, false
 	if Rescue.isMage() then kit.setPresses(keyButton("BuffUpForeverMana"), live and now.manaKey or {}) end
