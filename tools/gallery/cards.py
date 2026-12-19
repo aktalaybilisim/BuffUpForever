@@ -23,9 +23,11 @@ COLOR = dict(Priest="#ffffff", Paladin="#f58cba", Druid="#ff8a2a", Shaman="#3d9b
 SPELLS = dict(fortitude=10938, spirit=14752, innerfire=588, shadowprot=976, fearward=6346, wild=1126, omen=16864, thorns=467,
               might=19740, wisdom=19742, devotion=465, fury=25780, lightning=324, windfury=8232, waterwalk=546, waterbreath=131,
               demonarmor=706, imp=688, breath=5697, makestone=6201, hawk=13165, trueshot=19506, callpet=883, arcane=1459,
-              icearmor=7302, barrier=11426, dampen=604, shout=6673)
+              icearmor=7302, barrier=11426, dampen=604, shout=6673,
+              prayer=13908, flashheal=2061, evocation=12051)
 ITEMS = dict(seed=17038, divinity=17033, ankh=17030, healthstone=5512, soulstone=16896, citrine=8007, instant=6947, deadly=2892,
-             flash=5140, blinding=5530, mongoose=13452, pie=8950)
+             flash=5140, blinding=5530, mongoose=13452, pie=8950,
+             potion=13446, ruby=8008)
 ART = dict(ui_party="ui-hud-unitframe-characterframeonparty-portraiton-c60-2x", ui_mana="ui-hud-unitframe-characterframeonparty-portraiton-bar-mana-c60-2x",
            ui_health="ui-hud-unitframe-characterframeonparty-portraiton-bar-health-c60-2x", ui_raid="raidframe-hp-fill", ui_target="raidframe-targetframe")
 b = icon
@@ -180,6 +182,22 @@ C["12_who"] = page("bg_ship", DARK, '''<div class=in><h1>Who has what, and for h
     f'<div class=lab style="margin:6px 0 0 10px">{s}</div></div>' for x, w, f, t, s in (
         (86, 1000, "win_who_group", "In a group", "Everyone in one table, and who misses what under it"),
         (1118, 716, "win_who", "On your own", "Your buffs, your items, and what others gave you"))) + says("Drawn illustration: a priest's view"))
+
+# ---- 13: the rescue buttons
+PANEL = 'style="width:548px;text-align:center"'
+bar3 = lambda art, full, color: (f'<div style="width:420px;height:34px;margin:26px auto 0;border:3px solid #000;background:#000a;box-shadow:0 0 0 2px #a07c3a">'
+                                 f'<div style="width:{full}%;height:100%;background:url({art}.png) left/420px 100% no-repeat"></div></div>'
+                                 f'<div style="font-size:40px;margin-top:14px;color:{color};{GLOW}">')
+RESCUE = [("healthstone potion prayer", "ui_health", 18, "Your health under 20%", "Your best Healthstone and potion, your class's own heal"),
+          ("ruby evocation", "ui_mana", 9, "A mage's mana under 10%", "The best mana gem, then Evocation"),
+          ("flashheal", "ui_health", 46, "A friend's under 50%", "A healer's fastest heal, or up to four you choose")]
+C["13_rescue"] = page("bg_ruins", ALL, '''<div class=in><h1>Health low in a fight? Your potion is there</h1>
+<p class=s style="width:1640px">Unseen until you need them. Click one, or use a key: with your health full, it spends nothing.</p></div>
+<div class="abs row" style="left:96px;top:420px;gap:42px;align-items:flex-start">''' + "".join(
+    f'<div {PANEL}><div class=row style="justify-content:center;gap:22px;height:150px">{"".join(b(n, 140) for n in icons.split())}</div>'
+    f'{bar3(art, full, "#ffd24a")}{title}</div><div class=lab style="margin:10px auto 0;width:470px;font-size:33px">{text}</div></div>'
+    for icons, art, full, title, text in RESCUE) + '</div><p class="abs s" style="left:96px;bottom:74px;width:1640px">Every class has the potion and the Healthstone. Priests, paladins, druids, '
+    "shamans, warlocks, warriors and mages have a spell of their own beside them.</p>" + says("Drawn illustration: a priest's, a mage's and a healer's buttons"))
 
 if __name__ == "__main__":
     game_art.save(SPELLS, ITEMS, ART)

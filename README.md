@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.1.9. Everything runs inside the game.
+Version 0.2.0. Everything runs inside the game.
 
 ## Features
 
@@ -40,11 +40,33 @@ Version 0.1.9. Everything runs inside the game.
 - **Each press casts the next missing buff**: first yours, then those of your group within reach, then the ones about to
   end, then a mage's Ice Barrier. Your stones, elixirs, scrolls and oils come after all buffs, food and water last. The
   key is written on the button it casts next.
-- A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro.
-- In a fight it casts a mage's Ice Barrier. While that is on cooldown it casts each buff of yours that was missing as the
-  fight began, once.
+- A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro. (In a fight use a key: there the button runs a
+  macro of its own, and the game lets no macro press another one.)
+- In a fight a mage's presses go in turn: one tries Ice Barrier, the next one casts a buff of yours that was missing as the
+  fight began, each once. While Ice Barrier is on cooldown, press once more.
 - **While you eat or drink it casts nothing**, so pressing it does not have you stand up. If you only eat, it has you drink
   too.
+
+### In a fight: health and mana low
+
+- **Your health under 20%**: the best Healthstone and healing potion in your bags show, and your class's own heal beside
+  them. Click one, or use one key for all: an item with each press, and your heal with it. A mage with Ice Block sees that
+  once no potion or Healthstone is ready; the key casts it with the press after the items.
+- **A mage's mana under 10%**: the best mana gem in your bags. With the mana gone, or no gem left, Evocation shows too.
+  Their key uses the gem, and casts Evocation only once that went off: with full mana the game refuses the gem, so
+  neither is wasted. With no gem it takes a second press. You can also keep Evocation off the key, or have it with every
+  second press.
+- **Healers**: your fastest heal, or up to four you choose, each with a key of its own. It goes on your friendly target, else
+  your focus, else you, and shows when their health is under 50%. With too little mana for the highest rank, the button of
+  a lower one you can pay for shows next to it (R4). With the key, Shift casts the middle rank and Ctrl the lowest.
+- **None cuts off another**: each has its own place, no cast is stopped, and neither the mana buttons nor the one key break
+  off Evocation.
+- All on the window's **Rescue** tab: turn each on or off, choose the marks and the keys. They stand right over the buttons
+  of your missing buffs. The keys for your health and mana do nothing out of a fight. The key and the buttons for your
+  health do nothing while it is not low: they go by the game's own low health warning (under 35%), as the game does not tell
+  addons your health in a fight. A box turns that off; with the warning off in the game's settings, or your own mark above
+  35%, they always work. With Alt held they work at any health. In the game's Edit Mode they have a box of their own: put
+  them anywhere, with their own size, side, and a row or a column. Reset Position takes them back over your buffs.
 
 ### Your party and raid
 
@@ -78,6 +100,10 @@ Version 0.1.9. Everything runs inside the game.
   press of the food or the one key starts both.
 - **Low mana**: with a fifth of your mana left, that water shows by itself, out of a fight. With a twentieth left it comes
   first: the one key (when it uses your items too) has you drink, then it casts your buffs.
+- **Food with the water**: with your health under half as you drink, the best plain food in your bags goes with it; a buff
+  food only when you have no plain one. On Classic Era one press does both. On WoW Forever it does once the game's own low
+  health warning is on (about a third); between that and half the food's button shows beside the water: click it. When the
+  one key uses your items too, its second press eats the plain food (it may do so a little above half as well).
 - **The ones you choose**: click an elixir, a scroll, a poison, a weapon oil or a food in your bags, or drag it into the
   list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
 - **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon. Two that would
@@ -155,7 +181,13 @@ resized and given another layout in the game's Edit Mode. Layout, skin, size and
 
 - An addon cannot cast by itself. Every buff is your own click or key press.
 - In a fight no button may appear, move or change. The buttons stay as they were when it started, and the ones you cast
-  fade.
+  fade. So the rescue buttons are in their place from the start of the fight, unseen until they are needed, and a left click
+  there goes to them: the health buttons work only while your health is low, the mana and heal buttons always. If you click
+  there often, put them elsewhere in Edit Mode. You can have them faint instead, to see where they are.
+- A key cannot choose a lower rank by itself when your mana is low: the game tries no second spell after one that failed.
+  That is what Shift, Ctrl and the buttons of the lower ranks are for.
+- On WoW Forever addons are not told how much health or mana anyone has. The game itself shows the rescue buttons at your
+  mark. What their keys can go by is on the Rescue tab: the game's own warning for low health, and nothing for low mana.
 - On WoW Forever buffs are hidden from addons in fights, and in battlegrounds all along. There the addon goes by what it
   saw last and by your own casts. (Ice Barrier and Frigid Power, big: the game itself draws those.)
 - On a client in another language than English the text of food and elixirs cannot be read. Drag your elixirs into the
@@ -164,7 +196,8 @@ resized and given another layout in the game's Edit Mode. Layout, skin, size and
 ## For developers
 
 ```
-BuffUpForever/     the addon: Data.lua (tables), Parser.lua (pure rules), Core.lua (who misses what), Buttons.lua, Window.lua
+BuffUpForever/     the addon: Data.lua (tables), Parser.lua (pure rules), Core.lua (who misses what), Buttons.lua, Rescue.lua
+                   (health and mana low in a fight), Window.lua
 tools/test/        npm install, npm test: syntax check, unit tests, and a fake game that casts, refuses and hides like the real one
 tools/package.ps1  builds .release/BuffUpForever-<version>.zip
 tools/make_logo.py draws the logo

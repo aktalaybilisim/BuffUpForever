@@ -105,6 +105,11 @@ case(nxt({ meal }, { gFar }, true), "meal", "food when nobody else can be reache
 case(nxt({ stale, meal }, {}, true), "meal", "a missing one before one about to end, food too")
 case(nxt({ meal }, {}), nil, "food only when the key may use items")
 local water = { k = "water", item = 4, sit = true, beside = true }
+case(P.meal("use: restores 2148 health over 30 sec. must remain seated while eating."), 2148, "what a food gives back")
+case(P.meal("use: restores 3,180 health over 30 sec."), 3180, "with a comma")
+case(P.meal("use: restores 2148 health and 4410 mana over 30 sec."), 2148, "one that gives mana too")
+case(P.meal("use: restores 1992 mana over 30 sec."), nil, "a water gives none")
+case(nxt({ water, { k = "bread", item = 6, sit = true, beside = true } }, {}, true), "water", "the water before the food for your health")
 case(nxt({ stale, water }, {}, true), "stale", "a food about to end before the water beside it")
 case(nxt({ water }, {}, true), "water", "a water alone")
 water.first, meal.first = true, true
@@ -119,13 +124,29 @@ case(nxt({ gem, oil, meal, barrier }, {}, true), "barrier", "Ice Barrier before 
 case(nxt({ oil, meal, gem }, {}, true), "gem", "a mana gem before your items and food")
 case(nxt({ ankh }, {}, true), nil, "an Ankh is not cast")
 case(nxt({ ankh, meal }, {}, true), "meal", "and is not in the way")
-case(P.fightMacro("Ice Barrier", {}), nil, "a fight, nothing else missing: no macro")
-case(P.fightMacro("Ice Barrier", { "Arcane Intellect", "Ice Armor" }),
-	"/cast [@player] Ice Barrier\n/castsequence [@player] reset=combat Arcane Intellect, Ice Armor, null", "Ice Barrier, then the others once")
+-- The rescue buttons
+case(P.healing("use: restores 1050 to 1750 health."), 1400, "a healing potion: the middle of what it gives")
+case(P.healing("use: restores 1,440 to 1,760 mana and health."), nil, "not what speaks of something else")
+case(P.healing("use: restores 2148 health over 30 sec. must remain seated while eating."), nil, "food is no potion")
+case(P.healing(nil), nil, "no text yet")
+case(table.concat(P.tiers(3, 5), " "), "3 2 1", "few ranks: all of them, the highest first")
+case(table.concat(P.tiers(11, 5), " "), "11 9 6 4 1", "many: spread from the highest to the lowest")
+local function presses(...) return table.concat(P.presses(...), " | ") end
+case(presses({ "/use item:1", "/use item:2" }, { "/cast A" }), "/use item:1\n/cast A | /use item:2\n/cast A", "a key's presses: one item with each, and the heal")
+case(presses({ "/use item:1" }, { "/cast A", "/cast B" }), "/use item:1\n/cast A | /use item:1\n/cast B", "one item, two heals in turn")
+case(presses({ "/use item:1" }, {}), "/use item:1", "only an item")
+case(presses({}, { "/cast A" }), "/cast A", "only a heal")
+case(#P.presses({}, {}), 0, "nothing")
+case(P.healing("use: instantly restores 1,440 life."), 1440, "a Healthstone")
+case(P.healing("use: restores 400 health over 10 sec."), nil, "not at once")
+case(table.concat(P.fightPresses("Ice Barrier", {}, "Evocation"), " | "), "/cast [@player,nochanneling:Evocation] Ice Barrier", "only Ice Barrier, not into Evocation")
+case(P.fightPresses("Ice Barrier", {}), nil, "a fight, nothing else missing: no macro")
+case(table.concat(P.fightPresses("Ice Barrier", { "Arcane Intellect", "Ice Armor" }), " | "),
+	"/cast [@player] Ice Barrier | /castsequence [@player] reset=combat Arcane Intellect, Ice Armor, null", "Ice Barrier and the others in turn, never two casts in one press")
 local long = {}
 for i = 1, 20 do long[i] = "A Spell With A Long Name " .. i end
-case(#P.fightMacro("Ice Barrier", long) <= 255, true, "no longer than a macro may be")
-case(P.fightMacro("Ice Barrier", long):sub(-6), ", null", "and it still ends")
+case(#P.fightPresses("Ice Barrier", long)[2] <= 255, true, "no longer than a macro may be")
+case(P.fightPresses("Ice Barrier", long)[2]:sub(-6), ", null", "and it still ends")
 case(P.sits("use: restores 1392 health over 30 sec. must remain seated while eating."), true, "you sit down for food")
 case(P.sits("use: restores 1392 health over 30 sec. if you spend at least 10 sec eating, you will become well fed"), true, "also where the text only speaks of eating")
 case(P.sits("use: restores 2934 mana over 30 sec. must remain seated while drinking."), true, "and for a drink")
@@ -158,6 +179,11 @@ case(P.itemKind("scroll of imbue balefrost\nuse: imbue a staff with magic for 1 
 case(select(2, P.itemKind("use: imbue a dagger with magic for 1 hour.", o)), "dagger", "the weapon it goes on")
 case(P.itemKind("use: imbue a cloak with resistance for 60 minutes.", o), "elixir", "a cloak is no weapon")
 case(P.itemKind("use: increases agility by 25 for 1 hour.", o), "elixir", "an elixir")
+case(P.plain("Lasts for 1 |4hour:hrs;."), "Lasts for 1 hour.", "the game's raw text: one hour")
+case(P.plain("|cff00ff00for 2 |4hour:hrs;|r, then 3\194\160min"), "for 2 hrs, then 3 min", "two, with a color and a space that does not break")
+case(P.plain("no number |4day:days; here: 5 min"), "no number days here: 5 min", "nothing else is changed")
+case(P.itemKind("use: increases the player's maximum mana by 2000 for 2 hrs.", o), "elixir", "a flask")
+case(P.itemKind("use: allows the imbiber to breathe water for 3 hrsx.", o), nil, "a whole word only")
 case(P.itemKind("use: increases the target's stamina by 16 for 30 min.", o), "elixir", "a scroll")
 case(P.itemKind("use: while applied to target weapon it restores 12 mana. lasts 30 minutes.", o), "weapon", "an oil")
 case(P.itemKind("use: coats a weapon with poison that lasts for 30 minutes.", o), "weapon", "a poison")

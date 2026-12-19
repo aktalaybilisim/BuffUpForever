@@ -17,6 +17,7 @@ you pressed one buff too many.
   buffs.
 - **Works as soon as you log in.** It knows the buffs, ranks and reagents of your class. There is no list to fill in.
 - **One key is enough.** You do not have to remember what is missing, or who misses it.
+- **There when a fight goes wrong.** Health low? Your best healing potion, your Healthstone and your class's own heal show.
 - **An empty screen when all is well.** No bar, no frame, no window that stays open.
 - **It looks like the game.** Its buttons have the game's own look, and its window the game's own style.
 - **It does not nag.** It never asks for a buff your target has no use for, and it can stay hidden while you ride and in
@@ -87,7 +88,31 @@ shows, and with that box ticked the key has you drink it.
   One press starts both.
 - **Low on mana?** With a fifth of your mana left, the best water shows by itself, as soon as the fight is over. With a
   twentieth left it comes first: you drink, then the key casts your buffs.
+- **Low on health too?** If it is under half as you drink, the best plain food in your bags goes with the water. Your buff
+  food is only eaten when you have no plain one.
 - **Always last.** You sit down when every other buff is already on.
+
+## Health low in a fight? Your potion is there
+
+![Healthstone, potion and heal with your health low, mana gem and Evocation with your mana low, a heal for your target](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/13_rescue.jpg)
+
+Nothing to see until you need it. Then it is right over your missing buffs, or wherever you put it.
+
+- **Your health under 20%:** the best Healthstone and healing potion in your bags, and your class's own heal beside them:
+  - Priest: Desperate Prayer and Flash Heal
+  - Paladin: Lay on Hands and Flash of Light
+  - Druid: Regrowth, or Frenzied Regeneration as a bear
+  - Shaman: Lesser Healing Wave
+  - Warlock: Death Coil
+  - Warrior: Last Stand
+  - Mage: Ice Block, once no potion or Healthstone is ready
+- **One key for all of them,** but Lay on Hands, which keeps to its button. Each press uses the next one. With your health full
+  it does nothing, so a press too many wastes no potion.
+- **Healers:** your fastest heal for a friendly target or focus under 50% health, or up to four heals you choose, each with a
+  key of its own. Low on mana? The button of a lower rank you can still pay for shows next to it. With the key, Shift casts
+  a middle rank and Ctrl the lowest.
+- **Mages, with your mana under 10%:** the best mana gem, then Evocation. Nothing of the addon breaks Evocation off.
+- **Your choice:** turn each of the three on or off and choose at how much health or mana it shows, on the **Rescue** tab.
 
 ## Your party
 
@@ -181,9 +206,14 @@ All nine. The screenshots here were taken on a mage; on your character the same 
 No. The game lets an addon cast only from your own click or key press. One press, one cast.
 
 **What happens in a fight?**
-The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. If you are a
-mage with Ice Barrier, the key casts it there. While it is on cooldown, the key casts each of your buffs that was missing
-as the fight began, once.
+The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. If you are a mage
+with Ice Barrier, the key's presses go in turn there: one tries Ice Barrier, the next one casts a buff of yours that was
+missing as the fight began, each once. The rescue buttons are in their place from the start of the fight, unseen until
+your health or mana is low. A left click there goes to them, so keep them where you do not click: Edit Mode moves them.
+
+**Does it drink a potion by itself?**
+No. It shows the button; you click it or press your key. That key goes by the game's own low health warning, which comes
+at about a third of your health: above that it does nothing, unless you hold Alt.
 
 **Does it work in battlegrounds?**
 WoW Forever hides buffs from addons in battlegrounds and in fights. There it shows only what it knows for certain and does
@@ -223,6 +253,8 @@ Fortitude'suz pull yok. Yirmi buff simgesi arasında eksik aramak yok. Bir buff 
 - **Oyuna girer girmez çalışır.** Sınıfınızın buff'larını, rütbelerini ve reagent'larını bilir. Doldurulacak bir liste
   yoktur.
 - **Tek tuş yeter.** Neyin, kimde eksik olduğunu aklınızda tutmanız gerekmez.
+- **Savaş kötü gidince yanınızda.** Canınız mı azaldı? En iyi can potion'ınız, Healthstone'unuz ve sınıfınızın kendi heal'i
+  çıkar.
 - **Her şey tamamsa ekran boştur.** Çubuk, çerçeve ya da açık kalan bir pencere yoktur.
 - **Oyuna benzer.** Düğmeleri oyunun kendi görünümünde, penceresi oyunun kendi tarzındadır.
 - **Bunaltmaz.** Karşıdakinin işine yaramayan buff'ı istemez; isterseniz binekteyken ve şehirde gizlenir.
@@ -285,7 +317,30 @@ işaretliyse tuş size onu içirir.
   ikisini birden başlatır.
 - **Mananız mı azaldı?** Beşte bire inince, savaş biter bitmez en iyi su kendiliğinden çıkar. %5'e inince en öne geçer: önce
   su içersiniz, sonra tuş buff'larınızı atar.
+- **Canınız da mı az?** Su içerken yarının altındaysa çantanızdaki en iyi düz yemek de suyla birlikte gelir. Buff yemeğiniz
+  yalnız düz yemek yoksa yenir.
 - **Hep en sonda.** Oturduğunuzda diğer bütün buff'larınız atılmış olur.
+
+### Savaşta canınız mı azaldı? Potion'ınız hazır
+
+Gerekene kadar hiçbir şey görünmez. Gerekince eksik buff'larınızın hemen üstünde ya da sizin koyduğunuz yerde çıkar.
+
+- **Canınız %20'nin altındayken:** çantanızdaki en iyi Healthstone ve can potion'ı, yanında sınıfınızın kendi büyüsü:
+  - Priest: Desperate Prayer ve Flash Heal
+  - Paladin: Lay on Hands ve Flash of Light
+  - Druid: Regrowth, ayıyken Frenzied Regeneration
+  - Shaman: Lesser Healing Wave
+  - Warlock: Death Coil
+  - Warrior: Last Stand
+  - Mage: hazır potion ya da Healthstone kalmayınca Ice Block
+- **Hepsi için tek tuş.** Yalnız Lay on Hands tuşa dahil değildir, düğmesinden atılır. Her basış sıradakini kullanır.
+  Canınız doluyken bir şey yapmaz, yani fazladan bir basış potion'ınızı harcamaz.
+- **Healer'lar:** canı %50'nin altına inen dost hedefinize ya da focus'unuza en hızlı heal'iniz ya da sizin seçtiğiniz en çok
+  dört heal, her biri kendi tuşuyla. Mananız mı az? Yanında mananızın yettiği düşük rank'ın düğmesi çıkar. Tuşla birlikte
+  Shift orta rank'ı, Ctrl en düşüğünü atar.
+- **Mage'ler, mananız %10'un altındayken:** en iyi mana taşı, sonra Evocation. Eklentinin hiçbir tuşu Evocation'ı kesmez.
+- **Seçim sizin:** üçünü de ayrı ayrı açıp kapatabilir, hangi can ya da manada çıkacaklarını **Acil** sekmesinde
+  seçebilirsiniz.
 
 ### Partiniz
 
@@ -350,8 +405,15 @@ buff'larını gösterir.
 Hayır. Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tuşunuzla izin verir. Bir basış, bir büyü.
 
 **Savaşta ne olur?**
-Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar. Mage
-iseniz ve Ice Barrier'ınız varsa tuş onu atar. O beklemedeyken, savaş başında eksik olan buff'larınızı birer kez atar.
+Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar.
+Mage iseniz ve Ice Barrier'ınız varsa basışlar sırayla gider: biri Ice Barrier'ı dener, sonraki savaş başında eksik olan
+buff'larınızdan birini atar, her birini bir kez. Acil düğmeleri savaşın başından beri yerindedir; canınız ya da mananız
+azalana kadar görünmezler. Oraya sol tıklamanız onlara gider; tıklamadığınız bir yerde dursunlar, yerlerini Düzen
+Modu'nda değiştirebilirsiniz.
+
+**Kendiliğinden potion içer mi?**
+Hayır. Düğmeyi gösterir; siz tıklarsınız ya da tuşunuza basarsınız. O tuş oyunun kendi düşük can uyarısına bakar; uyarı
+canınızın üçte biri dolayında gelir, üstündeyken Alt'a basılı tutmadıkça tuş bir şey yapmaz.
 
 **Savaş alanlarında çalışır mı?**
 WoW Forever savaş alanlarında ve savaşta buff'ları eklentilerden gizler. Orada yalnız kesin bildiğini gösterir, tahmin

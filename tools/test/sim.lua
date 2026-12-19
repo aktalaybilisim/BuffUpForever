@@ -23,7 +23,7 @@ local function spell(name, ids, o)
 	for i, id in ipairs(ids) do
 		SP[id] = { name = name, rank = #ids > 1 and i or nil, level = o.levels and o.levels[i] or 1, dur = o.dur, scope = o.scope or "one",
 			points = o.points and o.points[i], camp = o.camp, set = o.set, passive = o.passive, classicOnly = o.classicOnly, pet = o.pet,
-			imbue = o.imbue, icon = o.icon, makes = o.makes, takes = o.takes, also = o.also }
+			imbue = o.imbue, icon = o.icon, makes = o.makes, takes = o.takes, also = o.also, heal = o.heal }
 	end
 end
 local HOUR = 3600
@@ -93,8 +93,23 @@ spell("Brilliant Wizard Oil", { 25122 }, { imbue = false })
 spell("Lesser Mana Oil", { 25120 }, { imbue = false })
 spell("Instant Poison VI", { 11340 }, { imbue = true })
 spell("Crippling Poison", { 3408 }, { imbue = true })
-spell("Healing Potion", { 17534 }, {})
+spell("Healing Potion", { 2024, 17534 }, { heal = true })
 spell("Fireball", { 133 }, {})
+-- What helps in a fight (heal: it leaves no buff)
+spell("Flash Heal", { 2061, 9472, 9473, 9474, 10915, 10916, 10917 }, { heal = true })
+spell("Lesser Heal", { 2050, 2052, 2053 }, { heal = true })
+spell("Greater Heal", { 2060, 10963 }, { heal = true })
+spell("Desperate Prayer", { 13908 }, { heal = true })
+spell("Flash of Light", { 19750, 19939 }, { heal = true })
+spell("Lay on Hands", { 633, 2800 }, { heal = true })
+spell("Regrowth", { 8936, 8938 }, { heal = true })
+spell("Frenzied Regeneration", { 22842 }, { heal = true })
+spell("Death Coil", { 6789 }, { heal = true })
+spell("Last Stand", { 12975 }, { heal = true })
+spell("Ice Block", { 11958 }, { heal = true })
+spell("Evocation", { 12051 }, { heal = true })
+spell("Major Healthstone", { 23475 }, { heal = true })
+spell("Replenish Mana", { 10058 }, { heal = true })
 -- What a class carries
 spell("Conjure Mana Jade", { 3552 }, { makes = 5513 })
 spell("Conjure Mana Citrine", { 10053 }, { makes = 8007 })
@@ -136,12 +151,20 @@ local ITEMS = {
 	[905] = { name = "Spirited Tea", spell = 1137, gives = 1137,
 		tip = "Use: Restores 2934 mana over 30 sec. Must remain seated while drinking. Also increases your Spirit by 10 for 30 min." },
 	[8932] = { name = "Alterac Swiss", spell = 1131, tip = "Use: Restores 2148 health over 30 sec. Must remain seated while eating." },
+	[4602] = { name = "Moon Harvest Pumpkin", spell = 1131, level = 35, tip = "Use: Restores 1392 health over 30 sec. Must remain seated while eating." },
+	[8076] = { name = "Conjured Sweet Roll", spell = 1131, level = 45,
+		tip = "Conjured Item\nUse: Restores 2148 health over 30 sec. Must remain seated while eating." },
+	[22895] = { name = "Conjured Cinnamon Roll", spell = 1131, level = 55,
+		tip = "Conjured Item\nUse: Restores 3,180 health over 30 sec. Must remain seated while eating." },
 	[13452] = { name = "Elixir of the Mongoose", spell = 17538, tip = "Use: Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour." },
 	[10309] = { name = "Scroll of Agility IV", spell = 12174, tip = "Use: Increases the target's Agility by 17 for 30 min." },
 	[20749] = { name = "Brilliant Wizard Oil", spell = 25122, tip = "Use: While applied to target weapon it increases spell damage by up to 36. Lasts for 30 minutes." },
 	[8928] = { name = "Instant Poison VI", spell = 11340, tip = "Use: Coats a weapon with poison that lasts for 30 minutes." },
 	[3775] = { name = "Crippling Poison", spell = 3408, tip = "Use: Coats a weapon with poison that lasts for 30 minutes." },
 	[13446] = { name = "Major Healing Potion", spell = 17534, tip = "Use: Restores 1050 to 1750 health." },
+	[1710] = { name = "Greater Healing Potion", spell = 2024, level = 21, tip = "Use: Restores 455 to 585 health." },
+	[19013] = { name = "Major Healthstone", spell = 23475, tip = "Use: Instantly restores 1440 life." },
+	[8008] = { name = "Mana Ruby", spell = 10058, tip = "Use: Restores 1000 to 1200 mana." },
 	[5513] = { name = "Mana Jade" }, [8007] = { name = "Mana Citrine" }, [5510] = { name = "Greater Healthstone" },
 	[19010] = { name = "Greater Healthstone" }, [9421] = { name = "Major Healthstone" }, [16895] = { name = "Greater Soulstone" },
 	[17030] = { name = "Ankh" }, [5140] = { name = "Flash Powder" }, [17034] = { name = "Maple Seed" }, [17035] = { name = "Stranglethorn Seed" },
@@ -153,7 +176,12 @@ local ITEMS = {
 -- Frames
 
 local G -- the running game: see newGame
+-- An item's text as an addon gets it: "1 hour" is "1 |4hour:hrs;" there, only the screen shows the word that fits the number
+-- (INT_SPELL_DURATION_HOURS; minutes are plain)
+local function rawTip(id) return ((ITEMS[id].tip or ""):gsub("(%d+) hours?", "%1 |4hour:hrs;")) end
 local SECRET = setmetatable({}, { __tostring = function() return "<secret>" end })
+local HIDDEN = {} -- a hidden number that has a value: only SetAlpha takes it
+local function hide(v) return setmetatable({ _v = v }, HIDDEN) end
 
 -- A frame is protected when it is a secure one, holds one, or a secure one is anchored to it.
 local function protected(f, seen)
@@ -201,6 +229,7 @@ function M:RegisterEvent(ev)
 	self._events = rawget(self, "_events") or {}
 	self._events[ev] = true
 end
+function M:RegisterUnitEvent(ev, ...) self:RegisterEvent(ev) self._events[ev] = { ... } end
 function M:UnregisterEvent(ev) if rawget(self, "_events") then self._events[ev] = nil end end
 function M:RegisterForClicks(...) self._clicks = { ... } end
 function M:CreateTexture(_, layer) return newFrame(nil, self, "Texture") end
@@ -210,7 +239,8 @@ function M:GetText() return rawget(self, "_text") end
 function M:SetTextColor(r, g, b) self._color = { r, g, b } end
 function M:GetStringWidth() return #(rawget(self, "_text") or "") * 5 end
 function M:SetTexture(t) self._tex = t end
-function M:EnableMouse(v) self._mouse = v and true or false end
+function M:EnableMouse(v) self._mouse, self._motion = v and true or false, v and true or false end
+function M:SetMouseMotionEnabled(v) self._motion = v and true or false end
 function M:SetAtlas(a) self._atlas = a end
 function M:AddMaskTexture(m) self._mask = m end
 function M:RemoveMaskTexture(m)
@@ -223,7 +253,7 @@ function M:GetNormalTexture() return rawget(self, "_normal") end
 function M:SetScale(v) guard(self, "SetScale") self._scale = v end
 function M:GetScale() return rawget(self, "_scale") or 1 end
 function M:GetEffectiveScale() return (rawget(self, "_scale") or 1) * (rawget(self, "_parent") and self._parent:GetEffectiveScale() or 1) end
-function M:SetAttribute(a, v) guard(self, "SetAttribute") self["@" .. a] = v end
+function M:SetAttribute(a, v) if not G.restricted then guard(self, "SetAttribute") end self["@" .. a] = v end
 function M:GetAttribute(a) return rawget(self, "@" .. a) end
 function M:SetPoint(p, rel, rp, x, y)
 	guard(self, "SetPoint")
@@ -305,7 +335,9 @@ function M:Hide()
 	if was then tell(self, "OnHide") end
 end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
-function M:SetAlpha(a) self._alpha = a end
+function M:SetAlpha(a) self._alpha = getmetatable(a) == HIDDEN and a._v or a end
+function M:IsEventRegistered(ev) return (rawget(self, "_events") or {})[ev] ~= nil end
+function M:GetFrameRef(label) return rawget(self, "frameref-" .. label) end
 function M:SetChecked(v) self._checked = v end
 function M:GetChecked() return rawget(self, "_checked") end
 function M:Enable() self._off = nil end
@@ -326,6 +358,7 @@ function M:SetCooldownFromDurationObject(d) self._durObj = d end
 function M:Clear() self._cd = nil end
 function M:GetName() return self._name end
 function M:GetParent() return rawget(self, "_parent") end
+function M:SetParent(p) guard(self, "SetParent") self._parent = p end
 function M:GetChildren()
 	local out = {}
 	for _, k in ipairs(rawget(self, "_kids") or {}) do if k._kind ~= "Texture" then out[#out + 1] = k end end
@@ -366,7 +399,12 @@ end
 local function fire(event, ...)
 	for _, f in ipairs(G.frames) do
 		local ev = rawget(f, "_events")
-		if ev and ev[event] and rawget(f, "_OnEvent") then f._OnEvent(f, event, ...) end
+		local units, mine = ev and ev[event], true
+		if type(units) == "table" then
+			mine = false
+			for _, u in ipairs(units) do mine = mine or u == (...) end
+		end
+		if units and mine and rawget(f, "_OnEvent") then f._OnEvent(f, event, ...) end
 	end
 end
 
@@ -412,6 +450,7 @@ local function cast(what, unit)
 		if not id or SP[id].rank ~= tonumber(rank) then return refuse("Spell not learned") end
 	end
 	if not id then return refuse("Spell not learned") end
+	if G.target and unit == "target" then unit = G.target elseif G.focus and unit == "focus" then unit = G.focus end
 	local s, u = SP[id], G.units[unit or "player"]
 	G.casts[#G.casts + 1] = what .. ">" .. (unit or "-")
 	if name == "Call Pet" and G.petGone then return refuse(G.petGone) end -- (none to call, or a dead one)
@@ -451,7 +490,7 @@ local function cast(what, unit)
 					and (s.scope ~= "group" or G.client == "forever" or (m.sub or 1) == (u.sub or 1)) then on[#on + 1] = n end
 			end
 		end
-		for _, n in ipairs(on) do give(n, id) end
+		if not s.heal then for _, n in ipairs(on) do give(n, id) end end
 		if s.also and G.client == "forever" then give("player", s.also) end
 		G.auraUnits = on
 	end
@@ -496,9 +535,21 @@ function useItem(id, slot, guid)
 	for _, e in ipairs(G.bags) do if e.id == id and e.n > 0 then it = e end end
 	if not it then return refuse("Item not found") end
 	local s = SP[ITEMS[id].spell]
+	if (G.itemCD[id] or 0) > G.clock then return refuse("Item is not ready yet") end
+	local text, pool = (ITEMS[id].tip or ""):lower(), G.mana or G.pool -- (the game does not waste one on a full bar)
+	if not text:find(" over ") and not text:find("every") then
+		if (text:find("restores .- health") or text:find("restores .- life")) and (G.units.player.hp or 1) >= 1 then return refuse("You are already at full health.") end
+		if text:find("restores .- mana") and pool and pool[1] >= pool[2] then return refuse("You are already at full mana.") end
+	end
+	if s.heal then for other, i in pairs(ITEMS) do if i.spell and SP[i.spell].name == s.name then G.itemCD[other] = G.clock + 120 end end end
 	if G.slow and s.imbue ~= nil and not guid then return slowly(id, slot) end
 	G.casts[#G.casts + 1] = "item:" .. id .. (slot and (">" .. slot) or "")
 	it.n = it.n - 1
+	for seq, at in pairs(G.sequence or {}) do -- (a cast sequence that was begun goes on, wherever the item was used from)
+		local steps = {}
+		for name in (seq .. ", "):gmatch("(.-), ") do steps[#steps + 1] = name end
+		if steps[at] == "item:" .. id then G.sequence[seq] = at % #steps + 1 end
+	end
 	fire("UNIT_SPELLCAST_SUCCEEDED", "player", guid or "item", ITEMS[id].spell)
 	if s.imbue ~= nil then
 		local function on() -- (it wipes what is in its place)
@@ -517,30 +568,77 @@ function useItem(id, slot, guid)
 	return true
 end
 
+-- What a macro line's conditions say: the unit to cast on; false: none of them holds. ("[@target,help,nodead][@player]")
+local function conditions(text)
+	if not text then return "player" end
+	for set in text:gmatch("%[(.-)%]") do
+		local unit, ok = nil, true
+		for c in (set .. ","):gmatch("(.-),") do
+			local u = unit or "target"
+			local m = G.units[u == "target" and G.target or u == "focus" and G.focus or u]
+			if c:find("^@") then unit = c:sub(2)
+			elseif c == "help" then ok = ok and m ~= nil and not m.foe
+			elseif c == "harm" then ok = ok and m ~= nil and m.foe == true
+			elseif c == "nodead" then ok = ok and not (m and m.dead)
+			elseif c:find("^nochanneling:") then ok = ok and G.channel ~= c:match(":(.+)$")
+			elseif c:find("^form:") then ok = ok and (G.stance or 0) == tonumber(c:match("%d+"))
+			else error("a macro condition the game does not know: " .. c) end
+		end
+		if ok then return unit or G.target and "target" or "player" end
+	end
+	return false
+end
+
+local click
 -- A macro's lines, as the game runs them. /cast: not on cooldown, nor after another one of the same press (the global
 -- cooldown). /castsequence (Blizzard's CastSequenceManager.lua): it goes on only when its cast went off.
 local function runMacro(text)
 	if #text > 255 then error("a macro of " .. #text .. " letters") end
-	local gone = false
 	local function try(name, unit)
-		if gone or name == "null" then return false end
-		if (G.cdStart or 0) > 0 and G.cdStart + G.cdDur > G.clock and (not G.cdOf or G.cdOf == name) then return refuse("Not ready") end
-		gone = cast(name, unit) and true or false
-		return gone
+		if name == "null" then return false end
+		if G.gone then return refuse("Another action is in progress") end -- (one press, also through the buttons it presses)
+		local full = name:match("^(.-)%(") or name
+		local rank, id = tonumber(name:match("%(%a+ (%d+)%)")), top(full)
+		for i in pairs(rank and G.known or {}) do if SP[i] and SP[i].name == full and SP[i].rank == rank then id = i end end
+		local pool = G.mana or G.pool
+		if pool and id and ((G.costs or {})[id] or 0) > pool[1] then G.gone = true return refuse("Not enough mana") end
+		if (G.cdStart or 0) > 0 and G.cdStart + G.cdDur > G.clock and (not G.cdOf or G.cdOf == name) then G.gone = true return refuse("Not ready") end
+		G.gone = true -- (one try with each press: after a spell that failed the game tries no other)
+		return cast(name, unit) and true or false
 	end
 	for l in text:gmatch("[^\n]+") do
-		local item, seq, spell = l:match("^/use item:(%d+)$"), l:match("^/castsequence %[@player%] reset=combat (.+)$"), l:match("^/cast %[@player%] (.+)$")
-		if item then
+		local verb, rest = l:match("^/(%a+) ?(.*)$")
+		local cond, what, on
+		for clause in ((rest or "") .. "; "):gmatch("(.-); ") do -- ("[form:1] A; [@player] B": the first whose conditions hold)
+			cond, what = clause:match("^(%[.*%]) (.+)$")
+			if not cond and clause:find("^%[") then cond, what = clause, "" end
+			on = conditions(cond)
+			if on then break end
+		end
+		what = what or rest
+		local item = verb == "use" and what:match("^item:(%d+)$")
+		local seq = verb == "castsequence" and what:match("^reset=combat (.+)$")
+		local spell = verb == "cast" and what
+		if on == false and (item or seq or spell or verb == "stopmacro") then
+			-- (not now)
+		elseif verb == "stopmacro" then
+			return
+		elseif verb == "click" then
+			local b = _G[what] or error("no button " .. what)
+			if b:GetAttribute("*type1") == "macro" then error("a macro may not press a button with another macro") end
+			click(b)
+		elseif item then
 			useItem(tonumber(item))
 		elseif seq then
 			local steps = {}
 			for name in (seq .. ", "):gmatch("(.-), ") do steps[#steps + 1] = name end
 			G.sequence = G.sequence or {}
 			local at = G.sequence[seq] or 1
-			if try(steps[at], "player") then at = at % #steps + 1 end
+			local thing = steps[at]:match("^item:(%d+)$")
 			G.sequence[seq] = at
+			if thing then useItem(tonumber(thing)) elseif try(steps[at], on) then G.sequence[seq] = at % #steps + 1 end
 		elseif spell then
-			try(spell, "player")
+			try(spell, on)
 		else
 			error("a macro line the game does not know: " .. l)
 		end
@@ -549,9 +647,10 @@ end
 
 -- A click on a secure button as the game does it: PreClick, the action of its attributes, OnClick, PostClick, on each
 -- edge it is registered for.
-local function click(b, button, modifier)
+function click(b, button, modifier)
 	button = button or "LeftButton"
-	G.shift = modifier == "shift"
+	local alt = G.alt
+	G.shift, G.alt = modifier == "shift", alt or modifier == "alt"
 	local n = button == "RightButton" and "2" or "1"
 	local function get(a) -- (the game's own order: "type1" alone is a plain click only)
 		local prefix = modifier and (modifier .. "-") or ""
@@ -562,18 +661,28 @@ local function click(b, button, modifier)
 	end
 	local both = false -- (registered for the press and the release)
 	for _, c in ipairs(b._clicks or {}) do both = both or (#b._clicks > 1 and c:find("Down") ~= nil) end
+	local outer = G.inClick
+	G.inClick = true
+	if not outer then G.gone = false end
 	for _, down in ipairs(both and { true, false } or { false }) do
+		local go = true -- (false from the wrap: the game leaves the click itself out, not what is after it)
 		if rawget(b, "_PreClick") then b._PreClick(b, button, down) end
-		if not down and b._secure then
+		if rawget(b, "_wrap") then -- (the game's own code, which may change a button in a fight)
+			G.restricted = true
+			go = b._wrap(b, button, down) ~= false
+			G.restricted = false
+		end
+		if go and not down and b._secure then
 			local kind = get("type")
 			if kind == "spell" then cast(get("spell"), get("unit"))
 			elseif kind == "item" then useItem(tonumber(get("item"):match("%d+")), get("target-slot"))
 			elseif kind == "macro" then runMacro(get("macrotext")) end
 		end
-		if rawget(b, "_OnClick") then b._OnClick(b, button, down) end
+		if go and rawget(b, "_OnClick") then b._OnClick(b, button, down) end
 		if rawget(b, "_PostClick") then b._PostClick(b, button, down) end
 	end
-	G.shift = false
+	G.inClick = outer
+	G.shift, G.alt = false, alt
 end
 
 -- A fight starts or ends
@@ -597,7 +706,7 @@ local function newGame(o)
 		or k:find("^BINDING_") or k:find("^SLASH_") or k:find("^C_%u")) then _G[k] = nil end end
 	G = { client = forever and "forever" or "classic", clock = 100000, frames = {}, timers = {}, units = {}, known = {}, bags = {}, casts = {},
 		said = {}, chat = {}, blocked = {}, errors = {}, enchants = { {}, {} }, equipped = { [16] = 100 }, bindings = {}, unknownEvents = {}, power = 0,
-		auraFrames = {} }
+		auraFrames = {}, itemCD = {}, red = {} }
 	G.units.player = { name = "Me", class = o.class, race = o.race or "Human", level = o.level or 60, auras = {}, sub = 1 }
 	for _, id in ipairs(o.known or {}) do G.known[id] = true end
 	for _, e in ipairs(o.bags or {}) do G.bags[#G.bags + 1] = { id = e[1], n = e[2] or 1 } end
@@ -615,6 +724,8 @@ local function newGame(o)
 	UIParent._w, UIParent._h = 1920, 1080
 	GameTooltip, UIErrorsFrame = newFrame("GameTooltip"), newFrame("UIErrorsFrame")
 	GameTooltip:Hide()
+	UIErrorsFrame:RegisterEvent("UI_ERROR_MESSAGE") -- (the game's red words, and what your character says with them)
+	UIErrorsFrame:SetScript("OnEvent", function(_, _, _, msg) G.red[#G.red + 1] = msg end)
 	WorldFrame = newFrame("WorldFrame")
 	Minimap = newFrame("Minimap")
 	Minimap._w, Minimap._h = 140, 140
@@ -670,7 +781,7 @@ local function newGame(o)
 	PETTAME_NOPETAVAILABLE, ERR_PET_SPELL_DEAD = "You do not have a pet to summon", "Your pet is dead."
 	ERR_INV_FULL, SPELL_FAILED_LINE_OF_SIGHT = "Inventory is full.", "Target not in line of sight"
 	NUM_BAG_SLOTS = 4
-	issecretvalue = forever and function(v) return v == SECRET end or nil
+	issecretvalue = forever and function(v) return v == SECRET or getmetatable(v) == HIDDEN end or nil
 	WOW_PROJECT_CAMELOT = forever and 18 or nil
 	WOW_PROJECT_ID = forever and 18 or 2
 	GetBuildInfo = function() if forever then return "1.60.1", "71427", "", 16001 end return "1.15.9", "70000", "", 11509 end
@@ -679,6 +790,7 @@ local function newGame(o)
 	-- units
 	local function unit(u)
 		if G.raid and u == "raid1" then return G.units.player end
+		if u == "target" or u == "focus" then return G.units[G[u] or "none"] end
 		return G.units[u]
 	end
 	UnitExists = function(u) return unit(u) ~= nil end
@@ -706,6 +818,31 @@ local function newGame(o)
 		if kind == 0 and G.pool then return G.pool[2] end
 		if forever then return SECRET end
 		return G.power
+	end
+	-- health: a unit's m.hp (a share of all of it); WoW Forever tells it only through a curve, as a hidden number
+	UnitHealth = function(u) local m = unit(u) if not m then return forever and SECRET or 0 end if forever then return SECRET end return m.dead and 0 or math.floor((m.hp or 1) * 4000) end
+	UnitHealthMax = function(u) if forever then return SECRET end return unit(u) and 4000 or 0 end
+	UnitCanAssist = function(_, u) local m = unit(u) return m ~= nil and not m.foe end
+	GetShapeshiftForm = function() return G.stance or 0 end
+	C_CurveUtil, UnitHealthPercent, UnitPowerPercent = nil, nil, nil
+	if forever then
+		C_CurveUtil = { CreateCurve = function()
+			local c = { points = {} }
+			function c:SetType(t) self.type = t end
+			function c:AddPoint(x, y) self.points[#self.points + 1] = { x, y } end
+			function c:at(x)
+				if self.type ~= 1 then error("not a step") end
+				local y = self.points[1][2]
+				for _, p in ipairs(self.points) do if p[1] <= x then y = p[2] end end
+				return y
+			end
+			return c
+		end }
+		UnitHealthPercent = function(u, _, curve) local m = unit(u) return hide(curve:at(m and (m.dead and 0 or m.hp or 1) or 0)) end
+		UnitPowerPercent = function(_, kind, _, curve)
+			local pool = kind == 0 and (G.pool or G.mana)
+			return hide(curve:at(pool and pool[1] / pool[2] or 1))
+		end
 	end
 	GetNumShapeshiftForms = function() return G.forms and #G.forms or 0 end
 	GetShapeshiftFormInfo = function(i) local id = G.forms[i] return 135893, G.form == id, true, id end
@@ -755,7 +892,12 @@ local function newGame(o)
 	local function count(id) local n = 0 for _, e in ipairs(G.bags) do if e.id == id then n = n + e.n end end return n end
 	local function itemSpell(id) local it = ITEMS[id] if it and it.spell then return SP[it.spell].name, it.spell end end
 	C_Container = { GetContainerNumSlots = function(b) return b == 0 and #G.bags or 0 end,
-		GetContainerItemID = function(b, s) local e = G.bags[s] return e and e.n > 0 and e.id or nil end, GetItemCooldown = function() return 0, 0, 1 end }
+		GetContainerItemID = function(b, s) local e = G.bags[s] return e and e.n > 0 and e.id or nil end,
+		GetItemCooldown = function(id)
+			local till = G.itemCD[id] or 0
+			if till > G.clock then return till - 120, 120, 1 end
+			return 0, 0, 1
+		end }
 	if forever then
 		C_Spell = {
 			GetSpellName = function(id) return info(id) and SP[info(id)].name end,
@@ -769,7 +911,7 @@ local function newGame(o)
 				return { startTime = s, duration = d, isActive = on }
 			end,
 			IsSpellUsable = function(id) -- (G.broke: no mana for anything; G.pool: { how much, hidden; the most }, G.costs: [spell] = mana)
-				if G.broke or (G.pool and (G.costs[id] or 0) > G.pool[1]) then return false, true end
+				if G.broke or (G.pool and ((G.costs or {})[id] or 0) > G.pool[1]) then return false, true end
 				return id ~= 6673 or G.power >= 10, false
 			end,
 			GetSpellCooldownDuration = function(id) return { of = id } end,
@@ -800,7 +942,7 @@ local function newGame(o)
 				for _, e in ipairs(G.enchants[slot + 1] or {}) do out[#out + 1] = { hasEnchant = true, enchantType = e.type, timeLeft = e.left * 1000, charges = 0 } end
 				return out
 			end }
-		C_TooltipInfo = { GetItemByID = function(id) return { lines = { { leftText = ITEMS[id].name }, { leftText = ITEMS[id].tip or "" } } } end }
+		C_TooltipInfo = { GetItemByID = function(id) return { lines = { { leftText = ITEMS[id].name }, { leftText = rawTip(id) } } } end }
 		C_Texture = { GetAtlasInfo = function(n) if n:find("^UI%-HUD%-ActionBar") or n:find("^UI%-HUD%-CoolDownManager") then return { width = 46 } end end }
 	else
 		GetSpellInfo = function(v) local id = info(v) if id then return SP[id].name, nil, SP[id].icon or ("i" .. id), 0, 0, 0, id end end
@@ -819,7 +961,7 @@ local function newGame(o)
 		M.SetItemByID = function(self, id)
 			if self._name ~= "BuffUpForeverScanTip" then return end
 			_G.BuffUpForeverScanTipTextLeft1:SetText(ITEMS[id].name)
-			_G.BuffUpForeverScanTipTextLeft2:SetText(ITEMS[id].tip or "")
+			_G.BuffUpForeverScanTipTextLeft2:SetText(rawTip(id))
 		end
 		M.NumLines = function() return 2 end
 		G.unknownEvents.WEAPON_ENCHANT_CHANGED, G.unknownEvents.ADDON_RESTRICTION_STATE_CHANGED = true, true
@@ -857,7 +999,23 @@ local function newGame(o)
 		local old = t[k]
 		t[k] = function(...) local r = { old(...) } fn(...) return unpack(r) end
 	end
-	Enum = { EditModeSettingDisplayType = { Dropdown = 0, Checkbox = 1, Slider = 2 } }
+	SecureHandlerWrapScript = function(f, script, header, body)
+		if script ~= "OnClick" or not header._secure then error("not a wrap the game takes") end
+		local only = setmetatable({ IsAltKeyDown = IsAltKeyDown }, { __index = function(_, k) error("the game's restricted code has no " .. k) end })
+		f._wrap = assert(load("local self, button, down = ... " .. body, "wrap", "t", only))
+	end
+	SecureHandlerSetFrameRef = function(f, label, ref)
+		guard(f, "SetAttribute")
+		if not ref._secure then error("a frame the restricted code may not ask in a fight") end
+		f["frameref-" .. label] = ref
+	end
+	-- the game's own low health warning: its code may show it in a fight too (o.noFlash: turned off in the game's settings)
+	LowHealthFrame = newFrame("LowHealthFrame")
+	LowHealthFrame._shown = false
+	LowHealthFrame:SetScript("OnEvent", function(self) self._shown = not G.units.player.dead and (G.units.player.hp or 1) <= 0.35 end)
+	LowHealthFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+	if o.noFlash then LowHealthFrame._OnEvent = nil else LowHealthFrame:RegisterUnitEvent("UNIT_HEALTH", "player") end
+	Enum = { EditModeSettingDisplayType = { Dropdown = 0, Checkbox = 1, Slider = 2 }, LuaCurveType = { Linear = 0, Step = 1, Cosine = 2, Cubic = 3 } }
 	EDIT_MODE_MODERN_SYSTEM_MAP = {}
 	HEADER_COLON, RESET_TO_DEFAULT, HUD_EDIT_MODE_RESET_POSITION = ":", "Reset To Default", "Reset Position"
 	G.layouts = { layouts = {} }

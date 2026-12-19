@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.1.9. Her şey oyunun içinde çalışır.
+Sürüm 0.2.0. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -38,9 +38,32 @@ Sürüm 0.1.9. Her şey oyunun içinde çalışır.
 - **Her basışta sıradaki eksik buff'ı atar**: önce seninkiler, sonra grubunda menzilde olanlar, sonra bitmek üzere
   olanlar, sonra (mage isen) Ice Barrier. Taşların, iksir, scroll ve silah yağın bütün buff'lardan sonra, yemek ve su en
   son gelir. Tuş, sırada atacağı düğmenin üstünde yazar.
-- Fare tekerleği de olur; makroda `/click BuffUpForeverNext`.
-- Savaşta, mage isen Ice Barrier'ı atar. O beklemedeyken, savaş başında eksik olan buff'larını birer kez atar.
+- Fare tekerleği de olur; makroda `/click BuffUpForeverNext`. (Savaşta tuş kullan: orada düğme kendi makrosunu çalıştırır,
+  oyun ise bir makronun ötekine basmasına izin vermez.)
+- Savaşta, mage isen basışlar sırayla gider: biri Ice Barrier'ı dener, sonraki savaş başında eksik olan buff'larından
+  birini atar, her birini bir kez. Ice Barrier beklemedeyse bir daha bas.
 - **Yiyip içerken büyü atmaz**, yani basarsan ayağa kalkmazsın. Yalnız yiyorsan suyunu da içirir.
+
+### Savaşta: can ve mana azalınca
+
+- **Canın %20'nin altındayken**: çantandaki en iyi Healthstone ve healing potion, yanlarında sınıfının kendi heal'i çıkar.
+  Birine tıkla ya da hepsi için tek tuş kullan: her basışta bir eşya, yanında heal'in. Ice Block'u olan mage'de hazır
+  potion ya da Healthstone kalmayınca o çıkar; tuş onu eşyalardan sonraki basışta atar.
+- **Mage'in manası %10'un altındayken**: çantandaki en iyi mana taşı. Manan bitince ya da taş kalmayınca Evocation da
+  çıkar. Tuşu taşı kullanır, Evocation'ı ancak taş kullanılınca atar: manan doluyken oyun taşı kullandırmaz, ikisi de
+  boşa gitmez. Taşın yoksa ikinci basışta gelir. İstersen Evocation'ı tuştan çıkarabilir ya da her ikinci basışa
+  koyabilirsin.
+- **Healer'lar**: en hızlı heal'in ya da seçtiğin en çok dört heal, her birinin kendi tuşuyla. Dost hedefine, o yoksa
+  focus'a, o da yoksa sana atılır; canı %50'nin altına inince çıkar. Manan en yüksek rank'a yetmiyorsa yanında yettiği bir
+  rank'ın düğmesi çıkar (R4). Tuşla: Shift orta rank'ı, Ctrl en düşüğü atar.
+- **Biri ötekini kesmez**: her birinin yeri ayrıdır, hiçbir büyü durdurulmaz; mana düğmeleri de tek tuş da Evocation'ı
+  kesmez.
+- Hepsi penceredeki **Acil** sekmesinde: her birini aç ya da kapat, sınırları ve tuşları seç. Eksik buff düğmelerinin hemen
+  üstünde çıkarlar. Can ve mana tuşları savaş dışında bir şey yapmaz. Can tuşu ve düğmeleri canın az değilken de bir şey
+  harcamaz: oyun canını savaşta eklentilere söylemediği için oyunun kendi düşük can uyarısına bakarlar (%35'in altı).
+  Kutusundan kapatılır; o uyarı oyunun ayarlarından kapalıysa ya da kendi sınırın %35'ten yüksekse her zaman çalışırlar. Alt
+  basılıyken canın ne olursa olsun çalışırlar. Oyunun Düzen Modu'nda ayrı bir kutuları var: istediğin yere taşı; boyutu,
+  hizalaması, sıra ya da sütun olması ayrıca seçilir. Konumu Sıfırla onları yine buff'ların üstüne alır.
 
 ### Partin ve raid'in
 
@@ -72,6 +95,10 @@ Sürüm 0.1.9. Her şey oyunun içinde çalışır.
   düğmesi ya da tek tuş ikisini birden başlatır.
 - **Manan azalınca**: manan beşte bire inince o su kendiliğinden çıkar (savaş dışında). Yirmide bire (%5) inince en öne
   geçer: tek tuş (eşyaları da kullanıyorsa) önce su içirir, sonra buff'larını atar.
+- **Suyun yanında yemek**: su içerken canın yarının altındaysa çantandaki en iyi düz yemek de yenir; buff yemeği yalnız düz
+  yemek yoksa. Classic Era'da tek basış ikisini birden başlatır. WoW Forever'da oyunun kendi düşük can uyarısı açıkken (üçte
+  bir civarı) öyledir; onunla yarı arasında yemeğin düğmesi suyun yanında çıkar: tıkla. Tek tuş eşyalarını da kullanıyorsa
+  ikinci basış düz yemeği yer (canın yarının biraz üstündeyken de olabilir).
 - **Senin seçtiklerin**: çantandaki iksir, scroll, zehir, silah yağı ya da yemeğe tıkla ya da listeye sürükle. Buff'ı
   yokken ve çantandayken düğmesi çıkar. Sırayı sürükleyerek değiştirirsin.
 - Yağ, zehir ve WoW Forever'ın silaha büyü veren scroll'ları için **ana el, yan el ya da iki el** seçilir.
@@ -149,7 +176,14 @@ taşınır, boyutlanır ve dizilişleri değişir. Diziliş, skin, boyut ve yer 
 ## Oyunun izin vermedikleri
 
 - Eklenti kendiliğinden büyü atamaz. Her buff senin tıklaman ya da tuşunla atılır.
-- Savaşta hiçbir düğme çıkamaz, yer değiştiremez, değişemez. Düğmeler savaş başladığındaki gibi kalır, attıkların solar.
+- Savaşta hiçbir düğme çıkamaz, yer değiştiremez, değişemez. Düğmeler savaş başladığındaki gibi kalır, attıkların solar. Bu
+  yüzden acil düğmeler savaşın başından beri yerlerindedir, gerekene kadar görünmezler ve oraya sol tıklaman onlara gider:
+  can düğmeleri yalnız canın azken, mana ve heal düğmeleri her zaman çalışır. Sık tıkladığın bir yerdeyseler Düzen Modu'nda
+  başka yere koy. İstersen soluk dursunlar, yerlerini görürsün.
+- Manan azken tuş kendiliğinden düşük rank'a geçemez: oyun, atılamayan bir büyüden sonra ikincisini denemez. Shift, Ctrl ve
+  düşük rank düğmeleri bunun için.
+- WoW Forever kimsenin canını ve manasını eklentilere söylemez. Acil düğmeleri senin sınırında oyunun kendisi gösterir;
+  tuşları oyunun düşük can uyarısına bakabilir. Düşük mana için oyunda böyle bir uyarı yok.
 - WoW Forever'da buff'lar savaşta, savaş alanlarında ise hep eklentilerden gizlidir. Orada eklenti en son gördüğüne ve
   senin attıklarına göre çalışır. (Büyük görünen Ice Barrier ve Frigid Power'ı oyunun kendisi çizer.)
 - İngilizce olmayan bir istemcide yemek ve iksirlerin metni okunamaz. İksirlerini listeye kendin sürükle; yemeklerden
@@ -158,7 +192,8 @@ taşınır, boyutlanır ve dizilişleri değişir. Diziliş, skin, boyut ve yer 
 ## Geliştiriciler için
 
 ```
-BuffUpForever/     eklenti: Data.lua (tablolar), Parser.lua (saf kurallar), Core.lua (kimde ne eksik), Buttons.lua, Window.lua
+BuffUpForever/     eklenti: Data.lua (tablolar), Parser.lua (saf kurallar), Core.lua (kimde ne eksik), Buttons.lua, Rescue.lua
+                   (savaşta can ve mana), Window.lua
 tools/test/        npm install, npm test: yazım denetimi, birim testleri ve gerçeği gibi büyü atan, reddeden, gizleyen sahte oyun
 tools/package.ps1  .release/BuffUpForever-<sürüm>.zip dosyasını hazırlar
 tools/make_logo.py logoyu çizer

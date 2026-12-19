@@ -53,15 +53,62 @@ function Parser.campStops(camp, mine)
 	return type(camp) == "number" and type(mine) == "number" and mine <= camp
 end
 
--- The one key's macro in a fight, where no button may change: first (Ice Barrier) each time it is ready, else the next of
--- the rest (names). The game's cast sequence goes on only when a cast went off; "null" is no spell: there it stays, each
--- is cast once. nil: nothing else to cast. (A macro has room for 255 letters.)
-function Parser.fightMacro(first, rest)
-	local text, names = "/cast [@player] " .. first .. "\n/castsequence [@player] reset=combat ", ""
+-- The one key's presses in a fight, where no button may change, in turn (Parser.presses below tells why not one macro): first
+-- (Ice Barrier), then the next of the rest (names). The game's cast sequence goes on only when a cast went off; "null" is no
+-- spell: there it stays, each is cast once. nil: nothing else to cast. (A macro has room for 255 letters.) channel: a spell
+-- none of them breaks off (Evocation).
+function Parser.fightPresses(first, rest, channel)
+	local on = "[@player" .. (channel and ",nochanneling:" .. channel or "") .. "] "
+	local start, names = "/castsequence " .. on .. "reset=combat ", ""
 	for _, name in ipairs(rest) do
-		if #text + #names + #name + #", null" <= 255 then names = names .. name .. ", " end
+		if #start + #names + #name + #", null" <= 255 then names = names .. name .. ", " end
 	end
-	return names ~= "" and text .. names .. "null" or nil
+	if names == "" then return channel and { "/cast " .. on .. first } or nil end
+	return { "/cast " .. on .. first, start .. names .. "null" }
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The rescue buttons (Rescue.lua). In a fight no button may change, so each one's macro holds all it may have to do.
+
+Parser.MACRO = 255 -- (the letters a macro has room for)
+
+-- How much health an item gives at once, by its text (lower case): "restores 1050 to 1750 health" (the middle), "restores
+-- 1440 life". nil: none (a food gives it over time).
+function Parser.healing(t)
+	if type(t) ~= "string" or Parser.sits(t) then return nil end
+	local function number(s) return tonumber((s:gsub("[,%.]", ""))) end
+	local from, to = t:match("restores ([%d,%.]+) to ([%d,%.]+) health")
+	if from then return (number(from) + number(to)) / 2 end
+	local all, after = t:match("restores ([%d,%.]*%d) (%a+)")
+	if (after == "health" or after == "life") and not t:find("restores [%d,%.]+ %a+ over") then return number(all) end
+	return nil
+end
+
+-- The ranks of a heal that are buttons: the highest, then lower ones for when there is too little mana for it, `max` of them
+-- at most (spread over all of them, down to the lowest).
+function Parser.tiers(top, max)
+	local out = {}
+	if top <= max then
+		for i = top, 1, -1 do out[#out + 1] = i end
+		return out
+	end
+	for i = 0, max - 1 do out[#out + 1] = math.floor(top - i * (top - 1) / (max - 1) + 0.5) end
+	return out
+end
+
+-- A key's presses in turn: the macro of each. items, casts: macro lines. Only one item with each press, since none is on the
+-- global cooldown (both would be used at once), and one cast, since the game tries no other after it, also when it fails. Not
+-- a /castsequence: that one waits at an item on cooldown for good.
+function Parser.presses(items, casts)
+	local out = {}
+	for i = 1, math.max(#items, #casts) do
+		local lines = {}
+		for _, list in ipairs({ items, casts }) do
+			if list[1] then lines[#lines + 1] = list[(i - 1) % #list + 1] end
+		end
+		out[i] = table.concat(lines, "\n")
+	end
+	return out
 end
 
 -- What the one key casts. own: your needs in order, { left = seconds (nil: missing), combat =, item =, sit =, beside = (a
@@ -92,6 +139,16 @@ function Parser.nextNeed(own, group, items)
 		or pick(own, function() return true end, true)
 end
 
+-- A text of the game as one reads it on the screen. An addon gets "1 |4hour:hrs;" for "1 hour" (the word that fits the
+-- number), and may get colors and a space that does not break.
+function Parser.plain(t)
+	t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\194\160", " ")
+	t = t:gsub("([%d%.,]*)(%s*)|4([^:;|]*):([^;|]*);", function(n, space, one, more)
+		return n .. space .. (tonumber(n) == 1 and one or more:match("[^:]*$"))
+	end)
+	return t
+end
+
 -- Do you sit down for it (food, a drink)? t: an item's text, lower case.
 function Parser.sits(t)
 	return type(t) == "string" and (t:find("remain seated", 1, true) or t:find("%f[%a]eating%f[%A]") or t:find("%f[%a]drinking%f[%A]")) ~= nil
@@ -106,12 +163,20 @@ function Parser.mana(t)
 	return n and tonumber((n:gsub("[,%.]", ""))) or nil
 end
 
+-- The health a food gives back while you sit, the same way
+function Parser.meal(t)
+	if type(t) ~= "string" then return nil end
+	if t:find("health per second", 1, true) or t:find("%% health") then return math.huge end
+	local n = t:match("restores (%d[%d,%.]*) health")
+	return n and tonumber((n:gsub("[,%.]", ""))) or nil
+end
+
 -- What an item of your bags is for you, by its text (lower case): "weapon" (a poison, a stone, an oil), "food" (it
 -- makes you Well Fed, or it "also increases" something), "elixir" (a buff that lasts minutes or hours), or nil. Second,
 -- for WoW Forever's scrolls that imbue ("Imbue a staff with magic for 1 hour"): the weapon they go on ("staff").
 -- o: { weapon = the game's word for weapon, fed = its name of Well Fed, food = its Use: is eating } (lower case).
 local WORN = { cloak = true, piece = true, chest = true, bracers = true, belt = true, shield = true, ring = true }
-local LASTS = { "for %d+ min", "for %d+ hour", "lasts %d+ min", "lasts %d+ hour", "for an hour" }
+local LASTS = { "for [%d%.]+ min", "for [%d%.]+ hour", "for [%d%.]+ hrs?%f[%A]", "lasts [%d%.]+ min", "lasts [%d%.]+ hour", "lasts [%d%.]+ hrs?%f[%A]", "for an hour" }
 function Parser.itemKind(t, o)
 	if type(t) ~= "string" then return nil end
 	o = o or {}

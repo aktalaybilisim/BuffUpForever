@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.1.9"
+ns.VERSION = "0.2.0"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -53,7 +53,19 @@ ns.DEFAULTS = {
 	autoFood = true,    -- no food of your list in the bags: the best one there for your class is offered
 	water = true,       -- the best water in the bags, for who has mana: beside a food (you drink it as you eat), and when
 	                    -- your mana is low
+	meal = true,        -- you drink with your health under half: the best plain food of the bags with it, else a buff food
 	keyItems = false,   -- the one key uses your food, elixirs and oils too
+	rescue = true,      -- in a fight, with your health under rescueAt (%): Healthstone, potion, your class's own heal
+	rescueAt = 20,
+	rescueLow = true,   -- its key and buttons do nothing while your health is fine (Rescue.lua, watches)
+	manaRescue = true,  -- a mage's mana under manaAt (%): the best mana gem; gone: Evocation
+	manaAt = 10,
+	evoKey = "after",   -- Evocation on the mana key: "after" a gem that went off, "never", "turn" (every second press)
+	heal = true,        -- a healer's heals for the target, else the focus, under healAt (%)
+	healAt = 50,
+	heals = {},         -- [key of ns.HEALS] = true / false: the heals that are buttons (empty: the fastest you know)
+	rescueFaint = false, -- faint while there is no need, not unseen
+	-- (no default: rescueSize, rescueSide, rescueWay, the rescue buttons' own; not set: as your buffs' buttons, in a row)
 	locked = false,     -- Alt + drag does not move the buttons
 	scale = 1,          -- your buttons' size (1: 36 px)
 	groupScale = 1,     -- the group's buttons' size
@@ -236,6 +248,7 @@ ns.CAMP = {
 
 -- Spells whose names the game gives in its own language: Drink, Food.
 ns.DRINK_SPELL, ns.FOOD_SPELL = 430, 433
+ns.MEAL_AT = 0.5 -- you drink with less of your health than this: a food with it (db.meal)
 -- Well Fed: each food gives its own buff (spell). These are known; others are found by the icon and the name.
 ns.WELL_FED_SPELL = 19705
 ns.WELL_FED = {}
@@ -262,6 +275,62 @@ ns.FOOD_WEIGHTS = {
 }
 ns.SOUL_SHARD = 6265
 
+-- The rescue buttons (Rescue.lua): what brings your health back in a fight, a mage's mana, and a healer's heals on the
+-- target or the focus. Ranks: lowest first.
+-- Healing potions, by the name of their spell (any of them: the game gives it in its own language).
+ns.POTION_SPELLS = { 439, 440, 441, 2024, 4042, 17534 }
+-- Healthstones, the best ones last: { item, how much health it gives } (plain, then with 1 and 2 points in Improved
+-- Healthstone). Anyone may use one a warlock gave them.
+ns.HEALTHSTONES = {
+	{ 5512, 100 }, { 19004, 110 }, { 19005, 120 }, { 5511, 250 }, { 19006, 275 }, { 19007, 300 }, { 5509, 500 }, { 19008, 550 },
+	{ 19009, 600 }, { 5510, 800 }, { 19010, 880 }, { 19011, 960 }, { 9421, 1200 }, { 19012, 1320 }, { 19013, 1440 },
+}
+-- A mage's mana gems, the best ones last, and Evocation.
+ns.MANA_GEMS = { 5514, 5513, 8007, 8008 }
+ns.EVOCATION = 12051
+-- What a class casts on itself with its health low, the first one it knows. at: "player", or "harm" (it takes an enemy
+-- target). form: only in that stance (a druid's bear; the heal after it is for the others). mana: it takes mana, so a lower
+-- rank shows when there is too little for the highest. also: a button of its own beside the next one; alone: which the key
+-- leaves out (it takes all your mana and an hour to come back).
+ns.SELF_HEALS = {
+	PRIEST = { { ranks = { 13908, 19236, 19238, 19240, 19241, 19242, 19243 }, also = true }, -- Desperate Prayer: free, its own cooldown
+		{ ranks = { 2061, 9472, 9473, 9474, 10915, 10916, 10917 }, mana = true }, { ranks = { 2050, 2052, 2053 }, mana = true } },
+	PALADIN = { { ranks = { 633, 2800, 10310 }, also = true, alone = true }, -- Lay on Hands
+		{ ranks = { 19750, 19939, 19940, 19941, 19942, 19943 }, mana = true },
+		{ ranks = { 635, 639, 647, 1026, 1042, 3472, 10328, 10329, 25292 }, mana = true } },
+	DRUID = { { ranks = { 22842, 22895, 22896 }, form = 1, also = true }, -- Frenzied Regeneration
+		{ ranks = { 8936, 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858 }, mana = true },
+		{ ranks = { 5185, 5186, 5187, 5188, 5189, 6778, 8903, 9758, 9888, 9889, 25297 }, mana = true } },
+	SHAMAN = { { ranks = { 8004, 8008, 8010, 10466, 10467, 10468 }, mana = true },
+		{ ranks = { 331, 332, 547, 913, 939, 959, 8005, 10395, 10396, 25357 }, mana = true } },
+	WARLOCK = { { ranks = { 6789, 17925, 17926 }, at = "harm" } }, -- Death Coil
+	WARRIOR = { { ranks = { 12975 } } }, -- Last Stand
+	MAGE = { { ranks = { 11958 }, also = true, last = true } }, -- Ice Block (a talent): when no potion or Healthstone is ready
+}
+-- The heals a healer may choose for the target or the focus, the fastest first (that one is ticked until you choose).
+-- key: in db.heals.
+ns.HEALS = {
+	PRIEST = {
+		{ key = "flash", ranks = { 2061, 9472, 9473, 9474, 10915, 10916, 10917 } }, { key = "lesser", ranks = { 2050, 2052, 2053 } },
+		{ key = "heal", ranks = { 2054, 2055, 6063, 6064 } }, { key = "greater", ranks = { 2060, 10963, 10964, 10965, 25314 } },
+		{ key = "renew", ranks = { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 } },
+	},
+	PALADIN = {
+		{ key = "flash", ranks = { 19750, 19939, 19940, 19941, 19942, 19943 } },
+		{ key = "holy", ranks = { 635, 639, 647, 1026, 1042, 3472, 10328, 10329, 25292 } }, { key = "shock", ranks = { 20473, 20929, 20930 } },
+	},
+	DRUID = {
+		{ key = "regrowth", ranks = { 8936, 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858 } },
+		{ key = "touch", ranks = { 5185, 5186, 5187, 5188, 5189, 6778, 8903, 9758, 9888, 9889, 25297 } },
+		{ key = "rejuvenation", ranks = { 774, 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841, 25299 } },
+		{ key = "swiftmend", ranks = { 18562 } },
+	},
+	SHAMAN = {
+		{ key = "lesser", ranks = { 8004, 8008, 8010, 10466, 10467, 10468 } },
+		{ key = "wave", ranks = { 331, 332, 547, 913, 939, 959, 8005, 10395, 10396, 25357 } }, { key = "chain", ranks = { 1064, 10622, 10623 } },
+	},
+}
+
 -- Who has what (the window's third tab): a column for each buff of every class, shown while someone in the group can
 -- cast it or has it.
 ns.COLUMNS = {
@@ -282,7 +351,14 @@ ns.MAX_MINE, ns.MAX_GROUP, ns.MAX_PARTY, ns.MAX_ITEMS = 12, 8, 6, 12
 -- Key bindings (Esc > Key Bindings > Buff Up Forever, and the window's General tab)
 BINDING_HEADER_BUFFUPFOREVER = "Buff Up Forever"
 ns.NEXT_COMMAND = "CLICK BuffUpForeverNext:LeftButton"
+ns.RESCUE_COMMAND, ns.MANA_COMMAND = "CLICK BuffUpForeverRescue:LeftButton", "CLICK BuffUpForeverMana:LeftButton"
+function ns.healCommand(i) return "CLICK BuffUpForeverHeal" .. i .. ":LeftButton" end
 function ns.setBindingNames()
 	_G["BINDING_NAME_" .. ns.NEXT_COMMAND] = ns.T(ns.L("Sıradaki eksik buff'ı at", "Cast the next missing buff"))
+	_G["BINDING_NAME_" .. ns.RESCUE_COMMAND] = ns.T(ns.L("Savaşta acil can: Healthstone, potion, heal", "Rescue in a fight: Healthstone, potion, heal"))
+	_G["BINDING_NAME_" .. ns.MANA_COMMAND] = ns.T(ns.L("Savaşta acil mana: mana taşı, Evocation (mage)", "Rescue mana in a fight: mana gem, Evocation (mage)"))
+	for i = 1, 4 do
+		_G["BINDING_NAME_" .. ns.healCommand(i)] = ns.T(ns.L("Hedefe ya da focus'a heal " .. i, "Heal the target or the focus " .. i))
+	end
 end
 ns.setBindingNames()

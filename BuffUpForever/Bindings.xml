@@ -1,3 +1,9 @@
 <Bindings>
 	<Binding name="CLICK BuffUpForeverNext:LeftButton" category="BINDING_HEADER_BUFFUPFOREVER"/>
+	<Binding name="CLICK BuffUpForeverRescue:LeftButton" category="BINDING_HEADER_BUFFUPFOREVER"/>
+	<Binding name="CLICK BuffUpForeverMana:LeftButton" category="BINDING_HEADER_BUFFUPFOREVER"/>
+	<Binding name="CLICK BuffUpForeverHeal1:LeftButton" category="BINDING_HEADER_BUFFUPFOREVER"/>
+	<Binding name="CLICK BuffUpForeverHeal2:LeftButton" category="BINDING_HEADER_BUFFUPFOREVER"/>
+	<Binding name="CLICK BuffUpForeverHeal3:LeftButton" category="BINDING_HEADER_BUFFUPFOREVER"/>
+	<Binding name="CLICK BuffUpForeverHeal4:LeftButton" category="BINDING_HEADER_BUFFUPFOREVER"/>
 </Bindings>

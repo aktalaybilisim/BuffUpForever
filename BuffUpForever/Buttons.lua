@@ -327,18 +327,45 @@ end
 -- What a button does (out of combat only). "*": with any modifier held ("type1" alone is a plain click only, and the
 -- one key may be bound with Shift, Ctrl or Alt).
 
-local ATTRS = { "*type1", "*spell1", "*item1", "*macrotext1", "*unit1", "*target-slot1", "*type2", "*spell2", "*unit2" }
+local ATTRS = { "*type1", "*spell1", "*item1", "*macrotext1", "*unit1", "*target-slot1", "*type2", "*spell2", "*unit2", "presses" }
+
+-- A key whose presses each have a macro of their own, in turn: the game's own code for that runs in a fight too, where an
+-- addon may change nothing. inTurn: once for a button; setPresses: its macros (out of a fight), from the first one on.
+-- "lowonly": no press while its frame "low" is not on the screen (Rescue.lua, watches), but with Alt held ("alt").
+local TURN = [[
+	if self:GetAttribute("lowonly") then
+		local low = self:GetFrameRef("low")
+		if low and not low:IsVisible() and not (self:GetAttribute("alt") and IsAltKeyDown()) then return false end
+	end
+	local most = self:GetAttribute("presses") or 0
+	if most < 2 then return end
+	local n = (self:GetAttribute("press") or 0) % most + 1
+	self:SetAttribute("press", n)
+	self:SetAttribute("*macrotext1", self:GetAttribute("press" .. n))
+]]
+local header
+local function inTurn(b)
+	header = header or CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+	local ok, err = pcall(SecureHandlerWrapScript, b, "OnClick", header, TURN)
+	if not ok then Core.report("Key", err) end -- (it stays with its first press)
+end
+local function setPresses(b, list)
+	b:SetAttribute("*type1", list[1] and "macro" or nil)
+	b:SetAttribute("*macrotext1", list[1])
+	for i, macro in ipairs(list) do b:SetAttribute("press" .. i, macro) end
+	b:SetAttribute("presses", #list)
+	b:SetAttribute("press", 0)
+end
+
 local function assign(b, need)
 	local sig = need and table.concat({ tostring(need.item), tostring(need.castID or need.cast), tostring(need.on or need.unit), tostring(need.slot),
-		tostring(need.other), tostring(need.with), tostring(need.macro) }, "|") or ""
+		tostring(need.other), tostring(need.with), table.concat(need.presses or {}, "|") }, "|") or ""
 	if b.sig == sig then return end
 	b.sig = sig
 	for _, a in ipairs(ATTRS) do b:SetAttribute(a, nil) end
 	if not need or need.idle then return end
-	if need.macro then -- (the one key in a fight)
-		b:SetAttribute("*type1", "macro")
-		b:SetAttribute("*macrotext1", need.macro)
-		return
+	if need.presses then -- (the one key in a fight)
+		return setPresses(b, need.presses)
 	elseif need.with then -- a food and what you drink with it: neither is on the global cooldown, one press uses both
 		b:SetAttribute("*type1", "macro")
 		b:SetAttribute("*macrotext1", "/use item:" .. need.item .. "\n/use item:" .. need.with)
@@ -364,7 +391,13 @@ end
 local function shade(b, need)
 	local weak = (need.far or Core.noPower(need)) and true or false
 	b.icon:SetDesaturated(weak)
-	b:SetAlpha(weak and FAR or 1)
+	local a = weak and FAR or 1
+	if need.guess and ns.Rescue then a = ns.Rescue.solid("player", "health", ns.MEAL_AT, 0) end -- (the game knows your health, we do not)
+	if not pcall(b.SetAlpha, b, a) then b:SetAlpha(1) end
+	if b.SetMouseMotionEnabled and b.still ~= (need.guess or false) then -- (no tooltip over one that may be unseen)
+		b.still = need.guess or false
+		pcall(b.SetMouseMotionEnabled, b, not b.still)
+	end
 end
 
 local function clear(cd)
@@ -412,6 +445,7 @@ local function stateOf(need, on)
 	if left > 0 then return Parser.fmtTime(left), ORANGE end
 	if need.pet then return need.b.revive == need.spell and L("pet ölü", "pet is dead") or L("pet yok", "no pet"), PALE end
 	if need.lack then return L("çantada yok", "not in bags"), PALE end
+	if need.kind == "meal" then return L("can az", "health is low"), PALE end
 	if need.kind == "water" then return need.first and L("mana bitti", "mana is gone") or need.low and L("mana az", "mana is low") or L("mana eksik", "mana not full"), PALE end
 	if need.slot == 17 then return L("yan elde yok", "not on off hand"), PALE end
 	if need.slot or need.weapon then
@@ -502,6 +536,8 @@ local function footer(need, bar)
 	if need.blessing then line(L("Hangi sınıfa hangi blessing: /bu", "Which blessing for each class: /bu"), GREY) end
 	if need.kind == "water" then
 		line(L("Shift + sağ tık: su kendiliğinden çıkmasın", "Shift + right click: no water by itself"), GREY)
+	elseif need.kind == "meal" then
+		line(L("Shift + sağ tık: su içerken yemek çıkmasın", "Shift + right click: no food with the water"), GREY)
 	elseif need.auto then
 		line(L("Shift + sağ tık: yemek kendiliğinden çıkmasın", "Shift + right click: no food by itself"), GREY)
 	elseif need.item then
@@ -532,6 +568,8 @@ local function mineTip(b)
 			or need.low and L("Manan azaldı: iç", "Your mana is low: drink")
 			or need.short and L("Eksik bir buff'a manan yetmiyor: önce iç", "Not enough mana for a missing buff: drink first")
 			or L("Manan tam değil: yemekle birlikte iç", "Your mana is not full: drink it as you eat"))
+	elseif need.kind == "meal" then
+		line(L("Canın yarının altında: su içerken bunu da ye", "Your health is under half: eat this as you drink"))
 	elseif need.combat then
 		line(L("Savaşta hep burada, savaş bitene kadar", "Always here in a fight, until it ends"))
 	elseif need.left and need.exp then
@@ -549,7 +587,7 @@ local function mineTip(b)
 		line(L("Sol tık: yap (", "Left click: make it (") .. need.name .. ")", GREEN)
 	elseif need.item then
 		line(L("Sol tık: kullan (çantada ", "Left click: use it (") .. Core.count(need.item) .. L(")", " in your bags)"), GREEN)
-		if need.with then line(L("Yanında içilir: ", "You drink with it: ") .. (Core.itemInfo(need.with) or "?"), GREEN) end
+		if need.with then line((need.drink and L("Yanında yenir: ", "You eat with it: ") or L("Yanında içilir: ", "You drink with it: ")) .. (Core.itemInfo(need.with) or "?"), GREEN) end
 	elseif need.group then
 		groupLine(need)
 	else
@@ -615,6 +653,9 @@ function Buttons.untrack(need)
 	if need.kind == "water" then
 		db.water = false
 		Core.Print(L("Su artık kendiliğinden çıkmaz (geri: /bu > Eşyalar)", "Water no longer shows by itself (back: /bu > Items)"))
+	elseif need.kind == "meal" then
+		db.meal = false
+		Core.Print(L("Su içerken artık yemek çıkmaz (geri: /bu > Eşyalar)", "No more food with the water (back: /bu > Items)"))
 	elseif need.auto then
 		db.autoFood = false
 		Core.Print(L("Yemek artık kendiliğinden çıkmaz (geri: /bu > Eşyalar)", "Food no longer shows by itself (back: /bu > Items)"))
@@ -663,10 +704,14 @@ local FIRST = {
 	mine = { "BOTTOM", 0, 310 }, group = { "BOTTOM", 0, 376 }, mineV = { "CENTER", -190, 0 }, groupV = { "CENTER", 190, 0 },
 	mineL = { "CENTER", -200, 0 }, groupL = { "CENTER", 200, 0 }, mineN = { "BOTTOM", 0, 310 }, groupN = { "BOTTOM", 0, 412 },
 }
-local SCALE = { mine = "scale", group = "groupScale" }
-local LAYOUT = { mine = "layout", group = "groupLayout" }
-local ALIGN = { mine = "align", group = "groupAlign" }
+local SCALE = { mine = "scale", group = "groupScale", rescue = "rescueSize" }
+local LAYOUT = { mine = "layout", group = "groupLayout", rescue = "rescueWay" }
+local ALIGN = { mine = "align", group = "groupAlign", rescue = "rescueSide" }
 local WHEN = { mine = "when", group = "groupWhen" }
+-- (the rescue buttons' size and side, until you choose: as your buffs' buttons)
+local function scaleOf(key) return tonumber(db[SCALE[key]]) or key == "rescue" and tonumber(db.scale) or 1 end
+local function barOf(key) return key == "mine" and mine or key == "group" and group or ns.Rescue.bar end
+local placeRescue
 
 function Buttons.layoutOf(key)
 	local way = db[LAYOUT[key]]
@@ -674,6 +719,7 @@ function Buttons.layoutOf(key)
 end
 function Buttons.setLayout(key, way)
 	db[LAYOUT[key]] = way
+	if key == "rescue" then ns.Rescue.touch() end
 	Buttons.place() -- (in a fight both wait for its end)
 	Buttons.layout()
 end
@@ -684,6 +730,7 @@ function Buttons.alignOf(key)
 	local way = Buttons.layoutOf(key)
 	if way ~= "row" and way ~= "next" then return nil end
 	local side = db[ALIGN[key]]
+	if key == "rescue" and not side then return Buttons.layoutOf("mine") == "list" and "left" or Buttons.alignOf("mine") or "center" end
 	return (side == "left" or side == "right") and side or "center"
 end
 
@@ -695,8 +742,12 @@ local function bigAt(side)
 	return side == "left" and 0 or side == "right" and free or free / 2
 end
 
-local function placeKey(key) return key .. ENDING[Buttons.layoutOf(key)] end
+local function placeKey(key) return key == "rescue" and key or key .. ENDING[Buttons.layoutOf(key)] end -- (the rescue bar has one for both)
 local function firstPlace(key, s)
+	if key == "rescue" then -- (over yours: placeRescue)
+		local d = ns.Rescue.bar.lemDefault
+		return d.point, d.x, d.y
+	end
 	local f = FIRST[placeKey(key)]
 	local off = Buttons.layoutOf(key) == "next" and bigAt("center") - bigAt(Buttons.alignOf(key)) or 0 -- (the big one in the middle)
 	return f[1], f[2] / s + off, f[3] / s
@@ -716,7 +767,7 @@ end
 
 -- A bar's size as a share of the game's action bar buttons: 50% to 150% in steps of 5%
 function Buttons.share(key)
-	return math.floor((tonumber(db[SCALE[key]]) or 1) / actionScale() * 20 + 0.5) / 20
+	return math.floor(scaleOf(key) / actionScale() * 20 + 0.5) / 20
 end
 
 function Buttons.setShare(key, share)
@@ -757,7 +808,7 @@ end
 local HANG = { left = "LEFT", center = "", right = "RIGHT" } -- the side of a bar that stays where it is as it grows
 local function placeBar(bar)
 	local key = bar.barKey
-	local s = tonumber(db[SCALE[key]]) or 1
+	local s = scaleOf(key)
 	bar:SetScale(s)
 	bar:ClearAllPoints()
 	local p = posOf(key)
@@ -791,16 +842,20 @@ local function keep(bar, p, layout, box)
 		p = { point, point, x, y }
 	end
 	if not p then return end
+	if bar.barKey == "rescue" then db.rescueSize = scaleOf("rescue") end -- (apart from yours: it no longer grows with those)
 	setPos(bar.barKey, p, layout)
-	if not locked() then placeBar(bar) end
+	if locked() then return end
+	if bar.barKey ~= "rescue" then placeBar(bar) end
+	placeRescue(bar.barKey == "rescue")
 end
 
 -- The box stays where it is (its top, where a layout needs more height), its buttons go to that side of it.
 function Buttons.setAlign(key, side)
 	if not mine or locked() then return end
-	local bar = key == "mine" and mine or group
+	local bar = barOf(key)
 	local box = ns.Snap.box(bar)
 	db[ALIGN[key]] = side
+	if key == "rescue" and not posOf(key) then return placeRescue(true) end -- (it has no place of its own yet, nor gets one)
 	Buttons.layout()
 	if box then
 		box.b = box.t - (bar:GetHeight() or 0) * box.k
@@ -855,6 +910,7 @@ function Buttons.place()
 	if not mine or locked() then return end
 	placeBar(mine)
 	placeBar(group)
+	placeRescue(true)
 end
 
 function Buttons.resetPlaces()
@@ -977,10 +1033,12 @@ local function addToEditMode(bar, name)
 	local lem = ns.LibEditMode
 	if not (lem and lem.AddFrame and lem.SettingType and EditModeManagerFrame) then return end
 	local key = bar.barKey
-	local point, x, y = firstPlace(key, tonumber(db[SCALE[key]]) or 1)
+	local point, x, y = firstPlace(key, scaleOf(key))
 	bar.lemDefault = { point = point, x = x, y = y }
 	local ways = {}
-	for i, way in ipairs(Buttons.LAYOUTS) do ways[i] = { text = T(Buttons.layoutName(way)), value = way } end
+	for i, way in ipairs(Buttons.LAYOUTS) do
+		if WHEN[key] or i <= 2 then ways[i] = { text = T(Buttons.layoutName(way)), value = way } end -- (the rescue bar: a row or a column)
+	end
 	local sides = { { text = T(L("Sol", "Left")), value = "left" }, { text = T(L("Orta", "Center")), value = "center" },
 		{ text = T(L("Sağ", "Right")), value = "right" } }
 	local function times(list)
@@ -991,7 +1049,12 @@ local function addToEditMode(bar, name)
 	local ok, err = pcall(function()
 		lem:AddFrame(bar, function(_, layout, point, x, y)
 			if type(point) ~= "string" then return end
-			local k = bar:GetScale() or 1
+			local k, d = bar:GetScale() or 1, bar.lemDefault
+			if key == "rescue" and point == d.point and math.abs(x - d.x) < 0.5 and math.abs(y - d.y) < 0.5 then -- (Reset Position: over yours)
+				setPos(key, nil, layout)
+				db.places[key] = nil
+				return placeRescue(true)
+			end
 			keep(bar, { point, point, (x or 0) * k, (y or 0) * k }, layout)
 		end, bar.lemDefault, T(name))
 		bar.lem = true
@@ -1049,6 +1112,7 @@ local function addToEditMode(bar, name)
 			set = function(_, v) Buttons.setShare(key, (tonumber(v) or 100) / 100) end,
 			disabled = locked,
 		} }
+		if not WHEN[key] then table.remove(settings, 3) end -- (the rescue buttons have their own rule: their tab)
 		local big = key == "mine" and Buttons.bigName()
 		if big then
 			table.insert(settings, 4, {
@@ -1068,7 +1132,7 @@ local function addToEditMode(bar, name)
 		lem:AddFrameSettings(bar, settings)
 		lem:AddFrameSettingsButtons(bar, { {
 			text = T(L("Buff Up Forever ayarları", "Buff Up Forever settings")),
-			click = function() ns.Window.toggle(4) end,
+			click = function() ns.Window.toggle(WHEN[key] and 4 or 6) end,
 		} })
 	end)
 	if not ok then Core.report("Edit Mode", err) end
@@ -1100,7 +1164,7 @@ local function hookEditMode()
 			editMode = false
 			for _, c in ipairs(covers) do
 				stopMove(c.bar)
-				if c.bar.ghosts then c.bar.ghosts:Hide() end -- (in a fight too: the layout below waits for its end)
+				for _, g in ipairs({ c.bar.ghosts or false, c.bar.ghost or false }) do if g then g:Hide() end end -- (in a fight too: the layout below waits for its end)
 			end
 			Buttons.updateCovers()
 			Buttons.layout()
@@ -1246,6 +1310,10 @@ end
 -- the buttons are on.
 local function placeShown(way, list)
 	if not shown then return end
+	local function place(x, y)
+		shown.host:SetPoint("TOPLEFT", mine, "TOPLEFT", x, y)
+		shown.top = y
+	end
 	local n, at = math.min(#list, #mine.buttons), nil
 	for i = 1, n do if list[i].key == shown.b.key then at = i end end
 	local host, one, two = shown.host, shown.spots[1], shown.spots[2]
@@ -1261,19 +1329,19 @@ local function placeShown(way, list)
 	if shown.over or (n == 0 and way ~= "list" and two and Core.isForever()) then
 		local first = way == "next" and BIG or SIZE
 		local x = side == "left" and 0 or side == "right" and first - BIG or (first + PAIR) / 2
-		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x0 + x, -EDGE + (BIG - first) / 2)
+		place(EDGE + x0 + x, -EDGE + (BIG - first) / 2)
 		if side == "left" then two:SetPoint("LEFT", one, "RIGHT", PAIR, 0) else two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0) end
 		return
 	end
 	if way == "next" then
 		local other = n > 0 and at ~= 1
 		if other and side == "center" then -- (over its name)
-			host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x0 + (two and (BIG + PAIR) / 2 or 0), -EDGE + BIG + 20)
+			place(EDGE + x0 + (two and (BIG + PAIR) / 2 or 0), -EDGE + BIG + 20)
 			if two then two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0) end
 			return
 		end
 		local away = side == "right" and 1 or -1
-		host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x0 + (other and away * (BIG + BESIDE) or 0), -EDGE)
+		place(EDGE + x0 + (other and away * (BIG + BESIDE) or 0), -EDGE)
 		if two and away == 1 then two:SetPoint("LEFT", one, "RIGHT", BESIDE, 0) elseif two then two:SetPoint("RIGHT", one, "LEFT", -BESIDE, 0) end
 		return
 	end
@@ -1282,7 +1350,7 @@ local function placeShown(way, list)
 	if way == "list" and at then y = y + LIST_S + LIST_GAP end -- (under its row: the row has its name)
 	if way == "row" then y = y - (BIG - SIZE) / 2 end
 	if n == 0 and way ~= "list" then x = (SIZE - BIG) / 2 end
-	host:SetPoint("TOPLEFT", mine, "TOPLEFT", EDGE + x, -(EDGE + y))
+	place(EDGE + x, -(EDGE + y))
 	if two then two:SetPoint("LEFT", one, "RIGHT", GAP, 0) end
 end
 
@@ -1386,6 +1454,62 @@ local function ghosts(bar, way, side, on)
 	g:Show()
 end
 
+-- Where Rescue.lua's bar comes until you move it: over yours, over the group's too where that is in its way; no room there:
+-- under yours. Its point and offsets, in its own units; last: is it over? nil: the game does not say where yours is.
+local function overMine(bar)
+	local function name(key) return Buttons.layoutOf(key) == "next" and Buttons.alignOf(key) == "center" and 18 or 0 end -- (over the big one)
+	local box, other = ns.Snap.box(mine), group:IsShown() and ns.Snap.box(group)
+	if not box then return nil end
+	local over, under = name("mine"), 0
+	if shown and shown.top and Core.wanted(shown.b) and nowIs(db.shownWhen) then -- (the shield's icons stand out over yours, or under it)
+		over = math.max(over, shown.top + GAP)
+		under = math.max(0, BIG + GAP - shown.top - mine:GetHeight())
+	end
+	local wide, high = UIParent:GetSize()
+	local k, side = bar:GetScale() or 1, Buttons.alignOf("rescue")
+	local w, h = bar:GetWidth() * k, bar:GetHeight() * k
+	local l = side == "left" and box.l or side == "right" and box.r - w or (box.l + box.r - w) / 2
+	l = math.max(0, math.min(l, wide - w))
+	local b = box.t + over * box.k
+	if other and other.l < l + w and other.r > l and other.b < b + h and other.t > b then b = other.t + name("group") * other.k end
+	local up = b + h <= high
+	if not up then b = box.b - under * box.k - h end
+	local point, x, y = ns.Snap.anchor({ l = l, r = l + w, b = b, t = b + h }, wide, high)
+	return point, x / k, y / k, up
+end
+
+-- Rescue.lua's bar to its place: over yours until you move it in Edit Mode, whose Reset Position brings it back there. again:
+-- also where nothing about it changed (else left alone: you may be dragging it). Out of combat.
+function placeRescue(again)
+	local bar = ns.Rescue and ns.Rescue.bar
+	if not bar or locked() then return end
+	local ok, err = pcall(function()
+		bar:SetScale(scaleOf("rescue"))
+		local own, d = posOf("rescue"), bar.lemDefault
+		local point, x, y, up = overMine(bar)
+		if point then d.point, d.x, d.y = point, x, y end
+		_G.ForeverSnapFrames[bar] = own and true or nil -- (what follows yours is nothing yours may snap to)
+		if own then
+			up = false
+			if again or bar.hung then placeBar(bar) end
+			bar.hung = nil
+		else
+			local at = point and table.concat({ point, x, y }, " ") or "yours"
+			if again or at ~= bar.hung then
+				bar:ClearAllPoints()
+				if point then bar:SetPoint(point, UIParent, point, x, y) else bar:SetPoint("BOTTOM", mine, "TOP", 0, GAP) end
+				bar.hung = at
+			end
+			up = up ~= false
+		end
+		if up ~= bar.up then
+			bar.up = up
+			ns.Rescue.arrange()
+		end
+	end)
+	if not ok then Core.report("Rescue", err) end -- (your buffs' buttons go on without it)
+end
+
 -- The needs on a bar's buttons, in its layout; none, or not the time to show them: hidden. Out of combat.
 local function put(bar, list)
 	local way, side = Buttons.layoutOf(bar.barKey), Buttons.alignOf(bar.barKey)
@@ -1439,9 +1563,13 @@ local function put(bar, list)
 	end
 	if bar == mine then placeShown(way, list) end
 	ghosts(bar, way, side, editMode and n == 0)
-	if n > 0 or (editMode and (bar.lem or bar.cover)) then return bar:Show() end
-	stopMove(bar) -- (the last one came while you were dragging: hidden, the drag would never end)
-	bar:Hide()
+	if n > 0 or (editMode and (bar.lem or bar.cover)) then
+		bar:Show()
+	else
+		stopMove(bar) -- (the last one came while you were dragging: hidden, the drag would never end)
+		bar:Hide()
+	end
+	placeRescue()
 end
 
 -- The chosen skin on every button, now (a fight does not stop it: only textures change)
@@ -1571,18 +1699,19 @@ end
 -- (with nothing else to do it waits at the spell). While you eat only a drink, while you drink only a food: for anything
 -- else you would stand up.
 local function pickNext(look)
+	local function unsure(need) return need.guess and not need.plain end -- (your health is hidden: no buff food on a guess)
 	if look.eating then
 		for _, need in ipairs(db.keyItems and look.mine or {}) do
 			local done = look.eats
 			if need.drink then done = look.drinks end
-			if need.sit and not done and not cooling(need) then return need end
+			if need.sit and not done and not unsure(need) and not cooling(need) then return need end
 		end
 		return nil
 	end
 	local function pick(poor)
 		local others, own = {}, {}
 		for _, need in ipairs(look.mine) do
-			if not cooling(need) and (poor or not Core.noPower(need)) then own[#own + 1] = need end
+			if not unsure(need) and not cooling(need) and (poor or not Core.noPower(need)) then own[#own + 1] = need end
 		end
 		for _, need in ipairs(look.others) do
 			local en = not cooling(need) and Core.aim(need, need.entries)
@@ -1697,6 +1826,10 @@ function Buttons.layout()
 	end
 	dressShown()
 	showShown()
+	if ns.Rescue then
+		local ok, err = pcall(ns.Rescue.layout)
+		if not ok then Core.report("Rescue", err) end
+	end
 	ns.Window.looked()
 end
 
@@ -1705,14 +1838,19 @@ local function layoutSafe()
 	if not ok then Core.report("Layout", err) end
 end
 
--- In a fight: what the key casts now. Its macro (Parser.fightMacro) does it by itself, this only follows it.
+-- In a fight: what the key casts next. Its presses (Parser.fightPresses) do it by themselves, this only follows them.
 local passed = {} -- [the name of a spell you cast in this fight] = true
+local function restNext(main)
+	for _, need in ipairs(main and main.rest or {}) do if not passed[need.cast] then return need end end
+end
 local function fightNext()
 	local main = nextButton.need
-	if main and main.rest and GetTime() < (shown and shown.till or 0) then
-		for _, need in ipairs(main.rest) do if not passed[need.cast] then return need end end
-	end
-	return main
+	return GetTime() < (shown and shown.till or 0) and restNext(main) or main
+end
+-- What the press that comes now tries: Ice Barrier and the others in turn
+local function fightPress()
+	local main = nextButton.need
+	return main and main.rest and (nextButton:GetAttribute("press") or 0) % 2 == 1 and restNext(main) or main
 end
 
 -- The key's name on that button. (A small icon has no room for it: then it stays.)
@@ -1789,7 +1927,7 @@ function Buttons.castNoted(name)
 end
 
 -- A fight starts, the last moment the buttons may change: the buffs that go in one come among yours, and the key casts
--- the first of them, and while that cools down each other one that is missing now, once; with none it does nothing until
+-- the first of them and, with every second press, each other one that is missing now, once; with none it does nothing until
 -- the fight ends (it would cast one buff over and over).
 function Buttons.fightStarts()
 	if not mine then return end
@@ -1799,6 +1937,10 @@ function Buttons.fightStarts()
 	end
 	inFight, passed = true, {}
 	if locked() then return end
+	if ns.Rescue then
+		local ok, err = pcall(ns.Rescue.fightStarts)
+		if not ok then Core.report("Rescue", err) end
+	end
 	local add = Buttons.last and Buttons.last.quiet == "dead" and {} or Core.combatNeeds()
 	local list, has = {}, {}
 	for _, need in ipairs(add) do has[need.key] = true end
@@ -1817,8 +1959,8 @@ function Buttons.fightStarts()
 		end
 		key = {} -- (its own copy: Ice Barrier's button casts only Ice Barrier)
 		for k, v in pairs(add[1]) do key[k] = v end
-		key.macro = Parser.fightMacro(key.cast, names)
-		key.rest = key.macro and rest
+		key.presses = Parser.fightPresses(key.cast, names, Core.knowsSpell(ns.EVOCATION) and Core.spellName(ns.EVOCATION) or nil)
+		key.rest = key.presses and key.presses[2] and rest or nil
 	end
 	setNext(key)
 	if db.groupWhen ~= "always" then putGroup(group.list or {}) end
@@ -1858,7 +2000,8 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Build (at login)
 
-local function buildBar(key, name, prefix, max, tip)
+-- A bar with nothing on it
+local function emptyBar(key, name)
 	local bar = CreateFrame("Frame", name, UIParent)
 	bar.barKey = key
 	bar:SetSize(EDGE * 2 + SIZE, EDGE * 2 + SIZE + NAME_H)
@@ -1868,13 +2011,24 @@ local function buildBar(key, name, prefix, max, tip)
 	if bar.SetDontSavePosition then bar:SetDontSavePosition(true) end
 	bar:EnableMouse(false) -- (nothing drawn between the buttons: a click there goes to the world)
 	bar.buttons = {}
+	bar:Hide()
+	return bar
+end
+
+local function buildBar(key, name, prefix, max, tip)
+	local bar = emptyBar(key, name)
 	for i = 1, max do
 		bar.buttons[i] = makeButton(prefix .. i, bar)
 		wire(bar.buttons[i], tip)
 	end
-	bar:Hide()
 	return bar
 end
+
+-- What Rescue.lua builds its bar with
+Buttons.kit = {
+	bar = emptyBar, button = makeButton, shape = shape, dress = dress, cooldown = showCooldown, clear = clear, size = SIZE, gap = GAP, edge = EDGE, under = NAME_H,
+	weak = FAR, question = QUESTION, say = say, place = function() placeRescue() end, stopMove = stopMove, inTurn = inTurn, setPresses = setPresses, editing = function() return editMode end, fighting = function() return inFight end,
+}
 
 function Buttons.build(settings)
 	db = settings
@@ -1895,16 +2049,28 @@ function Buttons.build(settings)
 		addToEditMode(bar, names[bar.barKey])
 	end
 	buildShown()
+	if ns.Rescue then -- (a new file: not there until the game is started again)
+		local ok, err = pcall(ns.Rescue.build, db, Buttons.kit)
+		if not ok then Core.report("Rescue", err) end -- (yours and your group's go on without it)
+		local bar = ns.Rescue.bar
+		if bar then
+			local name = L("Buff Up Forever · Acil", "Buff Up Forever · Rescue")
+			bar.lemDefault = { point = "CENTER", x = 0, y = 0 }
+			buildCover(bar, name)
+			addToEditMode(bar, name)
+		end
+	end
 	Buttons.place()
 	hookEditMode()
 
 	-- The one key's button: never on the screen. It casts as the key comes up, so a key, the mouse wheel and
-	-- "/click BuffUpForeverNext" all work.
+	-- "/click BuffUpForeverNext" all work (that one not in a fight: no macro may press a button with another macro).
 	nextButton = CreateFrame("Button", "BuffUpForeverNext", UIParent, "SecureActionButtonTemplate")
 	Buttons.next = nextButton
 	nextButton:SetAttribute("useOnKeyDown", false)
 	nextButton:RegisterForClicks("AnyUp")
 	nextButton:Hide()
+	inTurn(nextButton)
 	nextButton:SetScript("PreClick", function(self)
 		if not locked() then
 			local ok, look = pcall(Core.look)
@@ -1912,7 +2078,7 @@ function Buttons.build(settings)
 			Buttons.last = look
 			setNext(pickNext(look))
 		end
-		local need = inFight and fightNext() or self.need
+		local need = inFight and fightPress() or self.need
 		if need then Core.tried(need, need.unit) end
 	end)
 	nextButton:SetScript("PostClick", function(self)

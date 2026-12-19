@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.0
+
+- New, rescue buttons for a fight (the window's Rescue tab). With your health under 20% the best Healthstone and healing
+  potion in your bags show, and your class's own heal beside them: a priest's Desperate Prayer and Flash Heal, a paladin's
+  Lay on Hands and Flash of Light, a druid's Regrowth (Frenzied Regeneration as a bear), a shaman's Lesser Healing Wave, a
+  warlock's Death Coil, a warrior's Last Stand. One click uses each, or one key all of them in turn (but Lay on Hands). That
+  key and the one for a mage's mana work in a fight only. The key and the buttons for your health work only while it is low:
+  a press with full health spends no potion and no Ice Block. They go by the game's own low health warning (under 35%), as
+  the game does not tell addons your health in a fight; a box on the Rescue tab turns that off, and with Alt held they work
+  at any health.
+- Mages: with no potion or Healthstone ready, Ice Block shows when your health is low.
+- Mages: with your mana under 10% the best mana gem shows. With it gone, or no gem left, Evocation shows too. Their key
+  casts Evocation only once the gem went off (the game refuses a gem with full mana), or with a second press when there is
+  no gem; the Rescue tab has other choices.
+- Healers: a button for your fastest heal, or the ones you choose (up to four, each with a key). It goes on your friendly
+  target, else your focus, else you, and shows when their health is under 50%. With too little mana for the highest rank the
+  button of a lower one you can pay for shows next to it (R4). The key casts the middle rank with Shift, the lowest with
+  Ctrl.
+- None of them cuts off another: each has a place of its own, only one item is used with each press, no cast is stopped, and
+  neither the mana buttons nor the one key break off Evocation.
+- Each of the three can be turned off, and has a mark of its own (10% to 90%). They stand right over the buttons of your
+  missing buffs; in the game's Edit Mode they have a box of their own, with its place, size, side, and a row or a column.
+- New: you drink with your health under half, and eat too. The best plain food in your bags (one without a buff) goes with
+  the water, and only with none of those a buff food. Off with a box on the Items tab. WoW Forever does not tell addons your
+  health: there one press does both once the game's own low health warning is on (about a third). Between that and half the
+  food's button shows beside the water, and when the one key uses your items too, its second press eats the plain food.
+- Fixed: elixirs and flasks that last an hour or more (Lesser Arcane Elixir) were missing from the Items tab's "In your
+  bags", and could not be dragged on the list. Only those of some minutes were recognised.
+- Fixed, mages: in a fight the one key could stay at Ice Barrier while that was on cooldown, and never cast the buffs that
+  were missing as the fight began: the game tries no second spell in the same press. Its presses go in turn now, one for Ice
+  Barrier, the next for a missing buff.
+
 ## 0.1.9
 
 - The minimap button starts at the minimap's right, between the mail icon and the zoom buttons: on Classic Era it covered the

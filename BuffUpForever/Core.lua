@@ -280,7 +280,7 @@ function Core.itemText(id)
 		ask(C_Item and C_Item.RequestLoadItemDataByID, id)
 		return nil
 	end
-	return table.concat(out, "\n"):lower()
+	return Parser.plain(table.concat(out, "\n")):lower()
 end
 
 local fedName -- (asked for once: Who has what compares it with every buff of the whole raid)
@@ -306,6 +306,7 @@ end
 -- Read once for each item. The game sends an item's data and text a moment after it is first asked for: until they are
 -- whole nothing is kept. Fourth: it is not known yet.
 local USE_WORD = (type(ITEM_SPELL_TRIGGER_ONUSE) == "string" and ITEM_SPELL_TRIGGER_ONUSE or "Use:"):lower()
+Core.USE_WORD = USE_WORD
 local kinds, tries = {}, {}
 function Core.itemKind(id)
 	local k = kinds[id]
@@ -322,7 +323,8 @@ function Core.itemKind(id)
 	end
 	local text = Core.itemText(id)
 	local drinks = Parser.sits(text) and Parser.mana(text) ~= nil or spell ~= nil and spell == Core.spellName(ns.DRINK_SPELL)
-	kinds[id] = { kind, imbues, on, kind == "food" or drinks or Parser.sits(text), drinks }
+	local eats = spell ~= nil and spell == Core.spellName(ns.FOOD_SPELL) -- (a plain food, also where its text is in another language)
+	kinds[id] = { kind, imbues, on, kind == "food" or drinks or eats or Parser.sits(text), drinks }
 	return kind, imbues, on
 end
 
@@ -364,6 +366,8 @@ local function eachBagItem(fn)
 	end
 end
 
+Core.eachBagItem = eachBagItem
+
 -- Are the items' texts in English? What a food gives and how long an elixir lasts is read from them.
 function Core.english()
 	local l = ask(GetLocale)
@@ -371,13 +375,13 @@ function Core.english()
 end
 
 -- The buff foods in your bags: { id, spell = the ID of its Use:, rank = how good it is for your class, min = its level },
--- and the plain waters: { id, min, mana = how much it gives back, conjured = }.
+-- and the plain waters and foods: { id, min, gives = how much mana or health it gives back, conjured = }.
 -- Read again when the bags change (Core.bagsTouched), or 2 seconds later when an item was not known yet.
-local foods, foodsLate, waters
+local foods, foodsLate, waters, meals
 local sitting = {} -- [the spell of a food or drink seen in your bags] = "food", "drink" or "both": the buff while you eat or drink it
 local CONJURED = (type(ITEM_CONJURED) == "string" and ITEM_CONJURED or "Conjured Item"):lower()
 function Core.bagsTouched() foods = nil end
--- What an item is to eat or drink: { id, min, food = true or water = true, ... }, false: neither. Second: not known yet.
+-- What an item is to eat or drink: { id, min, food = true (a buff food), meal = true (a plain one) or neither (a water), ... }, false: nothing. Second: not known yet.
 local function edible(id)
 	local kind, _, _, late = Core.itemKind(id)
 	local use, spell = Core.itemSpell(id)
@@ -385,20 +389,20 @@ local function edible(id)
 	local drinks = Core.drinks(id)
 	local text = Core.itemText(id)
 	sitting[use] = not drinks and "food" or (text or ""):find("%f[%a]eating%f[%A]") and "both" or "drink"
-	if kind ~= "food" and (kind or sitting[use] ~= "drink") then return false, late or not text end
+	if kind ~= "food" and kind then return false, late or not text end
 	local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
-	local out = { id = id, spell = spell, min = type(min) == "number" and min or 0 }
+	local out = { id = id, spell = spell, min = type(min) == "number" and min or 0, conjured = (text or ""):find(CONJURED, 1, true) ~= nil }
 	if kind == "food" then
 		out.food, out.rank = true, Parser.foodRank(text, ns.FOOD_STATS, ns.FOOD_WEIGHTS[Core.playerClass()])
-	else
-		out.mana, out.conjured = Parser.mana(text) or 0, (text or ""):find(CONJURED, 1, true) ~= nil
 	end
+	out.meal = not out.food and sitting[use] ~= "drink"
+	out.gives = ((out.food or out.meal) and Parser.meal or Parser.mana)(text) or 0
 	return out, late or not text
 end
 local edibles = {} -- [item] = what edible() said, once it is known (its text does not change: read once, not with each loot)
 local function bagFoods()
 	if foods and not (foodsLate and GetTime() >= foodsLate) then return foods end
-	foods, waters, foodsLate = {}, {}, nil
+	foods, waters, meals, foodsLate = {}, {}, {}, nil
 	eachBagItem(function(id)
 		local e, late = edibles[id], nil
 		if e == nil then
@@ -406,7 +410,7 @@ local function bagFoods()
 			if late then foodsLate = GetTime() + 2 else edibles[id] = e end
 		end
 		if e then
-			local list = e.food and foods or waters
+			local list = e.food and foods or e.meal and meals or waters
 			list[#list + 1] = e
 		end
 	end)
@@ -426,19 +430,47 @@ function Core.bagFood()
 	return best and best.id
 end
 
--- The water to drink: the one that gives the most mana back, of two as good the conjured one. nil: none you can drink.
-function Core.bagWater()
-	bagFoods()
+-- The one that gives the most back, of two as good the conjured one. nil: none you can eat or drink.
+local function bestOf(list)
 	local level, best = ask(UnitLevel, "player"), nil
 	local function better(a, b)
-		if a.mana ~= b.mana then return a.mana > b.mana end
+		if a.gives ~= b.gives then return a.gives > b.gives end
 		if a.min ~= b.min then return a.min > b.min end
 		return a.conjured and not b.conjured
 	end
-	for _, w in ipairs(waters) do
+	for _, w in ipairs(list) do
 		if (type(level) ~= "number" or w.min <= level) and (not best or better(w, best)) then best = w end
 	end
 	return best and best.id
+end
+function Core.bagWater()
+	bagFoods()
+	return bestOf(waters)
+end
+-- The food for your health: the best plain one, with none of those a buff food. Second: is it a plain one?
+function Core.bagMeal()
+	bagFoods()
+	local id = bestOf(meals)
+	if id then return id, true end
+	return Core.bagFood() or bestOf(foods), false
+end
+
+-- Is your health under half (ns.MEAL_AT)? WoW Forever hides it. There the game's own red flash at the edges of the screen
+-- tells (it comes at about a third), and a health that has not moved for STILL seconds is full: out of a fight some always
+-- comes back by itself. nil: between those, not to be known.
+local STILL, moved = 10, 0
+do
+	local f = CreateFrame("Frame")
+	pcall(f.RegisterUnitEvent, f, "UNIT_HEALTH", "player")
+	f:SetScript("OnEvent", function() moved = GetTime() end)
+end
+function Core.lowHealth()
+	local have, most = ask(UnitHealth, "player"), ask(UnitHealthMax, "player")
+	if type(have) == "number" and type(most) == "number" then return have < most * ns.MEAL_AT end
+	local flash = _G.LowHealthFrame
+	if type(flash) == "table" and yes(ask(flash.IsShown, flash)) then return true end
+	if GetTime() - moved > STILL then return false end
+	return nil
 end
 
 -- Is there mana to drink for? Where the game hides how much you have: yes, for a class that has any.
@@ -754,6 +786,12 @@ function Core.canReach(spell, m)
 	local near, checked = ask(UnitInRange, m.unit)
 	if checked then return near and true or false end
 	return true
+end
+
+-- Is a unit within a spell's reach? nil: the game does not say.
+function Core.spellReaches(id, unit)
+	local r = ask((C_Spell and C_Spell.IsSpellInRange) or IsSpellInRange, C_Spell and C_Spell.IsSpellInRange and id or Core.spellName(id), unit)
+	if yes(r) then return true elseif r == false or r == 0 then return false end
 end
 
 local function levelOf(m)
@@ -1700,6 +1738,9 @@ end
 -- gives mana too; also while you eat any food, and without one when your mana is low or a missing buff takes more than
 -- you have (short). One use of the food takes the drink along (with). Second: your mana is gone, you drink before any buff
 -- (first): the drink, then the food (the key has you eat while you drink).
+-- You sit down to drink with no food to eat for its buff, your health under half: a plain food with it (db.meal), one use for
+-- both. Where the game hides your health: the food after the drink, its button seen only when it is that low (guess: the
+-- game itself shows it), and the key's next press eats it, a plain one only.
 local function seat(list, me, short)
 	local _, eats, drinks = Core.eating(me)
 	local food, at, drink
@@ -1717,6 +1758,17 @@ local function seat(list, me, short)
 			table.insert(list, (at or 0) + 1, drink)
 		end
 	end
+	if db.meal and (drink or drinks) and not food and not eats then
+		local hurt = Core.lowHealth()
+		local id, plain = nil, nil
+		if hurt ~= false then id, plain = Core.bagMeal() end
+		if id then
+			food = { key = "meal", item = id, kind = "meal", name = Core.itemInfo(id) or "?", on = "player", auto = true, sit = true, beside = true,
+				guess = hurt == nil, plain = plain }
+			list[#list + 1] = food
+			if hurt and drink then drink.with = id end
+		end
+	end
 	if food and drink and not drinks then food.with = drink.item end
 	if not (drink and empty) then return list, false end
 	local order = { drink }
@@ -1728,7 +1780,7 @@ end
 -- The food, elixirs and weapon oils you track: the ones in your bags whose buff is missing. Food also by itself
 -- (db.autoFood): when none on your list is in the bags, the best one there.
 local function itemNeeds(me, hidden, out, short)
-	if (#db.items == 0 and not db.autoFood and not db.water) or not Core.itemsHere() then return end
+	if (#db.items == 0 and not db.autoFood and not db.water and not db.meal) or not Core.itemsHere() then return end
 	local now = GetTime()
 	local fedDone, hands, sits = false, {}, {}
 	local function add(it, left, slot, imbues)
@@ -2319,6 +2371,7 @@ local function start()
 	on("UPDATE_BINDINGS", function() ns.Buttons.keyChanged() end)
 	-- The game's popup "... has been blocked" does not say what was called: /bu log does, and from where.
 	local function blocked(event, addon, what)
+		if type(what) == "string" and what:find("LowHealthFrame", 1, true) and ns.Rescue then ns.Rescue.lose() end -- (whoever it blames)
 		if addon ~= ADDON then return end
 		local ok, stack = pcall(debugstack, 2, 10, 0)
 		Core.log(event .. ": " .. tostring(what) .. (InCombatLockdown() and " [combat]" or "")
@@ -2464,6 +2517,7 @@ function Core.reportLines()
 		end
 		if #t > 0 then add(L("10 ms üstü en çok: ", "Most often over 10 ms: ") .. table.concat(t, ", ")) end
 	end
+	if ns.Rescue then ns.Rescue.reportLines(add) end
 	local me = Core.group()[1]
 	local s = Core.auras(me)
 	for i, e in ipairs(s and s.list or {}) do
@@ -2473,6 +2527,11 @@ function Core.reportLines()
 	if water then
 		add(L("Su: ", "Water: ") .. tostring(Core.itemInfo(water)) .. " · mana " .. (mana and (mana .. "/" .. tostring(ask(UnitPowerMax, "player", 0)))
 			or L("gizli", "hidden")) .. (Core.lowMana() and L(" (az)", " (low)") or "") .. (db.water and "" or L(" (kapalı)", " (off)")))
+	end
+	local meal = db.meal and Core.bagMeal()
+	if meal then
+		local low = Core.lowHealth()
+		add(L("Can için yemek: ", "Food for your health: ") .. tostring(Core.itemInfo(meal)) .. " · " .. (low == nil and L("can gizli", "health hidden") or low and L("can az", "health low") or L("can yeter", "health fine")))
 	end
 	for _, it in ipairs(db.items) do
 		local kind, _, on, late = Core.itemKind(it.id)

@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- The window (/bu), the Forever addons' own: the game's portrait frame with the logo and the version in its title, and
 -- the game's tabs. Buffs: whose missing buffs show and which ones. Items: the food, elixirs and weapon oils you track.
 -- Who has what: your group and its buffs in a table. Look: the buttons' layout, skin, size and place. General: the one
--- key, when they show, the language. Esc closes it.
+-- key, when they show, the language. Rescue: the buttons that come in a fight when health or mana is low. Esc closes it.
 local Window = {}
 ns.Window = Window
 
@@ -63,6 +63,7 @@ end
 
 local function changed()
 	Core.forgetPlan()
+	if ns.Rescue then ns.Rescue.touch() end
 	Buttons.queue()
 	Window.refresh()
 end
@@ -511,6 +512,12 @@ local function buildItems(page)
 	settingCheck(page, 0, y - 50, "water", L("Su da çıksın: yemeğin yanında ve manan azalınca", "Water too: beside the food, and when your mana is low"),
 		L("Çantandaki en iyi su. Yemeği kullanınca ikisi birlikte başlar; yerken de düğmesinden ya da tek tuşla içebilirsin. Manan beşte bire inince ya da eksik bir buff'a yetmeyince yemek olmadan da çıkar (savaş dışında).",
 			"The best water in your bags. Using the food starts both; while you eat, its button or the one key has you drink too. Also without food when a fifth of your mana is left or it is too little for a missing buff (not in a fight)."))
+		.label:SetWidth(PAGE_W - 40)
+	settingCheck(page, 0, y - 74, "meal", L("Su içerken canım yarının altındaysa yemek de yensin", "Health under half while you drink: eat too"),
+		L("Çantandaki en iyi düz yemek (buff vermeyen). Hiç yoksa buff yemeği. ", "The best plain food in your bags (one without a buff). With none, a buff food. ")
+			.. (Core.isForever() and L("WoW Forever canını eklentilere söylemez: canın üçte birin altındayken su ile birlikte yenir; üçte bir ile yarı arasında suyun yanında düğmesi görünür: tıkla. Tek tuş eşyalarını da kullanıyorsa ikinci basış düz yemeği yer (canın yarının biraz üstündeyken de olabilir).",
+				"WoW Forever does not tell addons your health. Under about a third one press does both. Between that and half its button shows beside the water: click it. When the one key uses your items too, its second press eats the plain food (it may do so a little above half as well).")
+			or L("Su ile aynı basışta yenir.", "One press does both.")))
 		.label:SetWidth(PAGE_W - 40)
 
 	function page.refresh()
@@ -1088,50 +1095,57 @@ local function keyText(key)
 	return (type(s) == "string" and s ~= "") and s or key
 end
 
--- One key for the next missing buff, in the game's own key bindings (nil: none). Not in a fight.
-function Window.bind(key)
+-- One key for the next missing buff (or another command of ours), in the game's own key bindings (nil: none). Not in a fight.
+function Window.bind(key, command)
+	command = command or ns.NEXT_COMMAND
 	if InCombatLockdown() then
 		Core.Print(L("Savaşta tuş atanamaz; savaştan sonra tekrar dene.", "Keys cannot change in combat; try again after it."))
 		return false
 	end
-	for _, k in ipairs({ GetBindingKey(ns.NEXT_COMMAND) }) do SetBinding(k) end
-	if key then SetBinding(key, ns.NEXT_COMMAND) end
+	for _, k in ipairs({ GetBindingKey(command) }) do SetBinding(k) end
+	if key then SetBinding(key, command) end
 	if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
 	Window.refresh()
 	return true
 end
 
 -- The button that waits for a key: click it, then press one (with Shift, Ctrl or Alt), a mouse button or the wheel.
-local function keyButton(page, x, y, w)
+local stopWaiting -- the one that waits now: only one at a time
+local function keyButton(page, x, y, w, command, title, ...)
+	command = command or ns.NEXT_COMMAND
 	local b = button(page, x, y, w, "")
 	local waiting = false
 	b:RegisterForClicks("AnyUp")
 	b:EnableKeyboard(false)
-	function b.refresh() b:SetText(T(waiting and L("Bir tuşa bas...", "Press a key...") or keyText((GetBindingKey(ns.NEXT_COMMAND))))) end
+	function b.refresh() b:SetText(T(waiting and L("Bir tuşa bas...", "Press a key...") or keyText((GetBindingKey(command))))) end
 	local function stop()
 		waiting = false
+		if stopWaiting == b.stop then stopWaiting = nil end
 		b:EnableKeyboard(false)
 		if b.EnableMouseWheel then b:EnableMouseWheel(false) end
 		b.refresh()
 	end
+	b.stop = stop
 	local function take(key)
 		stop()
 		key = chord(key)
 		local was = GetBindingAction and GetBindingAction(key) or ""
-		if type(was) == "string" and was ~= "" and was ~= ns.NEXT_COMMAND then -- the game uses it for something else: asked first
+		if type(was) == "string" and was ~= "" and was ~= command then -- the game uses it for something else: asked first
 			StaticPopup_Show("BUFFUPFOREVER_BIND", T(keyText(key) .. L(" şu an şunun için: ", " is now for: ") .. (_G["BINDING_NAME_" .. was] or was)
-				.. L("\nBunun yerine sıradaki eksik buff'ı atsın mı?", "\nUse it for the next missing buff instead?")), nil, { key = key })
+				.. (command == ns.NEXT_COMMAND and L("\nBunun yerine sıradaki eksik buff'ı atsın mı?", "\nUse it for the next missing buff instead?")
+					or L("\nBunun yerine şunun için olsun mu: ", "\nUse it for this instead: ") .. (_G["BINDING_NAME_" .. command] or title))), nil, { key = key, command = command })
 		else
-			Window.bind(key)
+			Window.bind(key, command)
 		end
 	end
 	b:SetScript("OnClick", function(_, mouse)
 		if waiting then
 			if MOUSE[mouse] then take(MOUSE[mouse]) else stop() end
 		elseif mouse == "RightButton" then
-			Window.bind(nil)
+			Window.bind(nil, command)
 		elseif mouse == "LeftButton" and not InCombatLockdown() then
-			waiting = true
+			if stopWaiting then stopWaiting() end
+			waiting, stopWaiting = true, stop
 			b:EnableKeyboard(true)
 			if b.EnableMouseWheel then b:EnableMouseWheel(true) end
 			b.refresh()
@@ -1147,14 +1161,19 @@ local function keyButton(page, x, y, w)
 	b:HookScript("OnHide", stop)
 	StaticPopupDialogs.BUFFUPFOREVER_BIND = {
 		text = "%s", button1 = YES or "Yes", button2 = NO or "No",
-		OnAccept = function(_, data) if data then Window.bind(data.key) end end,
+		OnAccept = function(_, data) if data then Window.bind(data.key, data.command) end end,
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
+	if title then
+		tooltip(b, title, ...)
+		controls[#controls + 1] = b
+		return b
+	end
 	local barrier = false -- a class with a buff for a fight (a mage): only its players read about it
 	for _, c in ipairs(Core.classBuffs(true)) do barrier = barrier or c.combat end
 	tooltip(b, L("Sıradaki eksik buff'ı at", "Cast the next missing buff"),
-		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar" .. (barrier and ", sonra Ice Barrier" or "") .. ". İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın." .. (barrier and " Savaşta Ice Barrier'ı, o beklemedeyken savaş başında eksik olan buff'larını birer kez atar." or ""),
-			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end" .. (barrier and ", then Ice Barrier" or "") .. ". Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up." .. (barrier and " In a fight it casts Ice Barrier, and while that is on cooldown each buff of yours that was missing as the fight began, once." or "")),
+		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar" .. (barrier and ", sonra Ice Barrier" or "") .. ". İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın." .. (barrier and " Savaşta bir basış Ice Barrier'ı dener, sonraki savaş başında eksik olan buff'larından birini; her birini bir kez atar." or ""),
+			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end" .. (barrier and ", then Ice Barrier" or "") .. ". Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up." .. (barrier and " In a fight one press tries Ice Barrier, the next one a buff of yours that was missing as the fight began; each of those once." or "")),
 		L("Tıkla, sonra bir tuşa bas (Shift, Ctrl, Alt ya da fare tekerleği ile de olur).", "Click it, then press a key (Shift, Ctrl, Alt and the mouse wheel work too)."),
 		L("Sağ tık: tuşu sil · Esc: vazgeç", "Right click: clear the key · Esc: cancel"))
 	controls[#controls + 1] = b
@@ -1200,11 +1219,115 @@ local function buildGeneral(page)
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- Rescue
+
+local KEY_HELP = { "Tıkla, sonra bir tuşa bas. Sağ tık: tuşu kaldır.", "Click, then press a key. Right click: no key." }
+local MARKS = { 10, 15, 20, 25, 30, 35, 40, 50, 60, 70, 80, 90 }
+
+local function buildRescue(page)
+	local Rescue = ns.Rescue
+	if not Rescue then
+		hint(page, 4, -4, PAGE_W - 8, L("Oyunu tamamen kapatıp aç: yeni dosyalar ancak o zaman yüklenir.", "Close the game and start it again: only then are new files loaded."))
+		return
+	end
+	local function mark(y, key, sub, title, ...)
+		local b = cycle(page, 280, y, 130, MARKS, function() return db[key] end, function(v) db[key] = v end,
+			function(v) return L("%" .. v .. " altında", "Under " .. v .. "%") end, title, ...)
+		local set = b.refresh
+		function b.refresh()
+			set()
+			if sub() then b:Enable() else b:Disable() end
+		end
+		return b
+	end
+	local change = L("Tıkla: değiştir", "Click: change")
+
+	heading(page, 4, -2, L("Canın azalınca (savaşta)", "Your health low (in a fight)"))
+	page.rescue = settingCheck(page, 0, -18, "rescue", L("Acil can düğmeleri", "Rescue buttons for health"),
+		L("Çantandaki en iyi Healthstone ve healing potion, yanında sınıfının kendi heal'i. Her birinin yeri ayrıdır, biri ötekini kesmez.",
+			"The best Healthstone and healing potion in your bags, and your class's own heal beside them. Each has its own place; none cuts off another.")
+			.. (Rescue.isMage() and L(" Hazır potion ya da Healthstone kalmayınca Ice Block çıkar (talent'ın varsa).",
+				" With no potion or Healthstone ready, Ice Block shows (if you have the talent).") or ""))
+	page.rescueAt = mark(-19, "rescueAt", function() return db.rescue end, L("Can bunun altına inince çıkar", "Shows when your health is under this"), change)
+	page.rescueKey = keyButton(page, 420, -19, 140, ns.RESCUE_COMMAND, L("Acil can tuşu", "The key for your health"),
+		L("Her basış: sıradaki hazır eşya (Healthstone, sonra potion) ve sınıfının heal'i. Yalnız savaşta çalışır.",
+			"Each press: the next item that is ready (Healthstone, then potion) and your class's heal. It works in a fight only.")
+			.. (Rescue.isMage() and L(" Mage'de eşyalardan sonraki basış Ice Block atar.", " A mage's press after the items casts Ice Block.") or "")
+			.. (Core.playerClass() == "PALADIN" and L(" Lay on Hands tuşa dahil değil, yalnız düğmesinden atılır.", " Lay on Hands is not on the key, only on its button.") or ""),
+		L(KEY_HELP[1], KEY_HELP[2]))
+
+	page.rescueLow = settingCheck(page, 0, -42, "rescueLow", L("Acil can tuşu ve düğmeleri yalnız canın azken çalışsın", "The key and buttons for your health work only while it is low"),
+		L("Canın az değilken tuşa basman ya da düğmelere tıklaman potion'ını ve büyünü harcamaz. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa ya da üstteki sınırın %35'ten yüksekse her zaman çalışırlar. Alt basılıyken canın ne olursa olsun çalışırlar.",
+			"While your health is not low a press or a click spends no potion and no spell. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings, or your mark above 35%, they always work. With Alt held they work at any health."))
+
+	local y = -84
+	if Rescue.isMage() then
+		heading(page, 4, y, L("Manan azalınca (savaşta)", "Your mana low (in a fight)"))
+		page.mana = settingCheck(page, 0, y - 16, "manaRescue", L("Mana taşı ve Evocation", "Mana gem and Evocation"),
+			L("Çantandaki en iyi mana taşı. Manan bitince (%5) ya da taş kalmayınca Evocation da çıkar. Evocation sürerken hiçbiri onu kesmez.",
+				"The best mana gem in your bags. With your mana gone (5%), or no gem left, Evocation shows too. None of them cuts off Evocation."))
+		page.manaAt = mark(y - 17, "manaAt", function() return db.manaRescue end, L("Mana bunun altına inince çıkar", "Shows when your mana is under this"), change)
+		page.manaKey = keyButton(page, 420, y - 17, 140, ns.MANA_COMMAND, L("Acil mana tuşu", "The key for your mana"),
+			L("İlk basış mana taşını kullanır, sonraki Evocation atar (aşağıdaki seçime göre). Yalnız savaşta çalışır.", "The first press uses the mana gem, the next one casts Evocation (as chosen below). It works in a fight only."), L(KEY_HELP[1], KEY_HELP[2]))
+		page.evoKey = cycle(page, 24, y - 43, 386, { "after", "never", "turn" }, function() return db.evoKey end, function(v) db.evoKey = v end,
+			function(v)
+				return L("Tuşta Evocation: ", "Evocation on the key: ") .. (v == "never" and L("yok, yalnız düğmesinden", "never, only its button")
+					or v == "turn" and L("her ikinci basışta", "with every second press") or L("mana taşı kullanılınca", "once the gem was used"))
+			end, L("Evocation acil mana tuşunda ne zaman gelsin", "When the mana key casts Evocation"),
+			L("Mana taşı kullanılınca: manan doluyken oyun taşı kullandırmaz, Evocation da boşa gitmez. Çantanda taş yoksa Evocation ikinci basışta gelir. Oyun manan azken göstereceği bir uyarı koymadığı için tuş senin sınırına bakamaz.",
+				"Once the gem was used: with full mana the game refuses the gem, so Evocation is not wasted either. With no gem in your bags it takes a second press. The game has no warning of its own for low mana, so the key cannot go by your mark."), change)
+		y = y - 84
+	end
+	page.heals = {}
+	if Rescue.isHealer() then
+		heading(page, 4, y, L("Başkalarına heal (savaşta)", "Healing others (in a fight)"))
+		page.heal = settingCheck(page, 0, y - 16, "heal", L("Hedefe ya da focus'a heal", "Heal the target or the focus"),
+			L("Dost hedefine, o yoksa focus'a, o da yoksa sana. Manan en yüksek rank'a yetmiyorsa altında yettiği rank'ın düğmesi çıkar (R4). Tuşla: Shift orta, Ctrl en düşük rank.",
+				"On your friendly target, else the focus, else you. With too little mana for the highest rank, the button of a rank you can pay for shows under it (R4). With the key: Shift for the middle rank, Ctrl for the lowest."))
+		page.healAt = mark(y - 17, "healAt", function() return db.heal end, L("Canı bunun altına inince çıkar", "Shows when their health is under this"), change)
+		hint(page, 4, y - 44, PAGE_W - 8, L("Düğme olacak heal'ler (en çok 4). Tuşları her zaman çalışır, düğme görünmese de.",
+			"The heals that are buttons (4 at most). Their keys always work, also while the button does not show."))
+		local known = {}
+		for i = 1, 5 do
+			local top = y - 62 - (i - 1) * 25
+			local function heal() return known[i] end
+			local cb = check(page, 14, top, "", function() return heal() and Rescue.picked(heal().key) end, function(on) Rescue.pick(heal().key, on) end, nil, function() return db.heal end)
+			local set = cb.refresh
+			local place = text(page, GameFontHighlightSmall, GREY, "RIGHT", 120)
+			place:SetPoint("TOPLEFT", page, "TOPLEFT", 290, top - 6)
+			function cb.refresh()
+				known = Rescue.heals()
+				cb:SetShown(heal() ~= nil)
+				set()
+				cb.label:SetText(heal() and T(heal().name .. (i == 1 and L(" (en hızlı)", " (the fastest)") or "")) or "")
+				local n = 0
+				for k = 1, i do if known[k] and Rescue.picked(known[k].key) then n = n + 1 end end
+				cb.slot = heal() and Rescue.picked(heal().key) and n <= Rescue.MAX_HEALS and n or nil
+				place:SetText(cb.slot and T(L(cb.slot .. ". düğme", "Button " .. cb.slot)) or "")
+			end
+			page.heals[i] = cb
+		end
+		page.healKeys = {}
+		for i = 1, Rescue.MAX_HEALS do
+			page.healKeys[i] = keyButton(page, 420, y - 62 - (i - 1) * 25, 140, ns.healCommand(i), L(i .. ". heal düğmesinin tuşu", "The key for heal button " .. i),
+				L("Shift ile basınca orta, Ctrl ile en düşük rank (o tuş birleşimi başka bir şeye atanmamışsa). Tuşun kendisi Shift'liyse en yüksek rank atılır.", "With Shift the middle rank, with Ctrl the lowest (unless that combination is bound to something else). A key that has Shift in it itself casts the highest."),
+				L(KEY_HELP[1], KEY_HELP[2]))
+		end
+		y = y - 62 - 5 * 25 - 8
+	end
+	page.faint = settingCheck(page, 0, y, "rescueFaint", L("Gerek yokken de soluk dursunlar", "Faint while there is no need, not unseen"),
+		L("Kapalıyken düğmeler gerekene kadar hiç görünmez. Oyun savaşta düğme ekletmediği için savaşta yerlerinde yine dururlar ve oraya sol tıklaman onlara gider: can düğmeleri yalnız canın azken, mana ve heal düğmeleri her zaman çalışır. Sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy.",
+			"Off: the buttons are not seen until they are needed. The game lets no button come in a fight, so in one they are in their place all the same and a left click there goes to them: the health buttons work only while your health is low, the mana and heal buttons always. If you click there often, put them elsewhere in Edit Mode."))
+	hint(page, 4, y - 30, PAGE_W - 8, L("Yerleri: eksik buff düğmelerinin üstü. Oyunun Düzen Modu'nda ayrı kutuları var: yerini, boyutunu, sıra ya da sütun olmasını seç.",
+		"Their place: over the buttons of your missing buffs. In the game's Edit Mode they have a box of their own: its place, size, a row or a column."))
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- The window
 
 local TITLES = { { "Buff'lar", "Buffs" }, { "Eşyalar", "Items" }, { "Kimde ne var", "Who has what" }, { "Görünüm", "Look" },
-	{ "Genel", "General" } }
-local BUILD = { buildBuffs, buildItems, buildWho, buildLook, buildGeneral }
+	{ "Genel", "General" }, { "Acil", "Rescue" } }
+local BUILD = { buildBuffs, buildItems, buildWho, buildLook, buildGeneral, buildRescue }
 
 local function build()
 	db = ns.db
@@ -1318,9 +1441,9 @@ local function build()
 			end
 		end
 		for i, page in ipairs(pages) do
-			local b = button(top, 0, 0, 110, page.title, function() win.select(i) end)
+			local b = button(top, 0, 0, 94, page.title, function() win.select(i) end)
 			b:ClearAllPoints()
-			b:SetPoint("BOTTOMLEFT", inset, "TOPLEFT", 8 + (i - 1) * 113, 3)
+			b:SetPoint("BOTTOMLEFT", inset, "TOPLEFT", 8 + (i - 1) * 96, 3)
 			tabs[i] = b
 		end
 	end
