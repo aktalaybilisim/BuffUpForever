@@ -1801,7 +1801,7 @@ do
 	wait(1)
 	is(mine(), "item:3772", "too little for it: low, the best water for your level")
 	expect(tip(BuffUpForeverMine1):find("Your mana is low", 1, true), "its tooltip says why")
-	expect(table.concat(ns.Core.reportLines(), "\n"):find("mana hidden (low)", 1, true), "the report too")
+	expect(table.concat(ns.Core.reportLines(), "\n"):find("mana hidden [4000, 1/2] (low)", 1, true), "the report too")
 	G.pool[1] = 900
 	wait(5)
 	is(mine(), "item:3772", "some came back by itself: the water stays a while")
@@ -1981,7 +1981,7 @@ do
 	wait(1)
 	G.mana = { 5000, 5000 }
 	wait(22)
-	is(mine(), "", "your mana is full: no food by itself")
+	is(mine(), "item:4602", "your mana is full: the food alone")
 	give("player", 430)
 	changed("player")
 	wait(1)
@@ -2086,6 +2086,149 @@ do
 	clean("food with the water on WoW Forever")
 end
 
+print("-- after a fight: mana gone, health low")
+do
+	local BAGS = { { 3772, 5 }, { 8076, 5 }, { 901, 5 } }
+	local PORTALS = { [10059] = 850, [11416] = 850, [11419] = 850 }
+	local function beaten(before, o)
+		o = o or {}
+		o.class, o.level, o.locale, o.known, o.bags, o.before = o.class or "MAGE", 56, o.locale or "enUS", o.known or { 1459, 7302 }, o.bags or BAGS, before
+		local ns, G = newGame(o)
+		ns.db.keyItems = true
+		give("player", 1459)
+		give("player", 7302)
+		give("player", 19705)
+		changed("player")
+		wait(1)
+		return ns, G
+	end
+	local function moves(G, hp)
+		G.units.player.hp = hp
+		fire("UNIT_HEALTH", "player")
+		wait(1)
+	end
+	-- the three dearest spells of a fifth are portals, and there is no rune in the bags
+	local ns, G = beaten(function(g)
+		g.pool, g.costs, g.lacks = { 4500, 4500 }, { [1459] = 60, [7302] = 700, [116] = 260 }, {}
+		for id, cost in pairs(PORTALS) do g.costs[id], g.lacks[id] = cost, true end
+	end)
+	is(mine(), "", "all there: nothing")
+	fight(true)
+	G.pool[1] = 400
+	fight(false)
+	wait(1)
+	is(mine(), "item:3772", "portals with no rune say nothing of your mana: the other spells tell it is low")
+	expect(table.concat(ns.Core.reportLines(), "\n"):find("mana hidden [4500, 1/6] (low)", 1, true), "the report: how many of them were refused")
+	clean("portals with no rune")
+
+	-- health alone, the game's own warning on: the food, and the water with it
+	ns, G = beaten(function(g) g.pool, g.costs = { 4500, 4500 }, { [1459] = 60, [7302] = 700 } end)
+	fight(true)
+	moves(G, 0.3)
+	is(mine(), "", "in the fight: none")
+	fight(false)
+	wait(1)
+	is(mine(), "item:8076+3772 | item:3772", "out of it, health low: the food first, the water with it")
+	expect(tip(BuffUpForeverMine1):find("under half: eat", 1, true), "its tooltip says why")
+	click(BuffUpForeverNext)
+	is(table.concat(G.casts, " | "), "item:8076 | item:3772", "the key: both")
+	wait(2)
+	is(mine(), "", "while you eat: none")
+	clean("health low after a fight")
+
+	-- between a third and half: its button, the game shows it; the key leaves it, it may be full
+	ns, G = beaten(function(g) g.pool, g.costs = { 4500, 4500 }, { [1459] = 60, [7302] = 700 } end)
+	fight(true)
+	moves(G, 0.45)
+	fight(false)
+	wait(1)
+	is(mine(), "item:8076", "two fifths: the food")
+	is(BuffUpForeverMine1._alpha, 1, "seen")
+	expect(BuffUpForeverMine1._clicksPass == true, "what is under it gets a click too")
+	local n = #G.casts
+	click(BuffUpForeverNext)
+	is(#G.casts, n, "the key does not eat it: your health is not known")
+	expect(G.said[#G.said]:find("Low health or mana? Click its button", 1, true), "and says what to do")
+	click(BuffUpForeverMine1)
+	is(G.casts[n + 1], "item:8076", "its button does")
+	wait(2)
+	is(mine(), "item:3772", "while you eat: the water")
+	take("player", "Food")
+	changed("player")
+	moves(G, 0.8)
+	is(mine(), "item:8076", "you stood up: its button again")
+	is(BuffUpForeverMine1._alpha, 0, "over half: unseen")
+	wait(12)
+	is(mine(), "", "full, it moves no more: gone")
+	ns.db.meal = false
+	moves(G, 0.3)
+	wait(1)
+	is(mine(), "", "turned off: none")
+	ns.db.meal, G.resting = true, true
+	moves(G, 0.3)
+	is(mine(), "", "in a city: none, as you chose for items")
+	G.resting = false
+	take("player", "Well Fed")
+	changed("player")
+	wait(1)
+	is(mine(), "item:901+3772 | item:3772", "not Well Fed: the buff food, no second one")
+	clean("the food by itself on WoW Forever")
+
+	-- the game hides how much you can have: it shows the water itself
+	local function flows(G, have)
+		G.pool[1] = have
+		fire("UNIT_POWER_UPDATE", "player", "MANA")
+		wait(1)
+	end
+	for _, way in ipairs({ "hideMost", "mum" }) do -- (mum: it never says that a spell is refused for its mana)
+		ns, G = beaten(function(g) g.pool, g.costs, g[way] = { 4500, 4500 }, { [1459] = 60, [7302] = 700 }, true end)
+		is(mine(), "", way .. ": your mana has not moved: none")
+		fire("UNIT_POWER_UPDATE", "player", "ENERGY")
+		wait(1)
+		is(mine(), "", "another power does not count")
+		flows(G, 2000)
+		is(mine(), "item:3772", "it moves: the water's button is there")
+		is(BuffUpForeverMine1._alpha, 0, "unseen over a fifth")
+		flows(G, 300)
+		is(BuffUpForeverMine1._alpha, 1, "under a fifth the game shows it")
+		n = #G.casts
+		click(BuffUpForeverNext)
+		is(#G.casts, n, "the key does not drink on a guess")
+		click(BuffUpForeverMine1)
+		is(G.casts[n + 1], "item:3772", "its button does")
+		wait(2)
+		is(mine(), "", "while you drink: none")
+		clean("the water the game shows, " .. way)
+	end
+	-- once a spell was refused for its mana we know that the game tells
+	ns, G = beaten(function(g) g.pool, g.costs = { 4500, 4500 }, { [1459] = 60, [7302] = 700, [10157] = 3400 } end)
+	flows(G, 4000)
+	is(mine(), "item:3772", "nothing refused so far: unseen")
+	is(BuffUpForeverMine1._alpha, 0, "(the game knows it is not low)")
+	flows(G, 3000)
+	is(mine(), "", "the dearest spell is: no guess any more")
+	flows(G, 600)
+	is(mine(), "item:3772", "and a low one is known")
+	is(BuffUpForeverMine1._alpha, 1, "seen")
+	clean("the game tells")
+
+	-- Classic Era tells both
+	ns, G = beaten(function(g) g.mana, g.units.player.hp = { 5000, 5000 }, 0.4 end, { client = "classic", class = "PRIEST", known = {} })
+	for _, b in ipairs(ns.CLASS_BUFFS.PRIEST) do ns.db.track[b.key] = false end
+	wait(1)
+	is(mine(), "item:8076", "Classic Era, mana full, health under half: the food alone")
+	G.mana = { 3000, 5000 }
+	wait(1)
+	is(mine(), "item:8076+3772 | item:3772", "some mana gone: the water with it")
+	ns, G = beaten(function(g) g.units.player.hp = 0.4 end, { client = "classic", class = "WARRIOR", known = {} })
+	for _, b in ipairs(ns.CLASS_BUFFS.WARRIOR) do ns.db.track[b.key] = false end
+	wait(1)
+	is(mine(), "item:8076", "a warrior: the food")
+	click(BuffUpForeverNext)
+	is(G.casts[#G.casts], "item:8076", "the key eats it")
+	clean("the food by itself on Classic Era")
+end
+
 print("-- what you cast is on the screen at once")
 do
 	local ns, G = newGame({ class = "MAGE", locale = "enUS", known = plus(MAGE, 11426, 13031) })
@@ -2184,7 +2327,7 @@ do
 	clean("refused in a fight")
 end
 
-print("-- what Ice Barrier gives you, big, once its cooldown is over")
+print("-- what Ice Barrier gives you, big, for as long as it lasts")
 do
 	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031), locale = "enUS" })
 	local host, B = BuffUpForeverShown, ns.Buttons
@@ -2197,13 +2340,14 @@ do
 	click(BuffUpForeverNext)
 	cools("Ice Barrier", 30)
 	wait(0.5)
-	is(big(), "", "cast: the countdown on its button first")
+	is(big(), "Ice Barrier 60 | Frigid Power 60", "cast: the shield and Frigid Power at once, with the time left, not the spell's cooldown")
+	expect(table.concat(ns.Core.reportLines(), "\n"):find("(on cooldown)", 1, true), "the report tells of that")
 	wait(28)
-	is(big(), "", "still counting")
+	is(big(), "Ice Barrier 32 | Frigid Power 32", "all through its cooldown")
 	wait(2)
-	is(big(), "Ice Barrier 30 | Frigid Power 30", "over: the shield and Frigid Power, with the time left")
+	is(big(), "Ice Barrier 30 | Frigid Power 30", "and after it")
 	expect(host._pt[2] == BuffUpForeverBar and host._pt[4] - 2 == 2 + 36 / 2 and host._pt[5] == -(2 - 8), "their middle on its button's, bigger")
-	expect(B.shown.arts[1].fill:IsShown(), "nothing of the button shows between them")
+	expect(BuffUpForeverMine1.box._pt[4] == 28, "the button's own picture is under the shield, not between the two")
 	expect(host._level > BuffUpForeverMine1:GetFrameLevel() and host._mouse == false and B.shown.arts[1]._mouse == false, "over it, without the mouse: a click goes to the button")
 	cools(nil, 1.5)
 	wait(0.5)
@@ -2215,12 +2359,25 @@ do
 	take("player", "Ice Barrier")
 	fire("UNIT_AURA", "player", {})
 	wait(0.5)
-	is(big(), "Frigid Power 26", "the shield broke: Frigid Power is still on you")
+	expect(big():find("^Frigid Power 2%d$"), "the shield broke: Frigid Power is still on you")
+	expect(BuffUpForeverMine1.box._pt[4] == 28, "its button is seen beside that, all of it")
 	expect(BuffUpForeverMine1:IsShown() and BuffUpForeverMine1._alpha == 1, "its button, bright")
 	click(BuffUpForeverMine1)
 	cools("Ice Barrier", 30)
 	wait(0.5)
-	is(big(), "", "cast again: the countdown")
+	expect(big():find("^Ice Barrier 60"), "cast again: at once")
+	take("player", "Ice Barrier")
+	take("player", "Frigid Power")
+	fire("UNIT_AURA", "player", {})
+	wait(0.5)
+	is(big(), "", "broken early: gone")
+	expect(BuffUpForeverMine1:IsShown() and BuffUpForeverMine1._alpha == 1, "its button is seen")
+	local cd = BuffUpForeverMine1.cd
+	expect((cd._durObj and cd._durObj.of) or (cd._cd and cd._cd[2] == 30), "with the cooldown")
+	cools("Ice Barrier", 0)
+	click(BuffUpForeverMine1)
+	cools("Ice Barrier", 30)
+	wait(0.5)
 	B.setSkin("cooldown")
 	wait(31)
 	expect(big():find("^Ice Barrier 2%d | Frigid Power 2%d$"), "again")
@@ -2235,9 +2392,9 @@ do
 	cools("Ice Barrier", 30)
 	wait(1)
 	is(mine(), "", "cast out of a fight: its button goes")
-	is(big(), "Ice Barrier 59 | Frigid Power 59", "no countdown on the screen to wait for: they show at once")
+	is(big(), "Ice Barrier 59 | Frigid Power 59", "and they show at once")
 	fight(true)
-	is(big(), "", "a fight starts: its button is back with the countdown")
+	expect(mine() == "Ice Barrier>player" and big():find("^Ice Barrier 59"), "a fight starts, its button is back: they stay over it")
 	fight(false)
 	wait(1)
 	expect(big():find("^Ice Barrier"), "and after it")
@@ -2329,15 +2486,13 @@ do
 	fight(true)
 	expect(middle() == 95 and BuffUpForeverMine1.need.key == "barrier", "in a fight its button is the big one: their middle on its")
 	expect(BuffUpForeverMine2._pt[5] == -59 and BuffUpForeverMine2._pt[4] + BuffUpForeverMine3._pt[4] + 22 == 190, "the small ones are under them, in the middle too")
-	expect(host._alpha == 0 and BuffUpForeverMine1.name._alpha == 1, "still on cooldown: its countdown and its name")
+	expect(host._alpha == 1 and BuffUpForeverMine1.name._alpha == 0, "still on cooldown: the two all the same, and its name does not stick out")
 	wait(17)
-	expect(host._alpha == 1 and BuffUpForeverMine1.name._alpha == 0, "over: the two, and its name does not stick out")
+	expect(host._alpha == 1 and BuffUpForeverMine1.name._alpha == 0, "over: no change")
 	click(BuffUpForeverNext)
 	cools("Ice Barrier", 30)
 	wait(1)
-	expect(host._alpha == 0 and BuffUpForeverMine1.name._alpha == 1, "cast again: the countdown, with its name")
-	wait(30)
-	expect(host._alpha == 1 and middle() == 95, "over: the two in the middle")
+	expect(host._alpha == 1 and middle() == 95, "cast again: the two in the middle")
 	fight(false)
 	B.setLayout("mine", "list")
 	wait(1)
@@ -2378,9 +2533,9 @@ do
 	end })
 	give("player", 11426)
 	fight(true)
-	is(big(), "", "a /reload there while it cools down: the countdown first")
+	expect(big():find("^Ice Barrier"), "a /reload there while it cools down: the shield all the same")
 	wait(11)
-	expect(big():find("^Ice Barrier"), "then they show")
+	expect(big():find("^Ice Barrier"), "and after it")
 	clean("reload in a battleground")
 
 	-- a client without the game's aura container, and Classic Era: read
@@ -2393,10 +2548,11 @@ do
 	fight(true)
 	click(BuffUpForeverMine3)
 	cools("Ice Barrier", 30)
-	wait(1)
-	is(big(), "", "Classic Era: the countdown first")
+	changed("player")
+	wait(0.5)
+	is(big(), "i11426 59", "Classic Era: the shield, not the countdown")
 	wait(30)
-	is(big(), "i11426 29", "then the shield")
+	is(big(), "i11426 29", "all through it")
 	cools(nil, 8)
 	wait(1)
 	is(big(), "i11426 28", "interrupted: still there")
@@ -2407,6 +2563,264 @@ do
 	clean("Classic Era's shield")
 	ns, G = newGame({ class = "PRIEST", known = { 1243 } })
 	expect(BuffUpForeverShown == nil, "other classes: none of this")
+end
+
+print("-- a Fire or Frost Ward beside Ice Barrier's big icons, and the button under them")
+do
+	local FIRE, FROST = 543, 6143
+	-- left edge and right edge of what stands there, from the middle of the button's place: the two, the ward, the button's picture
+	local function places(ns)
+		G.geometry = true
+		local s, b = ns.Buttons.shown, nil
+		for i = 1, 12 do
+			local m = _G["BuffUpForeverMine" .. i]
+			if m and m:IsShown() and m.need and m.need.key == "barrier" then b = m end
+		end
+		local one, two, ward = ns.Snap.box(s.spots[1]), ns.Snap.box(s.spots[2]), ns.Snap.box(s.spots[3])
+		return one, two, ward, b and ns.Snap.box(b.box), b and ns.Snap.box(b)
+	end
+	local function near(a, b) return math.abs(a - b) < 0.01 end
+	for _, way in ipairs({ "next", "row" }) do
+		local N = way .. ": "
+		local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE, FROST), locale = "enUS" })
+		local B = ns.Buttons
+		B.setLayout("mine", way)
+		give("player", 1459)
+		give("player", 7302)
+		changed("player")
+		wait(1)
+		fight(true)
+		is(mine(), "Ice Barrier>player", N .. "a fight, nothing on you")
+		local one, two, ward, pic, button = places(ns)
+		expect(near(pic.l, button.l) and BuffUpForeverMine1.name._alpha == 1, N .. "the button as ever, with its name")
+		give("player", FIRE)
+		fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-f", FIRE)
+		changed("player")
+		is(big(), "Fire Ward 30", N .. "a Fire Ward in a fight: its icon, with its time")
+		one, two, ward, pic, button = places(ns)
+		expect(near(ward.l, button.r + 4) and near(ward.r - ward.l, 52), N .. "right beside the button, as big as the others")
+		click(BuffUpForeverMine1)
+		cools("Ice Barrier", 30)
+		wait(0.5)
+		is(big(), "Ice Barrier 60 | Frigid Power 60 | Fire Ward 29", N .. "Ice Barrier on top: the three")
+		one, two, ward, pic, button = places(ns)
+		expect(near((two.l + one.r) / 2, (button.l + button.r) / 2) and near(one.l, two.r + 4), N .. "the two have their middle on the button's, as before")
+		expect(near(ward.l, one.r + 4) and near(ward.b, one.b), N .. "the ward to the right of them, in line")
+		expect(pic.l >= one.l - 0.01 and pic.r <= one.r + 0.01 and BuffUpForeverMine1.name._alpha == 0, N .. "the button's picture is all under the shield")
+		take("player", "Ice Barrier")
+		changed("player")
+		expect(big():find("^Frigid Power 5%d | Fire Ward 2%d$"), N .. "the shield breaks")
+		one, two, ward, pic, button = places(ns)
+		expect(pic.l >= two.r and pic.r <= ward.l, N .. "the button with its cooldown is seen whole, between the others")
+		take("player", "Fire Ward")
+		changed("player")
+		wait(60)
+		one, two, ward, pic, button = places(ns)
+		expect(big() == "" and near(pic.l, button.l) and BuffUpForeverMine1.name._alpha == 1, N .. "Frigid Power's time is over: the button is in its place again")
+		give("player", FROST)
+		changed("player")
+		is(big(), "Frost Ward 30", N .. "a Frost Ward has the same place")
+		fight(false)
+		wait(1)
+		expect(big():find("^Frost Ward 2%d$"), N .. "and stays after the fight")
+		clean(N .. "wards")
+	end
+
+	-- out of a fight, with no button there: a ward alone has the middle
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE), locale = "enUS" })
+	ns.Buttons.setLayout("mine", "next")
+	give("player", 1459)
+	give("player", 7302)
+	give("player", 11426)
+	give("player", 1326891)
+	give("player", FIRE)
+	changed("player")
+	wait(1)
+	local one, two, ward = places(ns)
+	expect(mine() == "" and near(ward.l, one.r + 4), "out of a fight: beside the two")
+	G.resting, ns.db.hideResting = true, true
+	take("player", "Ice Barrier")
+	take("player", "Frigid Power")
+	changed("player")
+	wait(1.5)
+	one, two, ward = places(ns)
+	expect(big():find("^Fire Ward 2%d$"), "in a city, your buttons off: the ward alone")
+	expect(near(ward.l + 26, one.l - 2), "in the middle, where the two had theirs")
+	G.resting, ns.db.hideResting = false, false
+	wait(1.5)
+	local _, _, beside, pic = places(ns)
+	expect(mine() == "Ice Barrier>player" and near(pic.r + 7, beside.l), "the button is back: beside it")
+	clean("a ward alone")
+	give("player", 11426)
+	give("player", 1326891)
+	changed("player")
+	wait(1)
+	EditModeManagerFrame:Show()
+	wait(1)
+	local g = ns.Buttons.mine.ghosts
+	local mid = ns.Snap.box(g[1])
+	expect(g[3]:IsShown() and near(ns.Snap.box(g[3]).l, mid.r + 4) and near(ns.Snap.box(g[2]).r, mid.l - 4), "Edit Mode: the three, side by side")
+	EditModeManagerFrame:Hide()
+	wait(1)
+	clean("Edit Mode, wards")
+
+	-- from the left and from the right: the small ones make room for it
+	for _, side in ipairs({ "left", "right" }) do
+		ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE), locale = "enUS" })
+		ns.Buttons.setLayout("mine", "next")
+		ns.db.align = side
+		ns.Buttons.layout()
+		wait(1)
+		fight(true)
+		click(BuffUpForeverMine1)
+		give("player", FIRE)
+		changed("player")
+		expect(big():find("Ice Barrier") and big():find("Fire Ward"), side .. ": the three")
+		one, two, ward = places(ns)
+		local small = ns.Snap.box(BuffUpForeverMine2)
+		expect(BuffUpForeverMine2:IsShown() and (side == "left" and near(ward.l, two.r + 4) and small.l >= ward.r or side == "right" and near(ward.r, two.l - 4) and small.r <= ward.l),
+			side .. ": the ward after the two, the small ones after it")
+		fight(false)
+		clean(side .. ", wards")
+	end
+
+	-- a client that does not let the ward's place move in a fight: where it is free with the two, too
+	ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE), locale = "enUS" })
+	ns.Buttons.setLayout("mine", "next")
+	give("player", 1459)
+	give("player", 7302)
+	changed("player")
+	ns.Buttons.shown.spots[3].IsProtected = function() return true end
+	wait(1)
+	fight(true)
+	one, two, ward = places(ns)
+	expect(near(ward.l, one.r + 4), "a place that a fight holds: beside the two from the start")
+	fight(false)
+	clean("a held place")
+
+	-- /reload in a battleground: the two may be on
+	ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE), locale = "enUS", before = function(g) g.battleground = true end })
+	give("player", 11426)
+	give("player", FIRE)
+	fight(true)
+	one, two, ward = places(ns)
+	expect(near(ward.l, one.r + 4), "a /reload where the buffs are hidden: the ward keeps clear of the two")
+	clean("reload, wards")
+
+	-- Classic Era: read, with no Frigid Power between them
+	ns, G = newGame({ client = "classic", class = "MAGE", known = plus(MAGE, 11426, FROST) })
+	ns.Buttons.setLayout("mine", "next")
+	give("player", 1459)
+	give("player", 7302)
+	changed("player")
+	wait(1)
+	fight(true)
+	click(BuffUpForeverMine1)
+	give("player", FROST)
+	wait(2)
+	changed("player")
+	expect(big():find("^i11426 5%d | i6143 2%d$"), "Classic Era: the shield and the Frost Ward, each with its own icon")
+	one, two, ward = places(ns)
+	expect(ward.l >= one.r and ward.l <= one.r + 8, "side by side")
+	fight(false)
+	clean("Classic Era's wards")
+end
+
+print("-- your shields from your own keys, Mana Shield among them")
+do
+	local FIRE, MANA = 543, 1463
+	local BAR = { 13031, 1326891 } -- what Ice Barrier puts on you
+	-- cast from the action bar: the addon's buttons have no part in it
+	local function cast(id, ...)
+		for _, aura in ipairs({ id, ... }) do give("player", aura) end
+		fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-" .. id, id)
+		fire("UNIT_AURA", "player", {})
+	end
+	local function near(a, b) return math.abs(a - b) < 0.01 end
+	local function at(ns, i)
+		G.geometry = true
+		return ns.Snap.box(ns.Buttons.shown.spots[i])
+	end
+	for _, way in ipairs({ "next", "row" }) do
+		local N = way .. ": "
+		local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE, MANA), locale = "enUS" })
+		ns.Buttons.setLayout("mine", way)
+		give("player", 1459)
+		give("player", 7302)
+		changed("player")
+		wait(1)
+		fight(true)
+		local clicks = #G.casts
+		cast(MANA)
+		is(big(), "Mana Shield 60", N .. "Mana Shield in a fight, at once")
+		G.geometry = true
+		local button = ns.Snap.box(BuffUpForeverMine1)
+		expect(near(at(ns, 4).l, button.r + 4), N .. "beside the button: no hole where a ward would be")
+		cast(FIRE)
+		is(big(), "Fire Ward 30 | Mana Shield 60", N .. "a ward too")
+		expect(near(at(ns, 3).l, button.r + 4) and near(at(ns, 4).l, at(ns, 3).r + 4), N .. "the ward, then Mana Shield")
+		cast(BAR[1], BAR[2])
+		cools("Ice Barrier", 30)
+		is(big(), "Ice Barrier 60 | Frigid Power 60 | Fire Ward 30 | Mana Shield 60", N .. "Ice Barrier from the action bar: all four")
+		expect(near((at(ns, 2).l + at(ns, 1).r) / 2, (button.l + button.r) / 2), N .. "the two in the middle as ever")
+		expect(near(at(ns, 3).l, at(ns, 1).r + 4) and near(at(ns, 4).l, at(ns, 3).r + 4), N .. "the others to the right of them, one after another")
+		is(#G.casts, clicks, N .. "none of it through the addon's buttons")
+		wait(31)
+		expect(big():find("^Ice Barrier 2%d | Frigid Power 2%d | Mana Shield 2%d$") and near(at(ns, 4).l, at(ns, 1).r + 4), N .. "the ward's time is over: Mana Shield closes up")
+		wait(30)
+		is(big(), "", N .. "all over")
+		fight(false)
+		clean(N .. "from your own keys")
+	end
+
+	-- out of a fight, your buttons off in a city: the two that are left have the middle
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE, MANA), locale = "enUS" })
+	ns.Buttons.setLayout("mine", "next")
+	give("player", 1459)
+	give("player", 7302)
+	changed("player")
+	G.resting, ns.db.hideResting = true, true
+	cast(FIRE)
+	cast(MANA)
+	wait(2)
+	expect(big():find("^Fire Ward 2%d | Mana Shield 5%d$") and mine() == "", "a ward and Mana Shield alone")
+	local middle = (at(ns, 2).r + at(ns, 1).l) / 2 -- (where the two would have theirs)
+	expect(near((at(ns, 3).l + at(ns, 4).r) / 2, middle), "their middle in the middle")
+	take("player", "Fire Ward")
+	changed("player")
+	wait(1)
+	expect(near((at(ns, 4).l + at(ns, 4).r) / 2, middle), "Mana Shield alone has it")
+	clean("alone, two of them")
+
+	-- from a side: the small ones keep clear of all of them
+	for _, side in ipairs({ "left", "right" }) do
+		ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 13031, FIRE, MANA), locale = "enUS" })
+		ns.Buttons.setLayout("mine", "next")
+		ns.db.align = side
+		ns.Buttons.layout()
+		wait(1)
+		fight(true)
+		cast(BAR[1], BAR[2])
+		cast(FIRE)
+		cast(MANA)
+		local last, small = at(ns, 4), ns.Snap.box(BuffUpForeverMine2)
+		expect(BuffUpForeverMine2:IsShown() and (side == "left" and small.l >= last.r or side == "right" and small.r <= last.l), side .. ": the small ones are clear of the four")
+		fight(false)
+		clean(side .. ", four")
+	end
+
+	-- Classic Era: read
+	ns, G = newGame({ client = "classic", class = "MAGE", known = plus(MAGE, 11426, MANA) })
+	give("player", 1459)
+	give("player", 7302)
+	changed("player")
+	wait(1)
+	fight(true)
+	cast(MANA)
+	wait(0.5)
+	expect(big():find("^i1463 %d+$"), "Classic Era: Mana Shield from your own key")
+	fight(false)
+	clean("Classic Era's Mana Shield")
 end
 
 print("-- Classic Era: its own API, auras read in a fight, group buffs go on one subgroup")
@@ -4511,6 +4925,7 @@ end
 print("-- two keys: one waits at a time")
 do
 	local ns, G = newGame({ class = "PRIEST", known = HEALER })
+	ns.Rescue.pick("lesser", true)
 	ns.Window.toggle(6)
 	local page = ns.Window.frame.pages[6]
 	page.healKeys[1]._OnClick(page.healKeys[1], "LeftButton")
@@ -4521,6 +4936,22 @@ do
 	page.healKeys[2]._OnKeyDown(page.healKeys[2], "H")
 	expect(G.bindings["H"] == ns.healCommand(2), "the second one does")
 	clean("two keys")
+end
+
+print("-- every check box's name fits its line")
+for _, locale in ipairs({ "enUS", "trTR" }) do
+	for _, class in ipairs({ "PRIEST", "MAGE" }) do
+		local ns = newGame({ class = class, locale = locale, known = class == "PRIEST" and HEALER or plus(MAGE, 12051) })
+		ns.Window.toggle(6)
+		for i, page in ipairs(ns.Window.frame.pages) do
+			for _, f in ipairs(rawget(page, "_kids") or {}) do
+				local label = f._kind == "CheckButton" and rawget(f, "label")
+				local name = label and rawget(label, "_text") or ""
+				if name ~= "" and label._w then expect(label:GetStringWidth() <= label._w, locale .. ", tab " .. i .. ", in full: " .. name) end
+			end
+		end
+		clean("names " .. locale .. " " .. class)
+	end
 end
 
 print("-- the Rescue tab")
@@ -4538,13 +4969,20 @@ for _, class in ipairs({ "PRIEST", "MAGE", "WARRIOR" }) do
 	if class == "PRIEST" then
 		is(page.heals[1].label._text, "Flash Heal (en hizli)", "the heals you know")
 		expect(page.heals[1]._checked and not page.heals[2]._checked and page.heals[3].label._text == "Greater Heal" and not page.heals[4]:IsShown(), "the first is ticked")
+		expect(page.healKeys[1]:IsShown() and not page.healKeys[2]:IsShown(), "one heal, one key")
 		page.heals[3]._checked = true
 		page.heals[3]._OnClick(page.heals[3])
 		expect(ns.db.heals.flash and ns.db.heals.greater and page.heals[3].slot == 2, "another one: button 2")
+		local function line(f) return select(5, unpack(f._pt, 1, 5)) end
+		expect(page.healKeys[2]:IsShown() and not page.healKeys[3]:IsShown() and line(page.healKeys[2]) == line(page.heals[3]) and line(page.healKeys[1]) == line(page.heals[1]),
+			"a button's key stands in the line of its own heal, not beside Lesser Heal")
 		local key = page.healKeys[2]
 		key._OnClick(key, "LeftButton")
 		key._OnKeyDown(key, "G")
 		expect(G.bindings["G"] == ns.healCommand(2) and G.bindings["G"] ~= ns.NEXT_COMMAND, "its key")
+		page.heals[1]._checked = false
+		page.heals[1]._OnClick(page.heals[1])
+		expect(page.heals[3].slot == 1 and line(page.healKeys[1]) == line(page.heals[3]) and not page.healKeys[2]:IsShown(), "it is button 1 now: that one's key comes to its line")
 	end
 	clean("the tab")
 end

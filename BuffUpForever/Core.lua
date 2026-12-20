@@ -458,11 +458,13 @@ end
 -- Is your health under half (ns.MEAL_AT)? WoW Forever hides it. There the game's own red flash at the edges of the screen
 -- tells (it comes at about a third), and a health that has not moved for STILL seconds is full: out of a fight some always
 -- comes back by itself. nil: between those, not to be known.
-local STILL, moved = 10, 0
+local STILL, moved, flowed = 10, 0, 0 -- moved: when your health last did; flowed: your mana
 do
 	local f = CreateFrame("Frame")
-	pcall(f.RegisterUnitEvent, f, "UNIT_HEALTH", "player")
-	f:SetScript("OnEvent", function() moved = GetTime() end)
+	for _, e in ipairs({ "UNIT_HEALTH", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT" }) do pcall(f.RegisterUnitEvent, f, e, "player") end
+	f:SetScript("OnEvent", function(_, event, _, power)
+		if event == "UNIT_HEALTH" then moved = GetTime() elseif secret(power) or power == nil or power == "MANA" then flowed = GetTime() end
+	end)
 end
 function Core.lowHealth()
 	local have, most = ask(UnitHealth, "player"), ask(UnitHealthMax, "player")
@@ -485,13 +487,15 @@ end
 -- Is your mana low: a fifth or less, the game's own mark for its "Low Mana" warning? WoW Forever hides how much you have.
 -- There that warning tells (the game's floating combat text, when it is on), and your spells do: the game says whether you
 -- have the mana for one, so with none for a spell that takes a fifth or less of it all, it is low. Second: was it down to
--- a twentieth (EMPTY)? From then until it is no longer low you drink first, before any buff.
-local LOW, EMPTY, HOLD = 0.2, 0.05, 20 -- HOLD: seconds it counts as low after (what comes back by itself does not take the water away)
+-- a twentieth (EMPTY)? From then until it is no longer low you drink first, before any buff. Third: may it be low all the same?
+-- So long as no spell of yours was refused for its mana (proved; the dearest one is, soon) we do not know that the game tells, nor
+-- where it hides how much you can have: then it shows the water's button itself (guess), while your mana moves.
+local LOW, EMPTY, MANY, HOLD = ns.WATER_AT, 0.05, 15, 20 -- MANY: so many spells are asked (the game says nothing of a portal's mana with no rune in the bags); HOLD: seconds it counts as low after (what comes back by itself does not take the water away)
 local dear -- { most = all your mana, low, empty = the dearest spells you know that take LOW (EMPTY) of it or less }
-local lowTill, emptied = 0, false
+local lowTill, emptied, proved = 0, false, false
 local function dearSpells(most)
 	if dear and dear.most == most and dear.empty[1] then return dear end -- (none: looked for again, Clearcasting makes them all free)
-	dear = { most = most, low = {}, empty = {} }
+	dear = { most = most, low = {}, empty = {}, top = {} }
 	local book, bank = C_SpellBook or {}, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
 	local all = {}
 	for line = 1, ask(book.GetNumSpellBookSkillLines) or 0 do
@@ -507,9 +511,10 @@ local function dearSpells(most)
 		end
 	end
 	table.sort(all, function(a, b) return a.cost > b.cost end)
+	for i = 1, math.min(#all, 5) do dear.top[i] = all[i].id end
 	for _, s in ipairs(all) do
-		if s.cost <= most * LOW and #dear.low < 3 then dear.low[#dear.low + 1] = s.id end
-		if s.cost <= most * EMPTY and #dear.empty < 3 then dear.empty[#dear.empty + 1] = s.id end
+		if s.cost <= most * LOW and #dear.low < MANY then dear.low[#dear.low + 1] = s.id end
+		if s.cost <= most * EMPTY and #dear.empty < MANY then dear.empty[#dear.empty + 1] = s.id end
 	end
 	if not dear.empty[1] and all[1] then dear.empty[1] = all[#all].id end -- (none that cheap: not even your cheapest)
 	return dear
@@ -522,7 +527,7 @@ end
 function Core.lowMana()
 	if NO_MANA[Core.playerClass()] then return false end
 	local have, most = ask(UnitPower, "player", 0), ask(UnitPowerMax, "player", 0)
-	local low, empty = false, false
+	local low, empty, known = false, false, type(have) == "number"
 	if type(most) == "number" and most > 0 then
 		if type(have) == "number" then
 			low, empty = have <= most * LOW, have <= most * EMPTY
@@ -531,11 +536,23 @@ function Core.lowMana()
 			for _, id in ipairs(spells.empty) do empty = empty or Core.noPower({ spell = id }) end
 			low = empty or warned()
 			for _, id in ipairs(low and {} or spells.low) do low = low or Core.noPower({ spell = id }) end
+			proved = proved or low
+			for _, id in ipairs(proved and {} or spells.top) do proved = proved or Core.noPower({ spell = id }) end
+			known = proved and spells.low[1] ~= nil
 		end
 	end
 	emptied = low and (emptied or empty) -- (a potion, Evocation: at once no more)
 	if low then lowTill = GetTime() + HOLD end
-	return GetTime() < lowTill, emptied
+	local is = GetTime() < lowTill
+	return is, emptied, not is and not known and GetTime() - flowed <= STILL
+end
+-- Where the game hides it, for the report: all your mana, and the spells that tell of a low one
+function Core.manaReport()
+	local most = ask(UnitPowerMax, "player", 0)
+	if type(most) ~= "number" then return L("hepsi de gizli", "all of it hidden too") end
+	local spells, short = dearSpells(most), 0
+	for _, id in ipairs(spells.low) do if Core.noPower({ spell = id }) then short = short + 1 end end
+	return most .. ", " .. short .. "/" .. #spells.low .. (proved and "" or " ?")
 end
 
 -- Are you eating or drinking? (Any cast would have you stand up.) Second and third: which of them. satTill: you are for
@@ -901,10 +918,11 @@ function Core.forgetAuras()
 end
 
 -- The aura of any of the names (a set) on m, and whether its buffs are known at all. mine: only one you cast.
+-- real: only what is seen on m, with its time, not one on its way.
 local JUST = { exp = 0, dur = 0, mine = true } -- (on its way)
-function Core.find(m, set, mine)
+function Core.find(m, set, mine, real)
 	local now = GetTime()
-	local r = recent[m.key]
+	local r = not real and recent[m.key]
 	if r then
 		for n, t in pairs(r) do
 			if t <= now then r[n] = nil elseif set[n] then return JUST, true end
@@ -1738,36 +1756,39 @@ end
 -- gives mana too; also while you eat any food, and without one when your mana is low or a missing buff takes more than
 -- you have (short). One use of the food takes the drink along (with). Second: your mana is gone, you drink before any buff
 -- (first): the drink, then the food (the key has you eat while you drink).
--- You sit down to drink with no food to eat for its buff, your health under half: a plain food with it (db.meal), one use for
--- both. Where the game hides your health: the food after the drink, its button seen only when it is that low (guess: the
--- game itself shows it), and the key's next press eats it, a plain one only.
+-- Your health under half and no food to eat for its buff: a plain food (db.meal), with the drink when there is one, one use for
+-- both. Where the game hides your health: its button is seen only when it is that low (guess: what the game itself shows it by). After a
+-- drink the key's next press eats it, a plain one only; with nothing to drink (alone) the key leaves it: your health may be full.
 local function seat(list, me, short)
 	local _, eats, drinks = Core.eating(me)
 	local food, at, drink
 	if drinks then lowTill = 0 end
-	local low, empty = false, false
-	if not drinks and db.water then low, empty = Core.lowMana() end
+	local low, empty, maybe = false, false, false
+	if not drinks and db.water then low, empty, maybe = Core.lowMana() end
 	for i, n in ipairs(list) do
 		if n.drink then drink = drink or n elseif n.kind == "food" and not food then food, at = n, i end
 	end
-	if db.water and not drink and not drinks and (food or eats or short or low) and Core.thirsty() then
+	local hurt, meal, plain = false, nil, nil
+	if db.meal and not food and not eats then
+		hurt = Core.lowHealth()
+		if hurt ~= false then meal, plain = Core.bagMeal() end
+	end
+	local starts = meal ~= nil and hurt and not (drink or drinks or short or low) -- (you sit down for the food, the drink goes with it)
+	local sure = food or eats or short or low or starts
+	if db.water and not drink and not drinks and (sure or maybe) and Core.thirsty() then
 		local id = Core.bagWater()
 		if id then
 			drink = { key = "water", item = id, kind = "water", name = Core.itemInfo(id) or "?", on = "player", auto = true, sit = true, drink = true,
-				beside = true, short = short, low = low }
-			table.insert(list, (at or 0) + 1, drink)
+				beside = true, short = short, low = low or maybe, guess = not sure and "mana" or nil, alone = not sure or nil }
+			if sure then table.insert(list, (at or 0) + 1, drink) else list[#list + 1] = drink end
 		end
 	end
-	if db.meal and (drink or drinks) and not food and not eats then
-		local hurt = Core.lowHealth()
-		local id, plain = nil, nil
-		if hurt ~= false then id, plain = Core.bagMeal() end
-		if id then
-			food = { key = "meal", item = id, kind = "meal", name = Core.itemInfo(id) or "?", on = "player", auto = true, sit = true, beside = true,
-				guess = hurt == nil, plain = plain }
-			list[#list + 1] = food
-			if hurt and drink then drink.with = id end
-		end
+	if meal then
+		local alone = starts or not (drink and sure or drinks)
+		food = { key = "meal", item = meal, kind = "meal", name = Core.itemInfo(meal) or "?", on = "player", auto = true, sit = true, beside = not alone,
+			guess = hurt == nil and "health" or nil, plain = plain, alone = alone }
+		if starts and drink then table.insert(list, #list, food) else list[#list + 1] = food end
+		if hurt and drink and not starts then drink.with = meal end
 	end
 	if food and drink and not drinks then food.with = drink.item end
 	if not (drink and empty) then return list, false end
@@ -2502,7 +2523,7 @@ function Core.reportLines()
 	local big = ns.Buttons.shown
 	if big then
 		add(tostring(Core.buffLabel(big.b)) .. " > " .. (big.read and L("okunuyor", "read") or L("oyun çiziyor", "drawn by the game"))
-			.. (big.cooling and L(" (bekleme süresinde)", " (on cooldown)") or ""))
+			.. (GetTime() < (big.till or 0) and L(" (bekleme süresinde)", " (on cooldown)") or ""))
 	end
 	-- the game's own measure of what addons take of a frame (60 frames a second: 16.7 ms each)
 	local metric, prof = Enum and Enum.AddOnProfilerMetric, C_AddOnProfiler
@@ -2526,7 +2547,7 @@ function Core.reportLines()
 	local water, mana = Core.bagWater(), ask(UnitPower, "player", 0)
 	if water then
 		add(L("Su: ", "Water: ") .. tostring(Core.itemInfo(water)) .. " · mana " .. (mana and (mana .. "/" .. tostring(ask(UnitPowerMax, "player", 0)))
-			or L("gizli", "hidden")) .. (Core.lowMana() and L(" (az)", " (low)") or "") .. (db.water and "" or L(" (kapalı)", " (off)")))
+			or L("gizli", "hidden") .. " [" .. Core.manaReport() .. "]") .. (Core.lowMana() and L(" (az)", " (low)") or "") .. (db.water and "" or L(" (kapalı)", " (off)")))
 	end
 	local meal = db.meal and Core.bagMeal()
 	if meal then

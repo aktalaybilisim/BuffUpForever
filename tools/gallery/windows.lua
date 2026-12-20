@@ -63,6 +63,7 @@ local function dump(scene, page)
 		local get = function(k) return rawget(f, k) end
 		print("@" .. json({ scene = scene, id = id(f), parent = parent or 0, pts = pts, w = get("_w"), h = get("_h"), layer = get("_layer"), fs = get("_fs"),
 			font = get("_font"), text = get("_text"), color = get("_color"), just = get("_just"), nowrap = get("_nowrap"), tex = get("_tex") and tostring(get("_tex")),
+			kind = not get("_layer") and get("_kind") or nil, checked = get("_checked") and true or nil, off = get("_off") and true or nil, close = get("_close"),
 			coord = get("_coord"), fill = get("_fill"), tint = get("_tint"), grey = get("_grey") and true or nil, bar = get("_bar"), value = get("_value") }))
 		for _, k in ipairs(get("_kids") or {}) do walk(k, id(f)) end
 	end
@@ -75,9 +76,16 @@ ITEMS[13454] = { name = "Greater Arcane Elixir", spell = 17539, tip = "Use: Incr
 local KNOWN = { 1243, 1244, 1245, 2791, 10937, 10938, 588, 7128, 14752, 14818, 14819, 27841, 6346, 976, 10957, 10958 } -- a priest's
 local BAGS = { { 13931, 8 }, { 13454, 3 }, { 20749, 1 }, { 8766, 12 } }
 local LANG = { lang = "en", chars = {} }
-local function open(ns)
+local function open(ns, tab)
+	local make = CreateFrame
+	function CreateFrame(kind, name, parent, template)
+		local f = make(kind, name, parent, template)
+		f._close = template == "UIPanelCloseButton" or nil
+		return f
+	end
 	SlashCmdList.BUFFUPFOREVER("who")
-	return ns.Window.frame.pages[3]
+	if tab then ns.Window.frame.select(tab) end
+	return ns.Window.frame.pages[tab or 3]
 end
 
 do -- a priest on their own
@@ -111,4 +119,46 @@ do -- the same priest in a party; everyone is called by their class: no one's re
 	end
 	dump("group", open(ns))
 	clean("group")
+end
+
+spell("Greater Heal", { 2060, 10963, 10964, 10965, 25314 }, { heal = true })
+spell("Heal", { 2054, 2055, 6063, 6064 }, { heal = true })
+spell("Renew", { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 }, { heal = true })
+
+do -- the Rescue tab of a healer: three of the five heals chosen, each with a key
+	local all = { unpack(KNOWN) }
+	for _, h in ipairs({ { 2061, 9472, 9473, 9474, 10915, 10916, 10917 }, { 2050, 2052, 2053 }, { 2054, 2055, 6063, 6064 }, { 2060, 10963, 10964, 10965, 25314 },
+		{ 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 } }) do
+		for _, id in ipairs(h) do all[#all + 1] = id end
+	end
+	local ns, G = newGame({ class = "PRIEST", known = all, bags = BAGS, saved = LANG })
+	ns.Rescue.pick("greater", true)
+	ns.Rescue.pick("renew", true)
+	G.bindings = { F1 = ns.RESCUE_COMMAND, F2 = ns.healCommand(1), F3 = ns.healCommand(2), F4 = ns.healCommand(3) }
+	dump("rescue", open(ns, 6))
+	clean("rescue")
+end
+
+do -- a priest's Buffs and General tabs
+	local ns, G = newGame({ class = "PRIEST", known = KNOWN, bags = BAGS, saved = LANG })
+	G.bindings = { ["CTRL-SPACE"] = ns.NEXT_COMMAND }
+	function GetBindingText(key) return (key:gsub("SPACE", "Spacebar")) end -- (as the game writes it)
+	dump("buffs", open(ns, 1))
+	ns.Window.frame.select(5)
+	dump("general", ns.Window.frame.pages[5])
+	clean("buffs, general")
+end
+
+ITEMS[13928] = { name = "Grilled Squid", spell = 18230,
+	tip = "Use: Restores 874.8 health over 27 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 10 Agility for 10 min." }
+ITEMS[12404] = { name = "Dense Sharpening Stone", spell = 16138, tip = "Use: Increase sharp weapon damage by 8 for 30 minutes." }
+spell("Food", { 18230 }, { dur = 30, scope = "self" })
+spell("Sharpen Blade V", { 16138 }, { imbue = true })
+
+do -- a rogue's items: a poison for each hand
+	local ns = newGame({ class = "ROGUE", known = { 1752 }, saved = { lang = "en", chars = {} }, bags = { { 13928, 12 }, { 13452, 4 }, { 8928, 18 }, { 3775, 9 }, { 10309, 3 }, { 12404, 5 } } })
+	for _, id in ipairs({ 13928, 13452, 8928, 3775 }) do ns.Core.addItem(id) end
+	for _, it in ipairs(ns.db.items) do it.hand = it.id == 8928 and 1 or it.id == 3775 and 2 or nil end
+	dump("items", open(ns, 2))
+	clean("items")
 end

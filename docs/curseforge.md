@@ -88,9 +88,11 @@ shows, and with that box ticked the key has you drink it.
   One press starts both.
 - **Low on mana?** With a fifth of your mana left, the best water shows by itself, as soon as the fight is over. With a
   twentieth left it comes first: you drink, then the key casts your buffs.
-- **Low on health too?** If it is under half as you drink, the best plain food in your bags goes with the water. Your buff
-  food is only eaten when you have no plain one.
+- **Low on health?** If it is under half when the fight is over, the best plain food in your bags shows, and the water goes with
+  it. Your buff food is only eaten when you have no plain one.
 - **Always last.** You sit down when every other buff is already on.
+
+![After a fight: little mana and health, and the water and the food are there](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/16_after_fight.jpg)
 
 ## Health low in a fight? Your potion is there
 
@@ -113,6 +115,10 @@ Nothing to see until you need it. Then it is right over your missing buffs, or w
   a middle rank and Ctrl the lowest.
 - **Mages, with your mana under 10%:** the best mana gem, then Evocation. Nothing of the addon breaks Evocation off.
 - **Your choice:** turn each of the three on or off and choose at how much health or mana it shows, on the **Rescue** tab.
+
+![A healer's buttons: the chosen heals, a lower rank with little mana, and one key for three ranks](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/14_heals.jpg)
+
+![The Rescue tab, and a mage's rescue buttons in a fight: faint while there is no need, the mana gem bright with little mana](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/15_rescue_tab.jpg)
 
 ## Your party
 
@@ -153,11 +159,11 @@ in dungeons. The one key can use them too.
 
 ## Extra for mages: Ice Barrier, through the whole fight
 
-![Ice Barrier in a fight: ready, on cooldown, and the shield shown big](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/03_fight.jpg)
+![Ice Barrier in a fight: ready, the shield shown big, and the cooldown once it is gone](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/03_fight.jpg)
 
-As a fight starts, Ice Barrier's button is there. Cast it and the cooldown counts down on it. Once the cooldown is over,
-the shield and WoW Forever's Frigid Power show in the same place, big, with the time each has left. Out of a fight they
-show at once.
+As a fight starts, Ice Barrier's button is there. Cast it, and the shield and WoW Forever's Frigid Power show in the same
+place, big, with the time each has left. When the shield breaks, the cooldown counts down on the button. Fire Ward,
+Frost Ward and Mana Shield show beside them, just as big, each with its own time.
 
 ## Make it yours
 
@@ -319,8 +325,8 @@ işaretliyse tuş size onu içirir.
   ikisini birden başlatır.
 - **Mananız mı azaldı?** Beşte bire inince, savaş biter bitmez en iyi su kendiliğinden çıkar. %5'e inince en öne geçer: önce
   su içersiniz, sonra tuş buff'larınızı atar.
-- **Canınız da mı az?** Su içerken yarının altındaysa çantanızdaki en iyi düz yemek de suyla birlikte gelir. Buff yemeğiniz
-  yalnız düz yemek yoksa yenir.
+- **Canınız mı az?** Savaş bittiğinde yarının altındaysa çantanızdaki en iyi düz yemek çıkar, su da onunla birlikte içilir. Buff
+  yemeğiniz yalnız düz yemek yoksa yenir.
 - **Hep en sonda.** Oturduğunuzda diğer bütün buff'larınız atılmış olur.
 
 ### Savaşta canınız mı azaldı? Potion'ınız hazır
@@ -373,8 +379,9 @@ bunları da kullanır.
 
 ### Mage'lere ek: savaş boyunca Ice Barrier
 
-Savaş başlayınca Ice Barrier'ın düğmesi oradadır. Atın, bekleme süresi üstünde geri sayar. Süre bitince kalkan ve WoW
-Forever'ın Frigid Power'ı aynı yerde, kalan süreleriyle büyük görünür. Savaş dışında hemen görünürler.
+Savaş başlayınca Ice Barrier'ın düğmesi oradadır. Atın, kalkan ve WoW Forever'ın Frigid Power'ı aynı yerde,
+kalan süreleriyle büyük görünür. Kalkan kırılınca düğmede bekleme süresi geri sayar. Fire Ward, Frost Ward ve
+Mana Shield de yanlarında, aynı boyda, kendi süreleriyle çıkar.
 
 ### Kendinize göre ayarlayın
 

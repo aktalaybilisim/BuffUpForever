@@ -1,10 +1,11 @@
-"""Pictures of the addon's Who has what tab, drawn from the addon's own code: no group of real players is needed.
+"""Pictures of the addon's window, drawn from the addon's own code: no group of real players is needed, nor a character of
+every class.
 
-    python tools/gallery/windows.py   -> media/shot_who.png, media/shot_who_group.png (the READMEs)
-                                         src/win_who.png, src/win_who_group.png (the same without the title: the cards)
+    python tools/gallery/windows.py   -> media/shot_who.png, shot_who_group.png, shot_rescue.png (the READMEs)
+                                         src/win_<tab>.png (the same without the title, and the other tabs: the cards)
 
 windows.lua opens the window in the fake game of tools/test and prints where each thing is and what it shows; here that
-is drawn with the game's own icons, bars, column headers and font (game_art.py) into the empty window of a screenshot
+is drawn with the game's own icons, bars, buttons, column headers and font (game_art.py) into the empty window of a screenshot
 (src/win_who_empty.png, kept in the repo). These are illustrations: say so where they are shown.
 """
 import io
@@ -82,10 +83,40 @@ def parts(s, color):
     return out
 
 
+TABS = ("Buffs", "Items", "Who has what", "Look", "General", "Rescue")
+
+
+def empty(chosen):
+    """The empty window with its six tabs. The screenshot is older than the sixth: each tab is one of its two kinds of tab
+    (chosen, not chosen) with the name taken off, and the name written again."""
+    im = Image.open(os.path.join(SRC, "win_who_empty.png")).convert("RGBA")
+    bar = im.crop((560, 76, 664, 111))  # (the strip beside the tabs)
+    blank = {}
+    for kind, box, names in ((True, (248, 76, 351, 111), (257, 342)), (False, (353, 76, 456, 111), (386, 421))):
+        tab = im.crop(box)
+        a, b = names[0] - box[0], names[1] - box[0]
+        for y in range(8, 25):  # (the name's rows: from the pixels left of it to those right of it)
+            l, r = (tab.crop((x, y, x + 3, y + 1)).resize((1, 1), Image.BOX).getpixel((0, 0)) for x in (a - 4, b + 1))
+            for x in range(a, b):
+                tab.putpixel((x, y), tuple(round(p + (q - p) * (x - a) / (b - a)) for p, q in zip(l, r)))
+        blank[kind] = tab
+    for i in range(len(TABS)):
+        x = round(38.5 + 104.6 * i)
+        im.paste(bar, (x, 76))
+        im.paste(blank[i == chosen], (x, 76))
+    im = im.resize((im.width * K, im.height * K), Image.LANCZOS)
+    f = ImageFont.truetype(os.path.join(SRC, "_name.ttf"), 11.6 * K)
+    d = ImageDraw.Draw(im)
+    for i, s in enumerate(TABS):
+        x, y = (round(38.5 + 104.6 * i) + 51.5) * K, (95.5 if i == chosen else 98.5) * K
+        d.text((x + K, y + K), s, font=f, fill=(0, 0, 0), anchor="ms")
+        d.text((x, y), s, font=f, fill=(255, 255, 255) if i == chosen else (255, 209, 0), anchor="ms")
+    return im
+
+
 class Window:
-    def __init__(self, regions):
-        base = Image.open(os.path.join(SRC, "win_who_empty.png")).convert("RGBA")
-        self.im = base.resize((base.width * K, base.height * K), Image.LANCZOS)
+    def __init__(self, regions, tab=2):
+        self.im = empty(tab)
         self.by = {r["id"]: r for r in regions}
         self.page = regions[0]["id"]
         self.kids = {}
@@ -198,7 +229,30 @@ class Window:
                 d.text((x, y), s, font=f, fill=c, anchor="ls")
                 x += f.getlength(s)
 
+    def control(self, r):
+        """A check box or one of the red buttons, in the art of the game's own templates"""
+        rect = self.rect(r["id"])
+        if not rect:
+            return
+        if r["kind"] == "CheckButton":
+            self.picture(art("Interface\\Buttons\\UI-CheckBox-Up"), rect)
+            if r.get("checked"):
+                self.picture(art("Interface\\Buttons\\UI-CheckBox-Check" + ("-Disabled" if r.get("off") else "")), rect)
+        elif r.get("close"):
+            self.picture(Image.open(os.path.join(SRC, "ui_exit.png")).convert("RGBA"), rect)
+        elif r.get("text"):
+            full = art("Interface\\Buttons\\UI-Panel-Button-" + ("Disabled" if r.get("off") else "Up")).crop((0, 0, 80, 22))
+            l, t, rr, b = rect
+            for part, x0, x1 in ((full.crop((12, 0, 68, 22)), l + 12, rr - 12), (full.crop((0, 0, 12, 22)), l, l + 12), (full.crop((68, 0, 80, 22)), rr - 12, rr)):
+                self.picture(part, (x0, t, x1, b))
+            f, d = ImageFont.truetype(os.path.join(SRC, "_name.ttf"), FONT["GameFontNormal"][0] * UNIT), ImageDraw.Draw(self.im)
+            x, y = (l + rr) / 2 * UNIT + PAGE[0], ((t + b) / 2 + 4.1) * UNIT + PAGE[1]
+            d.text((x + K, y + K), r["text"], font=f, fill=(0, 0, 0), anchor="ms")
+            d.text((x, y), r["text"], font=f, fill=(128, 128, 128) if r.get("off") else (255, 209, 0), anchor="ms")
+
     def draw(self, r):
+        if r.get("kind") in ("CheckButton", "Button"):
+            self.control(r)
         mine = self.kids.get(r["id"], [])
         regions = sorted((k for k in mine if k.get("layer", "HIGHLIGHT") != "HIGHLIGHT"), key=lambda k: LAYER[k["layer"]])
         under = [k for k in regions if LAYER[k["layer"]] < 2] if r.get("bar") else regions
@@ -243,11 +297,13 @@ def alone(im):
 
 
 if __name__ == "__main__":
-    game_art.save({}, {}, {})  # (the fonts)
+    game_art.save({}, {}, {"ui_exit": "redbutton-exit-c60-2x"})  # (and the fonts)
     found = scenes()
-    for scene, name, bottom in (("alone", "who", 506), ("group", "who_group", 408)):  # bottom: where the card's crop ends
-        im = Window(found[scene]).im
+    for scene, name, tab, bottom in (("alone", "who", 2, 506), ("group", "who_group", 2, 408), ("rescue", "rescue", 5, 506),
+                                    ("buffs", "buffs", 0, 327), ("general", "general", 4, 327), ("items", "items", 1, 516)):  # bottom: where the card's crop ends
+        im = Window(found[scene], tab).im
         title(im, 29, K)
-        alone(im).save(os.path.join(ROOT, "media", "shot_%s.png" % name), optimize=True)
+        if name in ("who", "who_group", "rescue"):  # (the READMEs show the other tabs in real screenshots)
+            alone(im).save(os.path.join(ROOT, "media", "shot_%s.png" % name), optimize=True)
         im.convert("RGB").crop((8 * K, TABS_Y * K, im.width - 6 * K, bottom * K)).save(os.path.join(SRC, "win_%s.png" % name), optimize=True)
         print(name, im.size)

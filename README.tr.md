@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.2.1. Her şey oyunun içinde çalışır.
+Sürüm 0.2.2. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -27,9 +27,9 @@ Sürüm 0.2.1. Her şey oyunun içinde çalışır.
 - **Pet ve demon**: hunter'ın ya da warlock'un peti yokken düğmesi çıkar (hunter'da ölüyse Revive Pet).
 - **Manan yetmiyorsa** düğmesi soluk görünür, tek tuş onu atlar ve çantandaki en iyi su çıkar.
 - **Zırh, aura, aspect, silah büyüsü**: en son kullandığın önerilir.
-- **Mage'lere ek, Ice Barrier**: savaş başlayınca düğmelerinin arasına girer, bekleme süresiyle birlikte savaş bitene
-  kadar durur. Bekleme süresi bitince kalkan ve WoW Forever'ın Frigid Power'ı orada kalan süreleriyle büyük görünür.
-  Tıklayınca yine atılır. Savaş dışında hemen görünürler.
+- **Mage'lere ek, Ice Barrier**: savaş başlayınca düğmelerinin arasına girer, savaş bitene kadar durur. Atınca kalkan
+  ve WoW Forever'ın Frigid Power'ı orada kalan süreleriyle büyük görünür. Kalkan gidince düğme bekleme süresiyle
+  görünür. Fire Ward, Frost Ward ve Mana Shield de aynı şekilde yanlarında çıkar. Tıklayınca yine atılır.
 
 ### Her şey için tek tuş
 
@@ -66,6 +66,9 @@ Sürüm 0.2.1. Her şey oyunun içinde çalışır.
   kutuları var: istediğin yere taşı; boyutu, hizalaması, sıra ya da sütun olması ayrıca seçilir. Konumu Sıfırla onları
   yine buff'ların üstüne alır.
 
+<p align="center"><img src="media/shot_rescue.png" width="480" alt="Bir healer'ın Acil sekmesi: sınırlar, tuşlar ve düğme olan heal'ler"><br>
+<sub>Addonun kendi penceresinden çizildi.</sub></p>
+
 ### Partin ve raid'in
 
 - **Partininkiler**: herkesin kendi parti çerçevesinin yanında küçük simgeler. Tıkla, o kişiye atılır. Menzil dışındaysa
@@ -96,10 +99,11 @@ Sürüm 0.2.1. Her şey oyunun içinde çalışır.
   düğmesi ya da tek tuş ikisini birden başlatır.
 - **Manan azalınca**: manan beşte bire inince o su kendiliğinden çıkar (savaş dışında). Yirmide bire (%5) inince en öne
   geçer: tek tuş (eşyaları da kullanıyorsa) önce su içirir, sonra buff'larını atar.
-- **Suyun yanında yemek**: su içerken canın yarının altındaysa çantandaki en iyi düz yemek de yenir; buff yemeği yalnız düz
-  yemek yoksa. Classic Era'da tek basış ikisini birden başlatır. WoW Forever'da oyunun kendi düşük can uyarısı açıkken (üçte
-  bir civarı) öyledir; onunla yarı arasında yemeğin düğmesi suyun yanında çıkar: tıkla. Tek tuş eşyalarını da kullanıyorsa
-  ikinci basış düz yemeği yer (canın yarının biraz üstündeyken de olabilir).
+- **Canın için yemek**: savaş dışında canın yarının altındaysa çantandaki en iyi düz yemek çıkar; buff yemeği yalnız düz
+  yemek yoksa. Manan tam değilse su da aynı basışta içilir. WoW Forever canını eklentilerden gizler: orada oyunun kendi düşük
+  can uyarısı açıkken (üçte bir civarı) böyledir. Onunla yarı arasında yemeğin düğmesini oyunun kendisi gösterir: tıkla. Tek
+  tuş o arada yalnız su içerken yedirir (canın yarının biraz üstündeyken de olabilir). Canın ya da manan dolarken o düğme
+  görünmeden orada durur; yerine sol tıklarsan kullanılır.
 - **Senin seçtiklerin**: çantandaki iksir, scroll, zehir, silah yağı ya da yemeğe tıkla ya da listeye sürükle. Buff'ı
   yokken ve çantandayken düğmesi çıkar. Sırayı sürükleyerek değiştirirsin.
 - Yağ, zehir ve WoW Forever'ın silaha büyü veren scroll'ları için **ana el, yan el ya da iki el** seçilir.
@@ -188,7 +192,7 @@ taşınır, boyutlanır ve dizilişleri değişir. Diziliş, skin, boyut ve yer 
 - WoW Forever kimsenin canını ve manasını eklentilere söylemez. Acil düğmeleri senin sınırında oyunun kendisi gösterir;
   tuşları oyunun düşük can uyarısına bakabilir. Düşük mana için oyunda böyle bir uyarı yok.
 - WoW Forever'da buff'lar savaşta, savaş alanlarında ise hep eklentilerden gizlidir. Orada eklenti en son gördüğüne ve
-  senin attıklarına göre çalışır. (Büyük görünen Ice Barrier ve Frigid Power'ı oyunun kendisi çizer.)
+  senin attıklarına göre çalışır. (Mage kalkanlarının büyük simgelerini oyunun kendisi çizer.)
 - İngilizce olmayan bir istemcide yemek ve iksirlerin metni okunamaz. İksirlerini listeye kendin sürükle; yemeklerden
   hangisinin sınıfına en uygun olduğunu bilemez.
 

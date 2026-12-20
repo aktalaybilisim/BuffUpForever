@@ -34,6 +34,9 @@ spell("Ice Armor", { 7302, 7320, 10219, 10220 }, { dur = 1800, scope = "self", s
 spell("Mage Armor", { 6117, 22782, 22783 }, { dur = 1800, scope = "self", set = "armor" })
 spell("Ice Barrier", { 11426, 13031 }, { dur = 60, scope = "self", also = 1326891 })
 spell("Frigid Power", { 1326891 }, { dur = 60, scope = "self" })
+spell("Fire Ward", { 543, 8457 }, { dur = 30, scope = "self" })
+spell("Frost Ward", { 6143, 8461 }, { dur = 30, scope = "self" })
+spell("Mana Shield", { 1463, 8494 }, { dur = 60, scope = "self" })
 spell("Dampen Magic", { 604, 8450 }, { dur = 600, levels = { 12, 24 } })
 spell("Amplify Magic", { 1008 }, { dur = 600, levels = { 18 } })
 spell("Power Word: Fortitude", { 1243, 1244, 1245, 2791, 10937, 10938 }, { dur = HOUR, levels = { 1, 12, 24, 36, 48, 60 }, points = { 4, 10, 26, 42, 56, 70 }, camp = 1230124 })
@@ -269,6 +272,7 @@ function M:GetStringWidth() return #(rawget(self, "_text") or "") * 5 end
 function M:SetTexture(t) self._tex = t end
 function M:EnableMouse(v) guard(self, "EnableMouse") self._mouse, self._motion = v and true or false, v and true or false end
 function M:SetMouseMotionEnabled(v) guard(self, "SetMouseMotionEnabled") self._motion = v and true or false end
+function M:SetPropagateMouseClicks(v) guard(self, "SetPropagateMouseClicks") self._clicksPass = v and true or false end
 function M:SetPropagateMouseMotion(v) guard(self, "SetPropagateMouseMotion") self._passes = v and true or false end
 function M:RegisterAutoHide(ttl) -- (SecureHoverDriver.lua: it waits for the pointer to come, counts once that has left)
 	if not G.restricted then error("not a frame's own function") end
@@ -928,7 +932,7 @@ local function newGame(o)
 	end
 	UnitPowerMax = function(_, kind)
 		if kind == 0 and G.mana then return G.mana[2] end
-		if kind == 0 and G.pool then return G.pool[2] end
+		if kind == 0 and G.pool and not G.hideMost then return G.pool[2] end
 		if forever then return SECRET end
 		return G.power
 	end
@@ -1024,7 +1028,8 @@ local function newGame(o)
 				return { startTime = s, duration = d, isActive = on }
 			end,
 			IsSpellUsable = function(id) -- (G.broke: no mana for anything; G.pool: { how much, hidden; the most }, G.costs: [spell] = mana)
-				if G.broke or (G.pool and ((G.costs or {})[id] or 0) > G.pool[1]) then return false, true end
+				if G.lacks and G.lacks[id] then return false, false end -- (a portal with no rune in the bags: nothing about its mana)
+				if G.broke or (G.pool and not G.mum and ((G.costs or {})[id] or 0) > G.pool[1]) then return false, true end
 				return id ~= 6673 or G.power >= 10, false
 			end,
 			GetSpellCooldownDuration = function(id) return { of = id } end,

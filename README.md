@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.2.1. Everything runs inside the game.
+Version 0.2.2. Everything runs inside the game.
 
 ## Features
 
@@ -29,9 +29,9 @@ Version 0.2.1. Everything runs inside the game.
 - **Pets and demons**: a button while a hunter's or a warlock's pet is missing (a hunter: Revive Pet when it is dead).
 - **No mana for it**: its button is faded, the one key passes over it, and the best water in your bags shows.
 - **Armors, auras, aspects, imbues**: the one you used last is offered.
-- **Ice Barrier, an extra for mages**: joins your buttons as a fight starts and stays until it ends, with its cooldown.
-  Once the cooldown is over, the shield and WoW Forever's Frigid Power show there big, with the time each has left. A
-  click still casts. Out of a fight they show at once.
+- **Ice Barrier, an extra for mages**: joins your buttons as a fight starts and stays until it ends. Cast it, and the
+  shield and WoW Forever's Frigid Power show there big, with the time each has left. Once the shield is gone, the button
+  is seen with its cooldown. Fire Ward, Frost Ward and Mana Shield show beside them in the same way. A click still casts.
 
 ### One key for everything
 
@@ -70,6 +70,9 @@ Version 0.2.1. Everything runs inside the game.
   the game's Edit Mode they have a box of their own: put them anywhere, with their own size, side, and a row or a
   column. Reset Position takes them back over your buffs.
 
+<p align="center"><img src="media/shot_rescue.png" width="480" alt="The Rescue tab of a healer: the marks, the keys, and the heals that are buttons"><br>
+<sub>Drawn from the addon's own window.</sub></p>
+
 ### Your party and raid
 
 - **Your party's**: small icons beside each one's own party frame. Click one and it is cast on that player. Faded while
@@ -102,10 +105,11 @@ Version 0.2.1. Everything runs inside the game.
   press of the food or the one key starts both.
 - **Low mana**: with a fifth of your mana left, that water shows by itself, out of a fight. With a twentieth left it comes
   first: the one key (when it uses your items too) has you drink, then it casts your buffs.
-- **Food with the water**: with your health under half as you drink, the best plain food in your bags goes with it; a buff
-  food only when you have no plain one. On Classic Era one press does both. On WoW Forever it does once the game's own low
-  health warning is on (about a third); between that and half the food's button shows beside the water: click it. When the
-  one key uses your items too, its second press eats the plain food (it may do so a little above half as well).
+- **Food for your health**: with your health under half out of a fight, the best plain food in your bags shows; a buff food
+  only when you have no plain one. With your mana not full the water goes with it, in one press. WoW Forever hides your health:
+  there this is so once the game's own low health warning is on (about a third). Between that and half the game itself shows
+  the food's button: click it. The one key eats it there only while you drink (it may do so a little above half as well).
+  While your health or mana still rises, that button is there unseen, and a left click on its place uses it.
 - **The ones you choose**: click an elixir, a scroll, a poison, a weapon oil or a food in your bags, or drag it into the
   list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
 - **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon. Two that would
@@ -194,7 +198,7 @@ resized and given another layout in the game's Edit Mode. Layout, skin, size and
 - On WoW Forever addons are not told how much health or mana anyone has. The game itself shows the rescue buttons at your
   mark. What their keys can go by is on the Rescue tab: the game's own warning for low health, and nothing for low mana.
 - On WoW Forever buffs are hidden from addons in fights, and in battlegrounds all along. There the addon goes by what it
-  saw last and by your own casts. (Ice Barrier and Frigid Power, big: the game itself draws those.)
+  saw last and by your own casts. (The big icons of a mage's shields: the game itself draws those.)
 - On a client in another language than English the text of food and elixirs cannot be read. Drag your elixirs into the
   list yourself; of the food it cannot tell the best one for your class.
 

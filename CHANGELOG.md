@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.2
+
+- **Food when your health is low, without a drink too.** Once a fight is over and your health is under half, the best plain
+  food in your bags shows by itself; with your mana not full the water goes with it. Before, it only came with a drink. The
+  one key uses it too, when it uses your items. WoW Forever hides your health from addons: there the key eats under about a
+  third, and between that and half the game itself shows the button, for you to click.
+- **Mages: Fire Ward, Frost Ward and Mana Shield show big too**, with the time they have left, to the right of Ice Barrier's
+  icons and as big as them, in a fight and out of one, whichever key you cast them with.
+- Fixed, mages: in a fight the big Ice Barrier went away while the shield was still on you. For the first 30 seconds its
+  button showed the spell's cooldown in its place. Now the shield and Frigid Power each show with the time they have left
+  for as long as they last, and the cooldown is seen once the shield is gone.
+- Fixed, WoW Forever: when the shield broke in a fight and Frigid Power was still on you, its icon covered half of Ice
+  Barrier's button. The button is seen whole now, in the shield's place.
+- Fixed, WoW Forever: with your mana gone no water was offered and the key said "No buff is missing". Low mana is known from
+  the spells the game refuses you, but only the three dearest ones were asked. A mage's are portals, and without a rune in
+  the bags the game says nothing of their mana. Now up to fifteen are asked; where none has told so far, the game itself shows
+  the water's button under a fifth of your mana.
+- Fixed, healers: on the Rescue tab a button's key stood in the wrong line. With Flash Heal and Greater Heal ticked, the key
+  of button 2 was beside Lesser Heal, though it casts Greater Heal. Each key is in the line of its own heal now, and heals
+  that are no button have none.
+- Fixed: the name of the Rescue tab's box "The key and buttons for your health work only while it is low" was cut off.
+
 ## 0.2.1
 
 - The rescue buttons no longer take the mouse's clicks in a fight while you do not need them. Those for your health take

@@ -513,11 +513,12 @@ local function buildItems(page)
 		L("Çantandaki en iyi su. Yemeği kullanınca ikisi birlikte başlar; yerken de düğmesinden ya da tek tuşla içebilirsin. Manan beşte bire inince ya da eksik bir buff'a yetmeyince yemek olmadan da çıkar (savaş dışında).",
 			"The best water in your bags. Using the food starts both; while you eat, its button or the one key has you drink too. Also without food when a fifth of your mana is left or it is too little for a missing buff (not in a fight)."))
 		.label:SetWidth(PAGE_W - 40)
-	settingCheck(page, 0, y - 74, "meal", L("Su içerken canım yarının altındaysa yemek de yensin", "Health under half while you drink: eat too"),
-		L("Çantandaki en iyi düz yemek (buff vermeyen). Hiç yoksa buff yemeği. ", "The best plain food in your bags (one without a buff). With none, a buff food. ")
-			.. (Core.isForever() and L("WoW Forever canını eklentilere söylemez: canın üçte birin altındayken su ile birlikte yenir; üçte bir ile yarı arasında suyun yanında düğmesi görünür: tıkla. Tek tuş eşyalarını da kullanıyorsa ikinci basış düz yemeği yer (canın yarının biraz üstündeyken de olabilir).",
-				"WoW Forever does not tell addons your health. Under about a third one press does both. Between that and half its button shows beside the water: click it. When the one key uses your items too, its second press eats the plain food (it may do so a little above half as well).")
-			or L("Su ile aynı basışta yenir.", "One press does both.")))
+	settingCheck(page, 0, y - 74, "meal", L("Canım yarının altındaysa yemek de çıksın", "Health under half: offer food for it too"),
+		L("Savaş bitince çantandaki en iyi düz yemek (buff vermeyen). Hiç yoksa buff yemeği. Manan tam değilse su ile birlikte başlar. ",
+			"Once the fight is over, the best plain food in your bags (one without a buff). With none, a buff food. With your mana not full the water goes with it. ")
+			.. (Core.isForever() and L("WoW Forever canını eklentilere söylemez. Canın üçte birin altındayken düğmesi de tek tuş da çalışır. Üçte bir ile yarı arasında düğmesini oyunun kendisi gösterir: tıkla. Tek tuş o arada yalnız su içiyorsan yedirir.",
+				"WoW Forever does not tell addons your health. Under about a third its button and the one key both work. Between that and half the game itself shows the button: click it. The one key eats it there only if you are drinking.")
+			or L("Tek basış ikisini birden başlatır.", "One press does both.")))
 		.label:SetWidth(PAGE_W - 40)
 
 	function page.refresh()
@@ -1256,9 +1257,10 @@ local function buildRescue(page)
 			.. (Core.playerClass() == "PALADIN" and L(" Lay on Hands tuşa dahil değil, yalnız düğmesinden atılır.", " Lay on Hands is not on the key, only on its button.") or ""),
 		L(KEY_HELP[1], KEY_HELP[2]))
 
-	page.rescueLow = settingCheck(page, 0, -42, "rescueLow", L("Acil can tuşu ve düğmeleri yalnız canın azken çalışsın", "The key and buttons for your health work only while it is low"),
+	settingCheck(page, 0, -42, "rescueLow", L("Acil can tuşu ve düğmeleri yalnız canın azken çalışsın", "The key and buttons for your health work only while it is low"),
 		L("Canın az değilken tuşa basman potion'ını ve büyünü harcamaz, düğmelerin yerine tıklaman da oyun dünyasına gider. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa ya da üstteki sınırın %35'ten yüksekse her zaman çalışırlar. Alt basılıyken canın ne olursa olsun çalışırlar. Dost hedefin ve focus'un yokken heal düğmeleri de böyledir; sana heal o zaman en erken %35'te görünür.",
 			"While your health is not low a press spends no potion and no spell, and a click where the buttons are goes to the game world. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings, or your mark above 35%, they always work. With Alt held they work at any health. With no friendly target or focus the heal buttons do the same: a heal for you then shows under 35% at the soonest."))
+		.label:SetWidth(PAGE_W - 40)
 
 	local y = -84
 	if Rescue.isMage() then
@@ -1308,10 +1310,23 @@ local function buildRescue(page)
 			page.heals[i] = cb
 		end
 		page.healKeys = {}
+		local first = y - 62
 		for i = 1, Rescue.MAX_HEALS do
-			page.healKeys[i] = keyButton(page, 420, y - 62 - (i - 1) * 25, 140, ns.healCommand(i), L(i .. ". heal düğmesinin tuşu", "The key for heal button " .. i),
+			local key = keyButton(page, 420, first, 140, ns.healCommand(i), L(i .. ". heal düğmesinin tuşu", "The key for heal button " .. i),
 				L("Shift ile basınca orta, Ctrl ile en düşük rank (o tuş birleşimi başka bir şeye atanmamışsa). Tuşun kendisi Shift'liyse en yüksek rank atılır.", "With Shift the middle rank, with Ctrl the lowest (unless that combination is bound to something else). A key that has Shift in it itself casts the highest."),
 				L(KEY_HELP[1], KEY_HELP[2]))
+			local set = key.refresh
+			function key.refresh() -- in the line of the heal that is button i: beside another one it would read as that one's key
+				set()
+				local at
+				for line, cb in ipairs(page.heals) do if cb.slot == i then at = line end end
+				if at then
+					key:ClearAllPoints()
+					key:SetPoint("TOPLEFT", page, "TOPLEFT", 420, first - (at - 1) * 25)
+				end
+				key:SetShown(at ~= nil) -- (hidden only when it has no line: hiding it ends its wait for a key)
+			end
+			page.healKeys[i] = key
 		end
 		y = y - 62 - 5 * 25 - 8
 	end

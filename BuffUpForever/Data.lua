@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.1"
+ns.VERSION = "0.2.2"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -53,7 +53,7 @@ ns.DEFAULTS = {
 	autoFood = true,    -- no food of your list in the bags: the best one there for your class is offered
 	water = true,       -- the best water in the bags, for who has mana: beside a food (you drink it as you eat), and when
 	                    -- your mana is low
-	meal = true,        -- you drink with your health under half: the best plain food of the bags with it, else a buff food
+	meal = true,        -- your health under half, out of a fight: the best plain food of the bags, else a buff food
 	keyItems = false,   -- the one key uses your food, elixirs and oils too
 	rescue = true,      -- in a fight, with your health under rescueAt (%): Healthstone, potion, your class's own heal
 	rescueAt = 20,
@@ -99,8 +99,8 @@ ns.DEFAULTS = {
 --     is in the bags; its aura counts too.
 --   needs: a reagent the buff takes (none in the bags: not offered). rage: the rage it takes (less: not offered).
 --   combat: it goes in a fight (Ice Barrier): as one starts its button comes among yours and stays until it ends.
---   show: the buffs it gives you, { the ranks of each }: shown big, with the time left, once its cooldown (its length
---     in seconds) is over, out of a fight at once.
+--   show: the buffs shown big with the time they have left, { the ranks of each, lasts = seconds }: the first two it gives
+--     you itself, the others are shields of other spells, beside them. cooldown: the spell's own, in seconds.
 --   race: only that race has it. off: situational, off until you tick it. weapon: an imbue on the main hand.
 --   pet: your pet or demon; gone: the buffs you have instead of one (Demonic Sacrifice); revive: brings a dead one back.
 --   carry: something to have in the bags, { spell, the items that count } for each rank, lowest first: missing while none
@@ -118,7 +118,11 @@ ns.CLASS_BUFFS = {
 		{ key = "armor", family = { 168, 7302, 6117 }, prefer = { 7302, 6117, 168 },
 			label = { "Zırh (Frost / Ice / Mage Armor)", "Armor (Frost / Ice / Mage Armor)" } },
 		{ key = "barrier", spell = 11426, combat = true, cooldown = 30, -- Ice Barrier (a talent)
-			show = { { 11426, 13031, 13032, 13033 }, { 1326891 } } }, -- the shield, Frigid Power (WoW Forever only)
+			-- the shield; Frigid Power (WoW Forever only: it stays its whole time, also when the shield breaks); Fire Ward or
+			-- Frost Ward (they share their cooldown, and last as long as that: never both); Mana Shield
+			show = { { 11426, 13031, 13032, 13033, lasts = 60 }, { 1326891, lasts = 60 },
+				{ 543, 8457, 8458, 10223, 10225, 6143, 8461, 8462, 10177, 28609, lasts = 30 },
+				{ 1463, 8494, 8495, 10191, 10192, 10193, lasts = 60 } } },
 		-- (Dampen and Amplify Magic take each other's place on a player: "apart", only one of them is tracked)
 		{ key = "dampen", spell = 604, party = true, off = true, apart = "magic",
 			ranks = { 604, 8450, 8451, 10173, 10174 }, levels = { 12, 24, 36, 48, 60 } },
@@ -248,7 +252,8 @@ ns.CAMP = {
 
 -- Spells whose names the game gives in its own language: Drink, Food.
 ns.DRINK_SPELL, ns.FOOD_SPELL = 430, 433
-ns.MEAL_AT = 0.5 -- you drink with less of your health than this: a food with it (db.meal)
+ns.WATER_AT = 0.2 -- with no more of your mana than this the water shows (db.water)
+ns.MEAL_AT = 0.5 -- with less of your health than this a food shows (db.meal)
 -- Well Fed: each food gives its own buff (spell). These are known; others are found by the icon and the name.
 ns.WELL_FED_SPELL = 19705
 ns.WELL_FED = {}

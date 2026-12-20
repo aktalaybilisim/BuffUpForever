@@ -401,11 +401,12 @@ local function shade(b, need)
 	local weak = (need.far or Core.noPower(need)) and true or false
 	b.icon:SetDesaturated(weak)
 	local a = weak and FAR or 1
-	if need.guess and ns.Rescue then a = ns.Rescue.solid("player", "health", ns.MEAL_AT, 0) end -- (the game knows your health, we do not)
+	if need.guess and ns.Rescue then a = ns.Rescue.solid("player", need.guess, need.guess == "mana" and ns.WATER_AT or ns.MEAL_AT, 0) end -- (the game knows it, we do not)
 	if not pcall(b.SetAlpha, b, a) then b:SetAlpha(1) end
-	if b.SetMouseMotionEnabled and b.still ~= (need.guess or false) then -- (no tooltip over one that may be unseen)
-		b.still = need.guess or false
+	if b.SetMouseMotionEnabled and b.still ~= (need.guess ~= nil) and not locked() then -- (no tooltip over one that may be unseen, and what is under it gets the click too)
+		b.still = need.guess ~= nil
 		pcall(b.SetMouseMotionEnabled, b, not b.still)
+		if b.SetPropagateMouseClicks then pcall(b.SetPropagateMouseClicks, b, b.still) end
 	end
 end
 
@@ -578,7 +579,7 @@ local function mineTip(b)
 			or need.short and L("Eksik bir buff'a manan yetmiyor: önce iç", "Not enough mana for a missing buff: drink first")
 			or L("Manan tam değil: yemekle birlikte iç", "Your mana is not full: drink it as you eat"))
 	elseif need.kind == "meal" then
-		line(L("Canın yarının altında: su içerken bunu da ye", "Your health is under half: eat this as you drink"))
+		line(need.alone and L("Canın yarının altında: ye", "Your health is under half: eat") or L("Canın yarının altında: su içerken bunu da ye", "Your health is under half: eat this as you drink"))
 	elseif need.combat then
 		line(L("Savaşta hep burada, savaş bitene kadar", "Always here in a fight, until it ends"))
 	elseif need.left and need.exp then
@@ -1211,11 +1212,15 @@ local function cell(way, i, n, side)
 	return x + (BIG - (n - 1) * (SMALL + SMALL_GAP) + SMALL_GAP) / 2 + along, BIG + GAP
 end
 
--- The buffs a fight spell gives you (Ice Barrier: its shield, and WoW Forever's Frigid Power), big, with the time left:
--- at its button once the countdown there is over, at once while that button is not on the screen. WoW Forever hides your buffs from addons in a fight, but draws the ones
--- an addon names (its aura container; it does not tell us which are on). Elsewhere, on Classic Era, they can be read.
+-- The buffs a fight spell gives you (Ice Barrier: its shield, and WoW Forever's Frigid Power), big, with the time left, for as
+-- long as each lasts: over its button, whose own cooldown is seen once the shield is gone. Your other shields (a ward, Mana
+-- Shield) stand beside them. WoW Forever hides your buffs from addons in a fight, but draws the ones an addon names (its aura container; it does
+-- not tell us which are on). Elsewhere, on Classic Era, they can be read.
 -- Nothing here takes the mouse: a click goes to the button under it.
-local shown -- { b = the spell's entry, host =, spots = { a place for each }, arts = { what is drawn there }, read =, castAt =, till =, over = }
+-- { b = the spell's entry, host =, spots = { a place for each }, arts = { what is drawn there }, read =, castAt =,
+--   till = its cooldown ends, sent = { you cast each }, ends = { each is gone by then }, over =, two = may the first two be on?,
+--   beside = where the others go (placeShown), dx = }
+local shown
 local PAIR = 4 -- between the two of them, side by side with their middle on a button's
 
 -- Do the two go over the spell's button, their middle on its middle? (A fight, or where the game hides the buffs: the
@@ -1236,17 +1241,40 @@ local function keepsPlace(way, list)
 	return Core.find(Core.group()[1], Core.namesOf("show." .. shown.b.key .. 1, shown.b.show[1]), true) ~= nil
 end
 
+local function shownNames(i) return Core.namesOf("show." .. shown.b.key .. i, shown.b.show[i]) end
+
+-- Until when each of them may be on you (shown.ends). Where the game hides your buffs nobody tells when a shield breaks; your
+-- own cast tells when it is over at the latest (Buttons.castNoted).
+local function readEnds()
+	if Core.hidden() then return end
+	local now = GetTime()
+	for i in ipairs(shown.b.show) do
+		if now - (shown.sent[i] or 0) >= 1.5 then -- (just cast: it is on its way)
+			local e = Core.find(Core.group()[1], shownNames(i), true, true)
+			shown.ends[i] = e and type(e.exp) == "number" and e.exp or 0
+		end
+	end
+end
+
+-- "Next first", from the left or the right: the small ones beside the big one make room for the two, and for the others: in
+-- a fight for each you know, they cannot move then
+local function room()
+	readEnds()
+	local n = 1
+	for i = 3, #shown.b.show do
+		local on
+		if Core.hidden() or inFight then on = Core.topIndex(shown.b.show[i]) else on = shown.ends[i] > 0 end
+		if on then n = n + 1 end
+	end
+	return (BIG + PAIR) * n
+end
+
 local function art(parent)
 	local a = CreateFrame("Frame", nil, parent)
 	a:SetAllPoints(parent)
 	a:EnableMouse(false)
 	a.box = a
 	regions(a)
-	a.fill = a:CreateTexture(nil, "BACKGROUND", nil, 0) -- (over the button's middle, that would show between the two)
-	a.fill:SetColorTexture(0, 0, 0, 1)
-	a.fill:SetPoint("TOPRIGHT", a, "TOPLEFT", 3, -3)
-	a.fill:SetPoint("BOTTOMLEFT", a, "BOTTOMLEFT", -PAIR - 3, 3)
-	a.fill:Hide()
 	a.cd = newCooldown(a)
 	if a.cd.SetReverse then a.cd:SetReverse(true) end -- (darker as it runs out, like the game's own buffs)
 	if a.cd.SetDrawBling then a.cd:SetDrawBling(false) end -- (no flash as one ends)
@@ -1275,7 +1303,8 @@ local function buildShown()
 	host:SetFrameLevel((mine:GetFrameLevel() or 1) + 20) -- (over the buttons, under the cover that moves them)
 	host:EnableMouse(false)
 	host:SetAlpha(0) -- (faded, never hidden: the game's container keeps its auras up to date)
-	shown = { b = b, host = host, spots = {}, arts = {} }
+	shown = { b = b, host = host, spots = {}, arts = {}, sent = {}, ends = {} }
+	for i, ids in ipairs(b.show) do shown.ends[i] = GetTime() + ids.lasts end -- (a /reload in a fight: they may be on)
 	Buttons.shown = shown
 	for i = 1, #b.show do
 		local spot = CreateFrame("Frame", nil, host)
@@ -1313,6 +1342,48 @@ local function buildShown()
 	shown.arts, shown.read = {}, true
 end
 
+-- The places of the others beside the two: next to the last of them, or next to the button (the middle, where none is) when
+-- neither can be on; one after another, with no hole for one that cannot be on. In a fight with the two in the middle the
+-- button's own picture stands in the shield's place under them: when the shield breaks while Frigid Power is still on, all of
+-- it is seen there, with its cooldown. seatShown moves all that, in a fight too: nothing a fight protects hangs on it (a
+-- client that sees it another way: each has a place of its own from the start).
+local function guarded(f) -- (does a fight hold it?)
+	local ok, is = pcall(f.IsProtected, f)
+	return not ok or is == true
+end
+
+local function seatShown()
+	local at = shown and shown.beside
+	if not at then return end
+	readEnds()
+	local now = GetTime()
+	local two = editMode or now < math.max(shown.ends[1], shown.ends[2])
+	shown.two = two
+	local fixed = shown.spots[3] and guarded(shown.spots[3])
+	local on, n = {}, 0
+	for i = 3, #shown.spots do
+		if editMode then on[i] = Core.topIndex(shown.b.show[i]) else on[i] = fixed or now < shown.ends[i] end
+		if on[i] then n = n + 1 end
+	end
+	local x = (two or fixed) and at.with or at.middle and at.middle - (math.max(n, 1) * (BIG + PAIR) - PAIR) / 2 or at.without
+	for i = 3, #shown.spots do
+		local spot = shown.spots[i]
+		if spot.x ~= x and not (fixed and locked()) then
+			spot.x = x
+			spot:ClearAllPoints()
+			spot:SetPoint("LEFT", shown.spots[1], "LEFT", x, 0)
+		end
+		if on[i] then x = x + at.step end
+	end
+	for _, b in ipairs(mine.buttons) do
+		local dx = two and shown.over and b.need and b.need.key == shown.b.key and shown.dx or 0
+		if (b.dx or 0) ~= dx and not (locked() and guarded(b.box)) then
+			b.dx = dx
+			b.box:SetPoint("LEFT", b, "LEFT", dx, 0)
+		end
+	end
+end
+
 -- Their place: at the spell's button when that is the last one (in a fight it is), else after the last one. "Next first"
 -- has another one big then: they go to its free side, over it where it is in the middle. With no button on the screen, or
 -- over the spell's own (pairOver), they are in the first button's place: their middle on its middle, or from the side
@@ -1325,34 +1396,49 @@ local function placeShown(way, list)
 	end
 	local n, at = math.min(#list, #mine.buttons), nil
 	for i = 1, n do if list[i].key == shown.b.key then at = i end end
-	local host, one, two = shown.host, shown.spots[1], shown.spots[2]
+	local host, one, two = shown.host, shown.spots[1], Core.isForever() and shown.spots[2] or nil
 	host:SetScale(mine:GetScale() or 1)
 	host:ClearAllPoints()
 	if two then two:ClearAllPoints() end
 	shown.over = pairOver(way, list)
 	local side = Buttons.alignOf("mine") or "center"
 	local x0 = way == "next" and bigAt(side) or 0
-	local fill = shown.arts[1] and shown.arts[1].fill
-	if fill then pcall(fill.SetShown, fill, shown.over and side == "center") end -- (the game may keep us from its aura frames while it hides the auras)
+	shown.dx = side == "center" and (BIG + PAIR) / 2 or 0
 	if shown.keeps then n = 0 end
-	if shown.over or (n == 0 and way ~= "list" and two and Core.isForever()) then
+	-- the others' places, from the shield's left edge: the first one's with the two there, and without them; from one to the
+	-- next; middle: without them, and with no button, they have their middle there
+	local beside = {}
+	shown.beside = beside
+	if shown.over or (n == 0 and way ~= "list" and two) then
 		local first = way == "next" and BIG or SIZE
 		local x = side == "left" and 0 or side == "right" and first - BIG or (first + PAIR) / 2
 		place(EDGE + x0 + x, -EDGE + (BIG - first) / 2)
 		if side == "left" then two:SetPoint("LEFT", one, "RIGHT", PAIR, 0) else two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0) end
-		return
+		if side == "center" then
+			beside.with, beside.without, beside.step = BIG + PAIR, (first + PAIR) / 2, BIG + PAIR
+			if not shown.over then beside.middle = -PAIR / 2 end
+		else
+			local dir = side == "right" and -1 or 1
+			beside.with, beside.without, beside.step = dir * 2 * (BIG + PAIR), shown.over and dir * (first + PAIR) or 0, dir * (BIG + PAIR)
+		end
+		return seatShown()
 	end
 	if way == "next" then
 		local other = n > 0 and at ~= 1
 		if other and side == "center" then -- (over its name)
 			place(EDGE + x0 + (two and (BIG + PAIR) / 2 or 0), -EDGE + BIG + 20)
 			if two then two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0) end
-			return
+			beside.with, beside.step, beside.middle = BIG + PAIR, BIG + PAIR, two and -PAIR / 2 or BIG / 2
+			return seatShown()
 		end
 		local away = side == "right" and 1 or -1
 		place(EDGE + x0 + (other and away * (BIG + BESIDE) or 0), -EDGE)
 		if two and away == 1 then two:SetPoint("LEFT", one, "RIGHT", BESIDE, 0) elseif two then two:SetPoint("RIGHT", one, "LEFT", -BESIDE, 0) end
-		return
+		local step = side == "center" and BIG + BESIDE or away * (BIG + BESIDE)
+		beside.step = step
+		beside.with = side ~= "center" and two and step * 2 or step -- (in the middle Frigid Power is on the other side)
+		beside.without = n > 0 and not other and step or 0
+		return seatShown()
 	end
 	if at ~= n then at = nil end
 	local x, y = cell(way, at or n + 1, n, side)
@@ -1361,10 +1447,12 @@ local function placeShown(way, list)
 	if n == 0 and way ~= "list" then x = (SIZE - BIG) / 2 end
 	place(EDGE + x, -(EDGE + y))
 	if two then two:SetPoint("LEFT", one, "RIGHT", GAP, 0) end
+	beside.with, beside.without, beside.step = (BIG + GAP) * (two and 2 or 1), at and way ~= "list" and SIZE + GAP or 0, BIG + GAP
+	seatShown()
 end
 
--- When the spell's cooldown is over (shown.till). Not the global one, nor a lockout (you were interrupted): those hide
--- nothing. Where the numbers are hidden your own cast tells, and the game that it is on none at all.
+-- When the spell's cooldown is over (shown.till: until then the one key goes on behind it). Not the global one, nor a lockout
+-- (you were interrupted). Where the numbers are hidden your own cast tells, and the game that it is on none at all.
 local function readCooldown(spell)
 	local now = GetTime()
 	if shown.castAt and now - shown.castAt < 1 then return end -- (the game's word may still be the one before the cast)
@@ -1386,29 +1474,27 @@ local function showShown()
 	if not shown then return end
 	local spell = db.mine and Core.wanted(shown.b) and Core.buffSpell(shown.b)
 	if spell then readCooldown(spell) end
-	local counts = false -- (its button is there, with the countdown)
-	for _, b in ipairs(mine.buttons) do if b.need and b.need.key == shown.b.key and b:IsVisible() then counts = true end end
-	shown.cooling = counts and GetTime() < (shown.till or 0)
 	local quiet = not locked() and Buttons.last and Buttons.last.quiet
-	local on = spell and not shown.cooling and not editMode and (not quiet or quiet == "resting") and nowIs(db.shownWhen)
+	local on = spell and not editMode and (not quiet or quiet == "resting") and nowIs(db.shownWhen)
 	shown.host:SetAlpha(on and 1 or 0)
+	seatShown()
 	for _, b in ipairs(mine.buttons) do -- (the name beside the big one would stick out from under them)
-		b.name:SetAlpha(on and shown.over and b.need and b.need.key == shown.b.key and 0 or 1)
+		b.name:SetAlpha(on and shown.over and shown.two and b.need and b.need.key == shown.b.key and 0 or 1)
 	end
 	if not shown.read then return end
 	local me = Core.group()[1]
 	for i, ids in ipairs(shown.b.show) do
-		local e = on and Core.find(me, Core.namesOf("show." .. shown.b.key .. i, ids), true)
+		local e = on and Core.find(me, shownNames(i), true, true)
 		local left = e and Core.leftOf(e)
 		local a = shown.arts[i]
 		if left and left > 0 and type(e.dur) == "number" and e.dur > 0 then
 			if not a then
 				a = art(shown.spots[i])
-				a.icon:SetTexture(Core.spellIcon(ids[1]) or QUESTION)
 				shown.arts[i] = a
 			end
 			if a.exp ~= e.exp then
 				a.exp = e.exp
+				a.icon:SetTexture(e.icon or Core.spellIcon(ids[1]) or QUESTION)
 				a.cd:SetCooldown(e.exp - e.dur, e.dur)
 			end
 			a:Show()
@@ -1427,7 +1513,7 @@ local function dressShown()
 	end
 end
 
--- In Edit Mode, with nothing missing: where the icons come, to see what one moves. Yours with a shield to show: its two.
+-- In Edit Mode, with nothing missing: where the icons come, to see what one moves. Yours with a shield to show: its icons.
 local function ghosts(bar, way, side, on)
 	local g = bar.ghosts
 	if not on then
@@ -1439,7 +1525,7 @@ local function ghosts(bar, way, side, on)
 		g:SetAllPoints(bar)
 		g:SetAlpha(0.75)
 		bar.ghosts = g
-		for i = 1, 3 do g[i] = Buttons.sample(g, SIZE, Buttons.skinNow()) end
+		for i = 1, math.max(3, bar == mine and shown and #shown.spots or 0) do g[i] = Buttons.sample(g, SIZE, Buttons.skinNow()) end
 	end
 	local two = bar == mine and shown and way ~= "list" and db.shownWhen ~= "never" and Core.wanted(shown.b) and Core.buffSpell(shown.b) and shown.spots
 	local entries = ns.CLASS_BUFFS[Core.playerClass()] or {}
@@ -1452,12 +1538,12 @@ local function ghosts(bar, way, side, on)
 		b:ClearAllPoints()
 		if two then
 			if two[i] then b:SetAllPoints(two[i]) end
-			b:SetShown(two[i] ~= nil and Core.spellIcon(id) ~= nil)
+			b:SetShown(two[i] ~= nil and Core.spellIcon(id) ~= nil and (i < 3 or Core.topIndex(shown.b.show[i]) ~= nil))
 		else
 			local x, y = cell(way, i, 3, side)
 			if way ~= "next" then x, y = 0, 0 end -- (its box is for one now)
 			b:SetPoint("TOPLEFT", bar, "TOPLEFT", EDGE + x, -(EDGE + y))
-			b:SetShown(way == "next" or i == 1)
+			b:SetShown(i == 1 or way == "next" and i <= 3)
 		end
 	end
 	g:Show()
@@ -1526,9 +1612,8 @@ local function put(bar, list)
 	if not editMode and not nowIs(db[WHEN[bar.barKey]]) then list = {} end
 	local keeps = bar == mine and keepsPlace(way, list)
 	if bar == mine and shown then shown.keeps = keeps end
-	-- the small ones beside the big one make room for the two
 	local aside = bar == mine and way == "next" and side ~= "center" and Core.isForever() and (keeps or pairOver(way, list))
-		and (side == "right" and -1 or 1) * (BIG + PAIR) or 0
+		and (side == "right" and -1 or 1) * room() or 0
 	local all = math.min(#list, #bar.buttons) + (keeps and 1 or 0)
 	local n = 0
 	for i, b in ipairs(bar.buttons) do
@@ -1708,7 +1793,7 @@ end
 -- (with nothing else to do it waits at the spell). While you eat only a drink, while you drink only a food: for anything
 -- else you would stand up.
 local function pickNext(look)
-	local function unsure(need) return need.guess and not need.plain end -- (your health is hidden: no buff food on a guess)
+	local function unsure(need) return need.guess and (need.alone or not need.plain) end -- (hidden, it may be full: no buff food on a guess, and nothing to sit down for)
 	if look.eating then
 		for _, need in ipairs(db.keyItems and look.mine or {}) do
 			local done = look.eats
@@ -1741,6 +1826,12 @@ end
 
 local function say(s)
 	if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(T(s), 1, 0.82, 0) else Core.Print(s) end
+end
+
+-- Is there a food or a water that only the game knows the need of?
+local function mayEat(look)
+	for _, need in ipairs(look and look.mine or {}) do if need.guess and need.alone then return true end end
+	return false
 end
 
 -- Why nothing shows, in words; nil: nothing is missing
@@ -1927,10 +2018,15 @@ end
 function Buttons.castNoted(name)
 	if not mine then return end
 	if inFight then passed[name] = true end
-	if shown and name == Core.spellName(shown.b.spell) then
-		shown.castAt = GetTime()
-		shown.till = shown.castAt + shown.b.cooldown
-		showShown()
+	if shown then
+		local now, own, any = GetTime(), name == Core.spellName(shown.b.spell), false
+		if own then shown.castAt, shown.till = now, now + shown.b.cooldown end
+		for i, ids in ipairs(shown.b.show) do
+			if own and i <= 2 or shownNames(i)[name] then
+				shown.sent[i], shown.ends[i], any = now, now + ids.lasts, true
+			end
+		end
+		if any then showShown() end
 	end
 	if locked() then dim() end
 end
@@ -2093,12 +2189,13 @@ function Buttons.build(settings)
 	nextButton:SetScript("PostClick", function(self)
 		if not self.need and not locked() then
 			say(Buttons.last and Buttons.last.eating and L("Yiyip içiyorsun: bitince basabilirsin", "You are eating or drinking: press it after")
-				or Buttons.reason() or L("Eksik buff yok", "No buff is missing"))
+				or Buttons.reason() or mayEat(Buttons.last) and L("Eksik buff yok. Canın ya da manan azsa düğmesine tıkla", "No buff is missing. Low health or mana? Click its button")
+				or L("Eksik buff yok", "No buff is missing"))
 		end
 		Buttons.queue()
 	end)
 
-	local watch, waited, checked = CreateFrame("Frame"), 0, 0
+	local watch, waited = CreateFrame("Frame"), 0
 	for _, e in ipairs({ "MODIFIER_STATE_CHANGED", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN" }) do pcall(watch.RegisterEvent, watch, e) end
 	watch:SetScript("OnEvent", function(_, event)
 		if event == "MODIFIER_STATE_CHANGED" then return Buttons.updateCovers() end
@@ -2108,13 +2205,6 @@ function Buttons.build(settings)
 	-- once a second: who is within reach and what is about to end change without an event; in a fight only the time left
 	-- and whether you have the mana
 	watch:SetScript("OnUpdate", function(_, elapsed)
-		if shown and shown.cooling then -- (a cooldown ends without an event)
-			checked = checked + (elapsed or 0)
-			if checked >= 0.2 then
-				checked = 0
-				showShown()
-			end
-		end
 		waited = waited + (elapsed or 0)
 		if waited < 1 then return end
 		waited = 0
