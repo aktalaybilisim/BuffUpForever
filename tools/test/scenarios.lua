@@ -198,6 +198,24 @@ do
 	clean("fight")
 end
 
+print("-- Ice Barrier gone: the key casts it before any other buff; only a drink for no mana comes first")
+do
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426, 604) })
+	ns.db.track.dampen = true
+	give("player", 7302)
+	give("player", 10157)
+	changed("player")
+	is(mine(), "Ice Barrier>player | Dampen Magic>player", "Dampen Magic and Ice Barrier missing: Ice Barrier in front")
+	click(BuffUpForeverNext)
+	wait(0.5)
+	expect(onUnit("player", "Ice Barrier") and not onUnit("player", "Dampen Magic"), "the key casts Ice Barrier first, not Dampen Magic")
+	click(BuffUpForeverNext)
+	wait(0.5)
+	expect(onUnit("player", "Dampen Magic"), "then Dampen Magic")
+	is(mine(), "", "nothing missing")
+	clean("barrier first")
+end
+
 print("-- a /reload in a fight")
 do
 	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426), before = function(g) g.combat = true end })
@@ -1639,12 +1657,16 @@ do
 	ns.db.keyItems = true
 	ns.Buttons.setLayout("mine", "next")
 	wait(1)
-	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "on the screen")
-	for _ = 1, 2 do
+	is(mine(), "Ice Barrier>player | Arcane Intellect>player | Ice Armor>player | Conjure Mana Citrine>player | item:10309 | item:901", "on the screen, Ice Barrier first")
+	local n0 = #G.casts
+	for _ = 1, 3 do
 		click(BuffUpForeverNext)
 		wait(2)
 	end
-	is(mine(), "Ice Barrier>player | Conjure Mana Citrine>player | item:10309 | item:901", "Ice Barrier is the big one")
+	is(table.concat(G.casts, " | ", n0 + 1), "Ice Barrier>player | Arcane Intellect>player | Ice Armor>player", "the key: Ice Barrier, then the buffs")
+	is(mine(), "Conjure Mana Citrine>player | item:10309 | item:901", "all on: the gem next")
+	take("player", "Ice Barrier")
+	changed("player")
 	cools("Ice Barrier", 30)
 	ns.Buttons.queue()
 	wait(1)
@@ -1747,11 +1769,11 @@ do
 	G.broke = true
 	changed("player")
 	wait(1.5)
-	expect(BuffUpForeverMine1.need.key == "intellect" and BuffUpForeverMine1.box._w == 52 and BuffUpForeverMine1._alpha == 0.45, "the buff stays the big one, faded")
+	expect(BuffUpForeverMine1.need.key == "barrier" and BuffUpForeverMine1.box._w == 52 and BuffUpForeverMine1._alpha == 0.45, "Ice Barrier stays the big one, faded")
 	expect(key.need and key.need.item == 901 and key.need.with == 1645, "the key: the food and the water with it")
 	ns.db.keyItems = false
 	wait(1.5)
-	expect(key.need and key.need.key == "intellect", "the key uses no items: it waits at the spell")
+	expect(key.need and key.need.key == "barrier", "the key uses no items: it waits at the spell")
 	clean("no mana, the key")
 
 	-- nothing to drink; a friend's buff
@@ -3407,7 +3429,7 @@ do
 	expect(one.name:IsShown() and one.name._text == "Arcane Intellect" and one.state._text == "eksik" and one._w == 190 and one.box._w == 26,
 		"a row: the icon, the name and what is wrong")
 	expect(two._pt[4] == 2 and two._pt[5] == -(2 + 26 + 3) and BuffUpForeverBar._w == 4 + 190 and BuffUpForeverBar._h == 4 + 3 * 29 - 3, "row under row")
-	expect(one.name._color[3] == 0 and two.name._color[3] == 1 and one.key._text == "", "the one the key casts next has a gold name")
+	expect(three.name._color[3] == 0 and one.name._color[3] == 1 and one.key._text == "", "the one the key casts next (Ice Barrier) has a gold name")
 	expect(BuffUpForeverBar._pt[1] == "CENTER" and BuffUpForeverBar._pt[4] < 0, "beside the character")
 	click(two)
 	give("player", 10157)
@@ -3428,24 +3450,28 @@ do
 	-- the next one first
 	take("player", "Arcane Intellect")
 	take("player", "Ice Armor")
+	take("player", "Ice Barrier") -- (if the list's key cast it)
 	changed("player")
 	B.setLayout("mine", "next")
 	wait(1)
-	is(mine(), "Arcane Intellect>player | Ice Armor>player | Ice Barrier>player", "next first: what the key casts is the big one")
+	is(mine(), "Ice Barrier>player | Arcane Intellect>player | Ice Armor>player", "next first: what the key casts is the big one")
 	expect(one.box._w == 52 and one._w == 52 and two.box._w == 22 and three.box._w == 22 and one.key._text == "S-F", "one big, the rest small")
-	expect(one.name:IsShown() and one.name._text == "Arcane Intellect" and not two.name:IsShown() and not one.state:IsShown(), "its name beside it")
+	expect(one.name:IsShown() and one.name._text == "Ice Barrier" and not two.name:IsShown() and not one.state:IsShown(), "its name beside it")
 	expect(two._pt[4] + three._pt[4] + 22 == 190 and two._pt[5] == -(2 + 52 + 5) and three._pt[4] == two._pt[4] + 26, "the small ones under it, in the middle")
 	local w, x = BuffUpForeverBar._w, BuffUpForeverBar._pt[4]
 	click(BuffUpForeverNext)
 	wait(1)
-	expect(mine() == "Ice Armor>player | Ice Barrier>player" and one.name._text == "Ice Armor" and one.box._w == 52, "cast: the next one is big")
+	expect(mine() == "Arcane Intellect>player | Ice Armor>player" and one.name._text == "Arcane Intellect" and one.box._w == 52, "cast: the next one is big")
 	expect(BuffUpForeverBar._w == w and BuffUpForeverBar._pt[4] == x, "the big one stays where it is")
+	click(BuffUpForeverNext)
+	wait(1)
 	onUnit("player", "Arcane Intellect").exp = G.clock + 200
 	changed("player")
 	wait(1)
-	is(mine(), "Ice Armor>player | Arcane Intellect>player | Ice Barrier>player", "a missing one before one about to end, as the key goes")
+	is(mine(), "Ice Armor>player | Arcane Intellect>player", "a missing one before one about to end, as the key goes")
 	expect(two.count._text == "3m" and not two.time._cd, "minutes on a small icon")
 	take("player", "Arcane Intellect")
+	take("player", "Ice Barrier")
 	changed("player")
 	wait(1)
 	fight(true)
@@ -4221,6 +4247,410 @@ for _, client in ipairs({ "forever", "classic" }) do
 	clean("no Ice Block")
 end
 
+for _, client in ipairs({ "forever", "classic" }) do
+	print("-- the trinkets you wear: each on a bar of its own, always there (" .. client .. ")")
+	local ns, G = newGame({ client = client, class = "MAGE", known = plus(MAGE, 11958), bags = { { 13446, 9 } }, before = function(g)
+		g.equipped[13], g.equipped[14] = 18820, 11122
+		g.bindings["R"] = "CLICK BuffUpForeverRescue:LeftButton"
+	end })
+	wait(0.5)
+	local bar, bar2, one = BuffUpForeverTrinketBar1, BuffUpForeverTrinketBar2, BuffUpForeverTrinketButton1
+	local function glows(b) return b.glow:IsShown() and (not b.glow.moves or b.glow.ProcStartAnim:IsPlaying() or b.glow.ProcLoop:IsPlaying()) end
+	local function there()
+		local out = {}
+		for i = 1, 2 do
+			local b = _G["BuffUpForeverTrinketButton" .. i]
+			if b and b:IsVisible() and b._alpha ~= 0 then out[#out + 1] = b.need.item .. (glows(b) and "*" or "") .. (b.icon._grey and "~" or "") end
+		end
+		return table.concat(out, " | ")
+	end
+	local function keys(times)
+		local n = #G.casts
+		for _ = 1, times do click(BuffUpForeverRescue) end
+		return castsFrom(n)
+	end
+	expect((one.glow.moves == true) == (client == "forever"), "the game's glow, where it has one")
+	is(there(), "18820", "no fight, full health: the one with a Use: is there, not the carrot")
+	expect(not BuffUpForeverRescueBar:IsShown() and one:GetParent() == bar and not bar2:IsShown(), "apart from the rescue buttons")
+	local n = #G.casts
+	expect(mouse(one), "it takes the click")
+	is(castsFrom(n), "item:18820", "and is used, nothing else")
+	is(there(), "18820*", "it glows at once")
+	expect((not one.glow.moves or one.glow.ProcStartAnim:IsPlaying()) and one.cd._cd ~= nil, "with the burst, and its cooldown on it")
+	wait(1)
+	expect(not one.glow.moves or one.glow.ProcLoop:IsPlaying(), "then the loop")
+	wait(13)
+	is(there(), "18820*", "for the 15 seconds its text says")
+	wait(1.5)
+	is(there(), "18820~", "over: grey for the rest of its cooldown, and still there")
+	expect(not (one.glow.moves and one.glow.ProcLoop:IsPlaying()) and (one._alpha or 1) == 1, "nothing plays on, and it is not faint")
+	wait(106)
+	is(there(), "18820", "ready again")
+
+	-- in a fight
+	fight(true)
+	wait(0.5)
+	is(there(), "18820", "a fight, full health: there")
+	is(seen("health"), "", "the rescue buttons are not")
+	n = #G.casts
+	expect(mouse(one), "it takes the click with full health")
+	is(castsFrom(n), "item:18820", "and is used")
+	is(there(), "18820*", "and glows in the fight too")
+	hurt("player", 0.1)
+	is(seen("health"), "item:13446 9", "your health low: the potion, no trinket among the rescue buttons")
+	expect(BuffUpForeverRescueButton1.key._text == "R" and (one.key._text or "") == "", "the key's name on the potion")
+	is(keys(2), "item:13446 | Ice Block>player", "the key leaves the trinket alone")
+	fight(false)
+	wait(1)
+
+	-- on the key too
+	local function again()
+		fight(false)
+		wait(1)
+		G.itemCD = {}
+		ns.Rescue.touch()
+		fight(true)
+		hurt("player", 0.1)
+	end
+	ns.db.trinketKey = true
+	again()
+	is(keys(3), "item:13446 | item:18820 | Ice Block>player", "chosen for the key: after the potion, before Ice Block")
+	expect(there():find("18820*", 1, true), "pressed with the key it glows as well")
+	fight(false)
+	wait(1)
+	G.itemCD[13446] = 0
+	fight(true)
+	is(keys(2), "item:13446 | Ice Block>player", "still on cooldown as the fight starts: no press for nothing")
+	-- hidden, it stays on the key
+	fight(false)
+	wait(130)
+	ns.db.trinketWhen = "never"
+	again()
+	is(there(), "", "hidden: no button")
+	is(keys(3), "item:13446 | item:18820 | Ice Block>player", "the key uses it all the same")
+	fight(false)
+	wait(1)
+	G.itemCD = {}
+	local worn, bag = GetInventoryItemCooldown, C_Container.GetItemCooldown
+	GetInventoryItemCooldown, C_Container.GetItemCooldown = function() end, function() end
+	fight(true)
+	expect(not keys(3):find("18820", 1, true), "with its cooldown hidden by the game: it knows of its own that it was used")
+	GetInventoryItemCooldown, C_Container.GetItemCooldown = worn, bag
+	ns.db.trinketWhen = "always"
+	fight(false)
+	wait(1)
+	G.itemCD = {}
+	wait(130)
+
+	-- another one put on, both with a Use:
+	G.equipped[14] = 19024
+	fire("PLAYER_EQUIPMENT_CHANGED", 14, true)
+	is(there(), "18820 | 19024", "another one put on: both, at once")
+	expect(BuffUpForeverTrinketButton2:GetParent() == bar2 and bar2:IsShown() and one:GetParent() == bar, "each on its own bar")
+	local arts = { one.art._tex, BuffUpForeverTrinketButton2.art._tex }
+	expect(one.art:IsShown() and arts[1] and arts[2] and arts[1] ~= arts[2], "each in a frame of the game's, not the same one")
+	n = #G.casts
+	click(BuffUpForeverTrinketButton2)
+	is(castsFrom(n), "item:19024", "each uses its own")
+	is(there(), "18820 | 19024*", "and only that one glows")
+
+	-- its buff tells better than its text, where the game shows it
+	give("player", 23506, { left = 20, dur = 20 })
+	fire("UNIT_AURA", "player", {})
+	wait(2)
+	is(there(), "18820 | 19024*", "its buff is on you")
+	take("player", "Aura of Protection")
+	fire("UNIT_AURA", "player", {})
+	wait(0.5)
+	is(there(), "18820 | 19024~", "the shield broke: no glow any more")
+
+	-- taken off
+	G.equipped[13] = nil
+	fire("PLAYER_EQUIPMENT_CHANGED", 13, false)
+	is(there(), "19024~", "one taken off: the other alone")
+	n = #G.casts
+	G.itemCD = {}
+	click(one)
+	is(castsFrom(n), "", "its button uses nothing")
+	expect(not bar:IsShown() and bar2:IsShown(), "the other one stays in its place")
+	G.equipped[14] = nil
+	fire("PLAYER_EQUIPMENT_CHANGED", 14, false)
+	expect(there() == "" and not bar:IsShown() and not bar2:IsShown(), "none on: no bar")
+	G.equipped[13] = 18820
+	fire("PLAYER_EQUIPMENT_CHANGED", 13, true)
+	wait(20)
+
+	-- when to show, and off
+	ns.db.trinketWhen = "combat"
+	ns.Buttons.layout()
+	is(there(), "", "in a fight only: not now")
+	G.itemCD = {}
+	fight(true)
+	is(there(), "18820", "in one")
+	fight(false)
+	wait(1)
+	is(there(), "", "and gone after it")
+	-- each has its own choice
+	G.equipped[14] = 19024
+	fire("PLAYER_EQUIPMENT_CHANGED", 14, true)
+	is(there(), "19024", "the other one is there all the time")
+	ns.db.trinketWhen, ns.db.trinket2When = "always", "never"
+	ns.Buttons.layout()
+	is(there(), "18820", "the lower one hidden, the upper one not")
+	fight(true)
+	is(there(), "18820", "in a fight too")
+	fight(false)
+	wait(1)
+	expect(table.concat(ns.Core.reportLines(), "\n"):find("Trinket: Talisman of Ephemeral Power (13), Arena Grand Master (14, ", 1, true), "in the report")
+	G.equipped[14] = nil
+	fire("PLAYER_EQUIPMENT_CHANGED", 14, false)
+	ns.db.rescue = false
+	ns.Rescue.touch()
+	ns.Buttons.layout()
+	is(there(), "18820", "the rescue buttons turned off: it stays")
+	ns.db.trinketWhen = "never"
+	ns.Buttons.layout()
+	is(there(), "", "hidden: none")
+	click(one)
+	fight(true)
+	is(there(), "", "in a fight neither")
+	fight(false)
+	clean("trinkets")
+end
+
+print("-- a trinket on a client without the game's glow; one whose text says no time; one the game does not know yet")
+do
+	local ns, G = newGame({ class = "MAGE", known = MAGE, before = function(g)
+		g.equipped[13] = 18820
+		ITEMS[18820].was, ITEMS[18820].tip = ITEMS[18820].tip, "Use: Does something."
+		local info = C_Texture.GetAtlasInfo
+		C_Texture.GetAtlasInfo = function(name) if not name:find("Proc") then return info(name) end end
+	end })
+	wait(0.5)
+	local b = BuffUpForeverTrinketButton1
+	expect(b.glow and not b.glow.moves and not b.glow:IsShown(), "the bright edge in its place")
+	click(b)
+	expect(b.glow:IsShown(), "used: it shows")
+	wait(2)
+	expect(b.glow:IsShown(), "for a moment")
+	wait(1.5)
+	expect(not b.glow:IsShown(), "and goes")
+	ITEMS[18820].tip = ITEMS[18820].was
+	local info, late = ns.Core.itemInfo, true
+	ns.Core.itemInfo = function(id) if id == 19024 and late then return nil end return info(id) end
+	G.equipped[14] = 19024
+	fire("PLAYER_EQUIPMENT_CHANGED", 14, true)
+	expect(not BuffUpForeverTrinketButton2, "not known yet: not there")
+	late = false
+	wait(2.5)
+	expect(BuffUpForeverTrinketButton2 and BuffUpForeverTrinketButton2:IsVisible(), "asked again: there")
+	ns.Core.itemInfo = info
+	clean("a trinket's glow")
+end
+
+for _, client in ipairs({ "forever", "classic" }) do
+	print("-- a trinket's frame, and what its tooltip says (" .. client .. ")")
+	local ns, G = newGame({ client = client, class = "MAGE", known = MAGE, before = function(g)
+		g.equipped[13], g.equipped[14] = 21685, 18820
+		UnitFactionGroup = function() return "Horde", "Horde" end
+	end })
+	wait(0.5)
+	local a, b, bar = BuffUpForeverTrinketButton1, BuffUpForeverTrinketButton2, BuffUpForeverTrinketBar1
+	local byFile, n = {}, 0
+	for _, f in ipairs(ns.TRINKET_FRAMES) do
+		expect(not byFile[f.file], "each frame once: " .. f.key)
+		byFile[f.file], n = f, n + 1
+	end
+	is(n, 25, "the 25 of the game")
+	is(#ns.Trinkets.frames(), client == "forever" and 25 or 18, "those this client has")
+	-- the tooltip: its name and its Use:, not the whole item, which the game would compare with what you wear
+	local whole = false
+	GameTooltip.SetInventoryItem = function() whole = true end
+	GameTooltip.SetItemByID, GameTooltip.SetHyperlink = GameTooltip.SetInventoryItem, GameTooltip.SetInventoryItem
+	is(tip(a), "Theka's Last Breath\nUse: Transform all enemies within 10 yds into scarabs, slowing movement speed by 45% for 10 sec. Qiraji and Silithid targets are stunned for 5 sec. (7 Min Cooldown)\nSag tik: göster / gizle",
+		"its name and what a click does")
+	fight(true)
+	expect(not tip(a):find("Sag tik", 1, true), "in a fight there is no menu to speak of")
+	fight(false)
+	wait(1)
+	expect(not whole, "no item in the tooltip: nothing to compare")
+	-- random: one of this client's, never the other faction's, two different ones
+	local seenArt = {}
+	for _ = 1, 200 do
+		local before = b.art._tex
+		ns.Trinkets.setFrame("trinket", "random")
+		if b.art._tex ~= before and a.art._tex ~= before then error("the other one's changed too") end
+		ns.Trinkets.setFrame("trinket2", "random")
+		local x, y = byFile[a.art._tex], byFile[b.art._tex]
+		if not (x and y) or x == y or x.camp == "Alliance" or y.camp == "Alliance" or client == "classic" and (x.new or y.new) then error("a wrong frame") end
+		seenArt[x.key], seenArt[y.key] = true, true
+	end
+	local kinds = 0
+	for _ in pairs(seenArt) do kinds = kinds + 1 end
+	expect(kinds > 10, "random ones: " .. kinds)
+	expect(not a.frame:IsShown() and not a.bg:IsShown() and a.art:IsShown(), "in place of the skin's")
+	local was = a.art._tex
+	ns.Buttons.layout()
+	fight(true)
+	fight(false)
+	wait(1)
+	is(a.art._tex, was, "it stays the same until the next login")
+	ns.db.skin = "cooldown"
+	ns.Buttons.layout()
+	expect(not a.frame:IsShown() and a.art._tex == was, "another skin for your buffs' buttons: they keep theirs")
+	ns.db.skin = "game"
+	click(a)
+	wait(11)
+	expect(a.icon._grey and a.art._grey and not b.art._grey, "on cooldown the frame is grey too")
+	-- one you choose
+	for _ = 1, 60 do
+		ns.Trinkets.setFrame("trinket", "random")
+		ns.Trinkets.setFrame("trinket2", "soulcage")
+		if a.art._tex == 1589183 then error("the one you chose for the other trinket") end
+	end
+	expect(b.art._tex == 1589183, "the one you choose, on that trinket alone")
+	ns.Trinkets.setFrame("trinket", "soulcage")
+	expect(a.art._tex == 1589183 and b.art._tex == 1589183, "or on both")
+	local w = bar:GetWidth()
+	ns.Trinkets.setFrame("trinket", "none")
+	expect(not a.art:IsShown() and a.bg:IsShown() and b.art:IsShown() and BuffUpForeverTrinketBar2:GetWidth() == w, "none: as your buffs' buttons, the other one as it was")
+	is(bar:GetWidth(), 2 * 2 + 36, "with no more room than one takes")
+	ns.Trinkets.setFrame("trinket", "nonsense")
+	expect(a.art:IsShown(), "one this client does not have: a random one")
+	clean("a trinket's frame")
+end
+
+for _, client in ipairs({ "forever", "classic" }) do
+	print("-- a right click on a trinket: its menu (" .. client .. ")")
+	local ns, G = newGame({ client = client, class = "MAGE", known = MAGE, before = function(g) g.equipped[13], g.equipped[14] = 18820, 19024 end })
+	wait(0.5)
+	local a, b = BuffUpForeverTrinketButton1, BuffUpForeverTrinketButton2
+	local open
+	MenuResponse = { CloseAll = 4 }
+	MenuUtil = { CreateContextMenu = function(owner, fill)
+		open = { owner = owner, rows = {} }
+		local function add(kind) return function(_, text, x, y, data) open.rows[#open.rows + 1] = { kind = kind, text = text, x = x, y = y, data = data } end end
+		fill(owner, { CreateTitle = add("title"), CreateRadio = add("radio"), CreateDivider = add("line"), CreateButton = add("button") })
+	end }
+	local function row(text) for _, r in ipairs(open.rows) do if r.text == text then return r end end end
+	local function pick(text) local r = row(text) return r.y(r.data) end
+	local n = #G.casts
+	click(b, "RightButton")
+	is(castsFrom(n), "", "it is not used")
+	expect(open and open.owner == b, "the game's menu opens, once for the press and the release")
+	local texts = {}
+	for _, r in ipairs(open.rows) do texts[#texts + 1] = r.text or "-" end
+	is(table.concat(texts, ", "), "Arena Grand Master, Her zaman göster, Savasta göster, Gizle, -, Buff Up Forever ayarlari", "what it offers")
+	local r = row("Her zaman göster")
+	expect(r.x(r.data) and not row("Gizle").x("never"), "the one chosen now is marked")
+	is(pick("Savasta göster"), 4, "a choice closes it")
+	wait(0.5)
+	expect(ns.db.trinket2When == "combat" and ns.db.trinketWhen == "always" and a:IsVisible() and not b:IsVisible(), "in a fight only: that one goes, the other one stays")
+	n = #G.casts
+	fight(true)
+	expect(b:IsVisible() and a:IsVisible(), "both in the fight")
+	open = nil
+	click(b, "RightButton")
+	expect(open == nil and castsFrom(n) == "", "no menu in a fight, and nothing used")
+	fight(false)
+	wait(1)
+	click(a, "RightButton")
+	pick("Gizle")
+	wait(0.5)
+	expect(not a:IsVisible() and chatHas("Trinket gizlendi (geri: /bu > Acil)"), "hidden, and it says how to get it back")
+	-- the settings, and a client without that menu
+	ns.db.trinketWhen = "always"
+	ns.Buttons.layout()
+	click(a, "RightButton")
+	row("Buff Up Forever ayarlari").x()
+	expect(ns.Window.frame:IsShown() and ns.Window.frame.pages[6]:IsVisible(), "the settings: the Rescue tab")
+	ns.Window.toggle(1)
+	click(a, "RightButton")
+	row("Buff Up Forever ayarlari").x()
+	expect(ns.Window.frame.pages[6]:IsVisible(), "from another tab too")
+	ns.Window.toggle(6)
+	MenuUtil = nil
+	click(a, "RightButton")
+	expect(ns.Window.frame:IsShown() and ns.Window.frame.pages[6]:IsVisible(), "without the game's menu: the Rescue tab")
+	MenuResponse = nil
+	clean("a trinket's menu")
+end
+
+print("-- the trinkets' own boxes in Edit Mode")
+do
+	local ns, G = newGame({ class = "MAGE", known = MAGE, before = function(g) g.equipped[13], g.equipped[14] = 18820, 19024 end })
+	local bar, bar2, lem = BuffUpForeverTrinketBar1, BuffUpForeverTrinketBar2, ns.LibEditMode
+	G.geometry, G.snap = true, false
+	G.layouts.activeLayout = 1
+	EventRegistry:TriggerEvent("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts())
+	wait(1.1)
+	local function box(f) local b = ns.Snap.box(f) return math.floor((b.l + b.r) / 2 + 0.5) .. " " .. math.floor(b.b + 0.5) end
+	local function saved() return ns.db.places.layouts and ns.db.places.layouts[lem:GetActiveLayoutName()] or ns.db.places end
+	-- (its first place: beside yours, level with it)
+	local mine, half = ns.Snap.box(BuffUpForeverBar), (36 + 5) * 7 / 2
+	local b, b2 = ns.Snap.box(bar), ns.Snap.box(bar2)
+	expect(b.l > (mine.l + mine.r) / 2 + half and b2.r < UIParent:GetWidth() and b.b < mine.t and b.t > mine.b, "at first beside a row of seven of your buffs")
+	local i1, i2 = ns.Snap.box(BuffUpForeverTrinketButton1), ns.Snap.box(BuffUpForeverTrinketButton2)
+	expect(math.abs(b2.b - b.b) < 0.5 and i2.l - i1.r > 100, "side by side, room for a frame between them")
+	EditModeManagerFrame:Show()
+	expect(bar.lem and lem.frameSelections[bar] and bar:IsShown() and bar2.lem and lem.frameSelections[bar2] and bar2:IsShown(), "a box for each")
+	expect(not mouse(BuffUpForeverTrinketButton1), "a click there uses none")
+	local names = {}
+	for _, x in ipairs(lem.frameSettings[bar]) do names[#names + 1] = x.name end
+	is(table.concat(names, ", "), "Ne zaman görünsün, Çerçeve, Boyut", "with its own settings")
+	local when = {}
+	for _, x in ipairs(lem.frameSettings[bar2][1].values) do when[#when + 1] = x.text end
+	is(table.concat(when, ", "), "Her zaman göster, Savasta göster, Gizle", "when: these three")
+	local still, sel = box(bar2), lem.frameSelections[bar]
+	bar:SetMovable(true)
+	sel._OnDragStart(sel)
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", 300, 600)
+	sel._OnDragStop(sel)
+	is(box(bar), "300 600", "put elsewhere")
+	is(box(bar2), still, "the other one stays")
+	expect(saved().trinket and not saved().trinket2 and not saved().rescue and not saved().mine, "saved for it alone")
+	sel = lem.frameSelections[bar2]
+	bar2:SetMovable(true)
+	sel._OnDragStart(sel)
+	bar2:ClearAllPoints()
+	bar2:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", 900, 200)
+	sel._OnDragStop(sel)
+	expect(box(bar2) == "900 200" and box(bar) == "300 600" and saved().trinket2, "and goes where you put it")
+	ns.Buttons.setShare("trinket", 1.5)
+	expect(ns.db.trinketSize and not ns.db.trinket2Size and ns.db.scale == 1 and not ns.db.rescueSize and bar:GetScale() > bar2:GetScale(), "its own size")
+	lem.frameSettings[bar][2].set(nil, "gears")
+	expect(ns.db.trinketFrame == "gears" and ns.db.trinket2Frame == "random" and BuffUpForeverTrinketButton1.art._tex == 774879, "its own frame")
+	lem.frameSettings[bar][1].set(nil, "never")
+	ns.Buttons.layout()
+	expect(ns.db.trinketWhen == "never" and ns.db.trinket2When == "always" and bar:IsShown(), "hidden: Edit Mode shows it all the same")
+	expect(BuffUpForeverTrinketButton1._alpha == 0.4 and (BuffUpForeverTrinketButton2._alpha or 1) == 1, "faint")
+	EditModeManagerFrame:Hide()
+	wait(1)
+	expect(not bar:IsShown() and bar2:IsShown(), "and gone with Edit Mode, the other one not")
+	EditModeManagerFrame:Show()
+	lem.frameSettings[bar][1].set(nil, "combat")
+	ns.Buttons.layout()
+	expect(BuffUpForeverTrinketButton1._alpha == 1 and bar:IsShown(), "in a fight only: not faint")
+	G.equipped[13], G.equipped[14] = nil, nil
+	fire("PLAYER_EQUIPMENT_CHANGED", 13, false)
+	expect(bar:IsShown() and bar.ghost:IsShown(), "none on: an empty slot, to be moved")
+	EditModeManagerFrame:Hide()
+	wait(1)
+	expect(not bar:IsShown() and not bar.ghost:IsShown(), "gone with Edit Mode")
+	clean("the trinkets' box")
+end
+
+print("-- the rescue key's name: on the first button that key uses")
+do
+	local ns, G = newGame({ class = "PALADIN", known = { 633, 19750, 635 }, before = function(g) g.bindings["R"] = "CLICK BuffUpForeverRescue:LeftButton" end })
+	fight(true)
+	hurt("player", 0.1)
+	is(seen("health"), "Lay on Hands | Flash of Light", "no potion: Lay on Hands is the first")
+	expect(BuffUpForeverRescueButton1.key._text == "" and BuffUpForeverRescueButton2.key._text == "R", "which the key never casts: its name is on Flash of Light")
+	clean("the key's name")
+end
+
 print("-- which Healthstone: by what its text says (WoW Forever's numbers)")
 do
 	local ns, G = newGame({ class = "ROGUE", bags = { { 19012, 1 }, { 9421, 1 } }, before = function()
@@ -4962,9 +5392,24 @@ for _, class in ipairs({ "PRIEST", "MAGE", "WARRIOR" }) do
 	expect(page:IsVisible() and page.rescue:GetChecked(), class .. ": the tab")
 	click(page.rescueAt)
 	expect(ns.db.rescueAt == 25 and page.rescueAt._text == "%25 altinda", "the mark steps")
+	local t1, t2 = page.trinkets[1], page.trinkets[2]
+	is(t1._text .. " | " .. t2._text, "Trinket 1: her zaman | Trinket 2: her zaman", "the trinkets: each its own line")
+	click(t1)
+	expect(ns.db.trinketWhen == "combat" and ns.db.trinket2When == "always" and t1._text == "Trinket 1: savasta", "a click: in a fight only, that one alone")
+	click(t1)
+	expect(ns.db.trinketWhen == "never" and t1._text == "Trinket 1: gizli", "hidden")
+	click(t1)
+	expect(ns.db.trinketWhen == "always", "and round again")
+	G.equipped[13], G.equipped[14] = 18820, 11122
+	fire("PLAYER_EQUIPMENT_CHANGED", 13, true)
+	expect(t1.art._tex == "item18820" and not t1.art._grey and t2.art._tex == "item11122" and t2.art._grey, "with the icons of those you wear, grey: it has no Use:")
+	expect(tip(t1):find("Trinket 1: Talisman of Ephemeral Power\n", 1, true) and tip(t2):find("Trinket 2: Carrot on a Stick (", 1, true), "and their names")
+	page.trinketKey._checked = true
+	page.trinketKey._OnClick(page.trinketKey)
+	expect(ns.db.trinketKey == true, "on the health key too")
 	page.rescue._checked = false
 	page.rescue._OnClick(page.rescue)
-	expect(ns.db.rescue == false and page.rescueAt._off, "off: its mark greyed out")
+	expect(ns.db.rescue == false and page.rescueAt._off and not t1._off, "off: its mark greyed out, the trinkets are apart")
 	expect((page.mana ~= nil) == (class == "MAGE") and (page.heal ~= nil) == (class == "PRIEST"), "only what the class has")
 	if class == "PRIEST" then
 		is(page.heals[1].label._text, "Flash Heal (en hizli)", "the heals you know")

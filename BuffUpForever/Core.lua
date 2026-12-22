@@ -247,14 +247,19 @@ function Core.itemSpell(id)
 	return ask((C_Item and C_Item.GetItemSpell) or GetItemSpell, id)
 end
 
-function Core.itemCooldown(id)
+-- worn: the slot you wear it in
+function Core.itemCooldown(id, worn)
+	if worn then
+		local s, d = ask(GetInventoryItemCooldown, "player", worn)
+		if s then return s, d end
+	end
 	local s, d = ask((C_Container and C_Container.GetItemCooldown) or (C_Item and C_Item.GetItemCooldown) or GetItemCooldown, id)
 	return s, d
 end
 
--- The text of an item's tooltip, lower case; nil while the game has not loaded it.
+-- The lines of an item's tooltip; nil while the game has not loaded it.
 local scanTip
-function Core.itemText(id)
+local function itemLines(id)
 	local out = {}
 	if C_TooltipInfo and C_TooltipInfo.GetItemByID then
 		local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
@@ -280,7 +285,12 @@ function Core.itemText(id)
 		ask(C_Item and C_Item.RequestLoadItemDataByID, id)
 		return nil
 	end
-	return Parser.plain(table.concat(out, "\n")):lower()
+	return out
+end
+-- All of them, lower case
+function Core.itemText(id)
+	local lines = itemLines(id)
+	return lines and Parser.plain(table.concat(lines, "\n")):lower()
 end
 
 local fedName -- (asked for once: Who has what compares it with every buff of the whole raid)
@@ -307,6 +317,14 @@ end
 -- whole nothing is kept. Fourth: it is not known yet.
 local USE_WORD = (type(ITEM_SPELL_TRIGGER_ONUSE) == "string" and ITEM_SPELL_TRIGGER_ONUSE or "Use:"):lower()
 Core.USE_WORD = USE_WORD
+-- What an item's Use: does, as its tooltip says it
+function Core.useText(id)
+	local out = {}
+	for _, l in ipairs(itemLines(id) or {}) do
+		if Parser.plain(l):lower():find(USE_WORD, 1, true) == 1 then out[#out + 1] = l end
+	end
+	return table.concat(out, "\n")
+end
 local kinds, tries = {}, {}
 function Core.itemKind(id)
 	local k = kinds[id]

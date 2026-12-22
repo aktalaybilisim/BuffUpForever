@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.2.2. Her şey oyunun içinde çalışır.
+Sürüm 0.2.3. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -35,8 +35,8 @@ Sürüm 0.2.2. Her şey oyunun içinde çalışır.
 
 <p align="center"><img src="media/shot_one_key.png" alt="Genel sekmesinde tuş; sıradaki buff'ın düğmesinde de yazar"></p>
 
-- **Her basışta sıradaki eksik buff'ı atar**: önce seninkiler, sonra grubunda menzilde olanlar, sonra bitmek üzere
-  olanlar, sonra (mage isen) Ice Barrier. Taşların, iksir, scroll ve silah yağın bütün buff'lardan sonra, yemek ve su en
+- **Her basışta sıradaki eksik buff'ı atar**: önce seninkiler (mage isen en başta Ice Barrier), sonra grubunda menzilde
+  olanlar, sonra bitmek üzere olanlar. Taşların, iksir, scroll ve silah yağın bütün buff'lardan sonra, yemek ve su en
   son gelir. Tuş, sırada atacağı düğmenin üstünde yazar.
 - Fare tekerleği de olur; makroda `/click BuffUpForeverNext`. (Savaşta tuş kullan: orada düğme kendi makrosunu çalıştırır,
   oyun ise bir makronun ötekine basmasına izin vermez.)
@@ -49,6 +49,12 @@ Sürüm 0.2.2. Her şey oyunun içinde çalışır.
 - **Canın %20'nin altındayken**: çantandaki en iyi Healthstone ve healing potion, yanlarında sınıfının kendi heal'i çıkar.
   Birine tıkla ya da hepsi için tek tuş kullan: her basışta bir eşya, yanında heal'in. Ice Block'u olan mage'de hazır
   potion ya da Healthstone kalmayınca o çıkar; tuş onu eşyalardan sonraki basışta atar.
+- **Trinket'lerin**: takılı olup kullanılabilen her birinin kendi düğmesi olur, hep ya da yalnız savaşta görünür. Tek tıklamayla
+  kullanılır, etkisi sürdükçe çevresi parlar. Her birinin çevresinde oyunun ekstra düğme çerçevelerinden biri durur, her
+  girişte başka biri. İkisi birbirinden ayrıdır: her birini Alt basılıyken sürükle ya da yerini, boyutunu ve hep aynı kalacak
+  çerçevesini (ya da hiçbirini) oyunun Düzen Modu'nda seç. Sağ tıklayınca menüsü açılır: her zaman göster, savaşta
+  göster ya da gizle (gizlediğin Acil sekmesinden geri gelir). Acil can tuşu onlara dokunmaz; o sekmede işaretlersen onları
+  potion'dan sonraki basışlarda kullanır.
 - **Mage'in manası %10'un altındayken**: çantandaki en iyi mana taşı. Manan bitince ya da taş kalmayınca Evocation da
   çıkar. Tuşu taşı kullanır, Evocation'ı ancak taş kullanılınca atar: manan doluyken oyun taşı kullandırmaz, ikisi de
   boşa gitmez. Taşın yoksa ikinci basışta gelir. İstersen Evocation'ı tuştan çıkarabilir ya da her ikinci basışa

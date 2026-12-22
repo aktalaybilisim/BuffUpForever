@@ -126,6 +126,10 @@ spell("Rebirth", { 20484, 20739 }, {})
 spell("Campfire Tales", { 1229513 }, { dur = HOUR, points = { 25 } })
 spell("Hearty Campfire", { 1230124 }, { dur = HOUR, points = { 56 } })
 
+-- (two trinkets)
+spell("Ephemeral Power", { 23271 }, {})
+spell("Aura of Protection", { 23506 }, {})
+spell("Colossal Smash", { 26167 }, {})
 local ITEMS = {
 	[17020] = { name = "Arcane Powder" }, [17028] = { name = "Holy Candle" }, [17029] = { name = "Sacred Candle" },
 	[21177] = { name = "Symbol of Kings" }, [6265] = { name = "Soul Shard" }, [17057] = { name = "Shiny Fish Scales" },
@@ -167,6 +171,10 @@ local ITEMS = {
 	[13446] = { name = "Major Healing Potion", spell = 17534, tip = "Use: Restores 1050 to 1750 health." },
 	[1710] = { name = "Greater Healing Potion", spell = 2024, level = 21, tip = "Use: Restores 455 to 585 health." },
 	[19013] = { name = "Major Healthstone", spell = 23475, tip = "Use: Instantly restores 1440 life." },
+	[18820] = { name = "Talisman of Ephemeral Power", spell = 23271, loc = "INVTYPE_TRINKET", tip = "Use: Increases damage and healing done by magical spells and effects by up to 175 for 15 sec." },
+	[19024] = { name = "Arena Grand Master", spell = 23506, loc = "INVTYPE_TRINKET", tip = "Use: Absorbs 750 to 1250 damage. Lasts 20 sec." },
+	[21685] = { name = "Theka's Last Breath", spell = 26167, loc = "INVTYPE_TRINKET", tip = "Equip: Restores 6 Mana per 5 sec.\nUse: Transform all enemies within 10 yds into scarabs, slowing movement speed by 45% for 10 sec. Qiraji and Silithid targets are stunned for 5 sec. (7 Min Cooldown)\nRequires Level 42" },
+	[11122] = { name = "Carrot on a Stick", loc = "INVTYPE_TRINKET", tip = "Equip: Increases mount speed by 3%." },
 	[8008] = { name = "Mana Ruby", spell = 10058, tip = "Use: Restores 1000 to 1200 mana." },
 	[5513] = { name = "Mana Jade" }, [8007] = { name = "Mana Citrine" }, [5510] = { name = "Greater Healthstone" },
 	[19010] = { name = "Greater Healthstone" }, [9421] = { name = "Major Healthstone" }, [16895] = { name = "Greater Soulstone" },
@@ -625,8 +633,8 @@ local function slowly(id, slot)
 	return true
 end
 
-function useItem(id, slot, guid)
-	local it
+function useItem(id, slot, guid, worn)
+	local it = worn and { n = 1 } or nil
 	for _, e in ipairs(G.bags) do if e.id == id and e.n > 0 then it = e end end
 	if not it then return refuse("Item not found") end
 	local s = SP[ITEMS[id].spell]
@@ -636,6 +644,7 @@ function useItem(id, slot, guid)
 		if (text:find("restores .- health") or text:find("restores .- life")) and (G.units.player.hp or 1) >= 1 then return refuse("You are already at full health.") end
 		if text:find("restores .- mana") and pool and pool[1] >= pool[2] then return refuse("You are already at full mana.") end
 	end
+	if worn then G.itemCD[id] = G.clock + 120 end
 	if s.heal then for other, i in pairs(ITEMS) do if i.spell and SP[i.spell].name == s.name then G.itemCD[other] = G.clock + 120 end end end
 	if G.slow and s.imbue ~= nil and not guid then return slowly(id, slot) end
 	G.casts[#G.casts + 1] = "item:" .. id .. (slot and (">" .. slot) or "")
@@ -712,7 +721,7 @@ local function runMacro(text)
 			if on then break end
 		end
 		what = what or rest
-		local item = verb == "use" and what:match("^item:(%d+)$")
+		local item, worn = verb == "use" and what:match("^item:(%d+)$"), verb == "use" and tonumber(what) -- (/use 13: what you wear there)
 		local seq = verb == "castsequence" and what:match("^reset=combat (.+)$")
 		local spell = verb == "cast" and what
 		if on == false and (item or seq or spell or verb == "stopmacro") then
@@ -725,6 +734,8 @@ local function runMacro(text)
 			click(b)
 		elseif item then
 			useItem(tonumber(item))
+		elseif worn then
+			if ITEMS[G.equipped[worn]] and ITEMS[G.equipped[worn]].spell then useItem(G.equipped[worn], nil, nil, true) end
 		elseif seq then
 			local steps = {}
 			for name in (seq .. ", "):gmatch("(.-), ") do steps[#steps + 1] = name end
@@ -870,6 +881,19 @@ local function newGame(o)
 					if body then restricted(self, body, "_") end
 				end
 			end
+		end
+		if template == "ActionButtonSpellAlertTemplate" then -- the game's glow around a button: a burst, then a loop
+			if G.combat then error("a glow made in a fight") end
+			local function anim(ends)
+				local a = {}
+				function a:Play() self.plays = true if ends then G.timers[#G.timers + 1] = { at = G.clock + 0.7, fn = function() if self.plays then self.plays = false ends() end end } end end
+				function a:Stop() self.plays = false end
+				function a:IsPlaying() return self.plays == true end
+				return a
+			end
+			f._shown = false
+			f.ProcLoop = anim()
+			f.ProcStartAnim = anim(function() f.ProcLoop:Play() end)
 		end
 		if name then _G[name] = f end
 		if type(template) == "string" and template:find("^EditModeSystemSelection") then -- Edit Mode's box over a frame
@@ -1060,7 +1084,11 @@ local function newGame(o)
 				for _, e in ipairs(G.enchants[slot + 1] or {}) do out[#out + 1] = { hasEnchant = true, enchantType = e.type, timeLeft = e.left * 1000, charges = 0 } end
 				return out
 			end }
-		C_TooltipInfo = { GetItemByID = function(id) return { lines = { { leftText = ITEMS[id].name }, { leftText = rawTip(id) } } } end }
+		C_TooltipInfo = { GetItemByID = function(id)
+			local lines = { { leftText = ITEMS[id].name } }
+			for l in (rawTip(id) .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = { leftText = l } end
+			return { lines = lines }
+		end }
 		C_Texture = { GetAtlasInfo = function(n) if n:find("^UI%-HUD%-ActionBar") or n:find("^UI%-HUD%-CoolDownManager") then return { width = 46 } end end }
 	else
 		GetSpellInfo = function(v) local id = info(v) if id then return SP[id].name, nil, SP[id].icon or ("i" .. id), 0, 0, 0, id end end
@@ -1075,13 +1103,18 @@ local function newGame(o)
 			return a ~= nil, a and a.left * 1000, 0, 1, b ~= nil, b and b.left * 1000, 0, 1
 		end
 		C_TooltipInfo = nil
-		for i = 1, 3 do _G["BuffUpForeverScanTipTextLeft" .. i] = newFrame() end
+		for i = 1, 6 do _G["BuffUpForeverScanTipTextLeft" .. i] = newFrame() end
+		local said = 2
 		M.SetItemByID = function(self, id)
 			if self._name ~= "BuffUpForeverScanTip" then return end
 			_G.BuffUpForeverScanTipTextLeft1:SetText(ITEMS[id].name)
-			_G.BuffUpForeverScanTipTextLeft2:SetText(rawTip(id))
+			said = 1
+			for l in (rawTip(id) .. "\n"):gmatch("(.-)\n") do
+				said = said + 1
+				_G["BuffUpForeverScanTipTextLeft" .. said]:SetText(l)
+			end
 		end
-		M.NumLines = function() return 2 end
+		M.NumLines = function() return said end
 		G.unknownEvents.WEAPON_ENCHANT_CHANGED, G.unknownEvents.ADDON_RESTRICTION_STATE_CHANGED = true, true
 	end
 	GetItemInfoInstant = function(id)
@@ -1089,6 +1122,7 @@ local function newGame(o)
 		if it then return id, "", "", it.loc or "", 0, it.sub and 2 or 0, it.sub or 0 end
 	end
 	GetInventoryItemID = function(_, slot) return G.equipped[slot] end
+	GetInventoryItemCooldown = function(_, slot) return C_Container.GetItemCooldown(G.equipped[slot]) end
 	GetCursorInfo = function() if G.cursor then return "item", G.cursor end end
 	ClearCursor = function() G.cursor = nil end
 

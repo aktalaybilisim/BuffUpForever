@@ -1173,8 +1173,8 @@ local function keyButton(page, x, y, w, command, title, ...)
 	local barrier = false -- a class with a buff for a fight (a mage): only its players read about it
 	for _, c in ipairs(Core.classBuffs(true)) do barrier = barrier or c.combat end
 	tooltip(b, L("Sıradaki eksik buff'ı at", "Cast the next missing buff"),
-		L("Her basışta sıradaki: önce sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar" .. (barrier and ", sonra Ice Barrier" or "") .. ". İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın." .. (barrier and " Savaşta bir basış Ice Barrier'ı dener, sonraki savaş başında eksik olan buff'larından birini; her birini bir kez atar." or ""),
-			"Each press casts the next one: first yours, then those of your group within reach, then the ones about to end" .. (barrier and ", then Ice Barrier" or "") .. ". Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up." .. (barrier and " In a fight one press tries Ice Barrier, the next one a buff of yours that was missing as the fight began; each of those once." or "")),
+		L("Her basışta sıradaki: " .. (barrier and "önce Ice Barrier (yalnız manan bitmişse su ondan önce gelir), sonra" or "önce") .. " sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar. İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın." .. (barrier and " Savaşta bir basış Ice Barrier'ı dener, sonraki savaş başında eksik olan buff'larından birini; her birini bir kez atar." or ""),
+			"Each press casts the next one: first " .. (barrier and "Ice Barrier (only a drink when your mana is gone comes before it), then " or "") .. "yours, then those of your group within reach, then the ones about to end. Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up." .. (barrier and " In a fight one press tries Ice Barrier, the next one a buff of yours that was missing as the fight began; each of those once." or "")),
 		L("Tıkla, sonra bir tuşa bas (Shift, Ctrl, Alt ya da fare tekerleği ile de olur).", "Click it, then press a key (Shift, Ctrl, Alt and the mouse wheel work too)."),
 		L("Sağ tık: tuşu sil · Esc: vazgeç", "Right click: clear the key · Esc: cancel"))
 	controls[#controls + 1] = b
@@ -1251,8 +1251,8 @@ local function buildRescue(page)
 				" With no potion or Healthstone ready, Ice Block shows (if you have the talent).") or ""))
 	page.rescueAt = mark(-19, "rescueAt", function() return db.rescue end, L("Can bunun altına inince çıkar", "Shows when your health is under this"), change)
 	page.rescueKey = keyButton(page, 420, -19, 140, ns.RESCUE_COMMAND, L("Acil can tuşu", "The key for your health"),
-		L("Her basış: sıradaki hazır eşya (Healthstone, sonra potion) ve sınıfının heal'i. Yalnız savaşta çalışır.",
-			"Each press: the next item that is ready (Healthstone, then potion) and your class's heal. It works in a fight only.")
+		L("Her basış: sıradaki hazır eşya (Healthstone, sonra potion, aşağıda seçersen trinket'lerin) ve sınıfının heal'i. Yalnız savaşta çalışır.",
+			"Each press: the next item that is ready (Healthstone, then potion, then your trinkets if you choose so below) and your class's heal. It works in a fight only.")
 			.. (Rescue.isMage() and L(" Mage'de eşyalardan sonraki basış Ice Block atar.", " A mage's press after the items casts Ice Block.") or "")
 			.. (Core.playerClass() == "PALADIN" and L(" Lay on Hands tuşa dahil değil, yalnız düğmesinden atılır.", " Lay on Hands is not on the key, only on its button.") or ""),
 		L(KEY_HELP[1], KEY_HELP[2]))
@@ -1262,7 +1262,35 @@ local function buildRescue(page)
 			"While your health is not low a press spends no potion and no spell, and a click where the buttons are goes to the game world. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings, or your mark above 35%, they always work. With Alt held they work at any health. With no friendly target or focus the heal buttons do the same: a heal for you then shows under 35% at the soonest."))
 		.label:SetWidth(PAGE_W - 40)
 
-	local y = -84
+	page.trinkets = {}
+	for i, bar in ipairs(ns.TRINKET_BARS) do
+		local x, key = 4 + (i - 1) * 206, bar .. "When"
+		local icon = page:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(20, 20)
+		icon:SetPoint("TOPLEFT", page, "TOPLEFT", x, -70)
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		local b = cycle(page, x + 23, -69, 178, ns.TRINKET_WHEN, function() return db[key] end, function(v) db[key] = v end, function(v)
+			return "Trinket " .. i .. ": " .. (v == "never" and L("gizli", "hidden") or v == "combat" and L("savaşta", "in a fight") or L("her zaman", "always"))
+		end, function()
+			local name, _, usable = ns.Trinkets.worn(i)
+			return "Trinket " .. i .. ": " .. (name and name .. (usable and "" or L(" (kullanılmaz, düğmesi yok)", " (no use, so no button)")) or L("takılı değil", "none worn"))
+		end, i == 1 and L("Karakter penceresindeki üstteki trinket'in.", "The upper trinket of your character window.") or L("Karakter penceresindeki alttaki trinket'in.", "The lower trinket of your character window."),
+			L("Kullanılabiliyorsa kendi düğmesi olur: tıklayınca kullanılır, etkisi sürdükçe çevresi parlar. Sağ tık: göster ya da gizle. Alt basılıyken sürükle, ya da oyunun Düzen Modu'nda yerini, boyutunu ve çerçevesini seç. İkisinin ayarları ayrıdır.",
+				"If it can be used it has a button of its own: a click uses it, and it glows for as long as what it does lasts. Right click: show or hide it. Drag it with Alt held, or choose its place, its size and its frame in the game's Edit Mode. Each of the two has its own."), change)
+		local set = b.refresh
+		function b.refresh()
+			set()
+			local _, art, usable = ns.Trinkets.worn(i)
+			icon:SetTexture(art)
+			icon:SetDesaturated(not usable)
+		end
+		page.trinkets[i], b.art = b, icon
+	end
+	page.trinketKey = settingCheck(page, 414, -68, "trinketKey", L("Can tuşunda da", "On the health key too"),
+		L("Acil can tuşu trinket'lerini de kullanır: Healthstone ve potion'dan sonraki basışlarda, gizlediklerini de. Savaş başlarken bekleme süresi dolmamış olanı o savaşta atlar.",
+			"The key for your health uses your trinkets too, a hidden one as well: with the presses after the Healthstone and the potion. One still on cooldown as a fight starts is left out in that fight."))
+
+	local y = -110
 	if Rescue.isMage() then
 		heading(page, 4, y, L("Manan azalınca (savaşta)", "Your mana low (in a fight)"))
 		page.mana = settingCheck(page, 0, y - 16, "manaRescue", L("Mana taşı ve Evocation", "Mana gem and Evocation"),

@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.2.2. Everything runs inside the game.
+Version 0.2.3. Everything runs inside the game.
 
 ## Features
 
@@ -37,9 +37,9 @@ Version 0.2.2. Everything runs inside the game.
 
 <p align="center"><img src="media/shot_one_key.png" alt="The key on the General tab, written on the button it casts next"></p>
 
-- **Each press casts the next missing buff**: first yours, then those of your group within reach, then the ones about to
-  end, then a mage's Ice Barrier. Your stones, elixirs, scrolls and oils come after all buffs, food and water last. The
-  key is written on the button it casts next.
+- **Each press casts the next missing buff**: first yours (a mage's Ice Barrier before the rest), then those of your group
+  within reach, then the ones about to end. Your stones, elixirs, scrolls and oils come after all buffs, food and water
+  last. The key is written on the button it casts next.
 - A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro. (In a fight use a key: there the button runs a
   macro of its own, and the game lets no macro press another one.)
 - In a fight a mage's presses go in turn: one tries Ice Barrier, the next one casts a buff of yours that was missing as the
@@ -52,6 +52,11 @@ Version 0.2.2. Everything runs inside the game.
 - **Your health under 20%**: the best Healthstone and healing potion in your bags show, and your class's own heal beside
   them. Click one, or use one key for all: an item with each press, and your heal with it. A mage with Ice Block sees that
   once no potion or Healthstone is ready; the key casts it with the press after the items.
+- **Your trinkets**: each one you wear that can be used has a button of its own on the screen, always or in a fight only. One
+  click uses it, and it glows for as long as its effect lasts. Around each is one of the frames of the game's extra button,
+  another one with each login. The two are apart: drag each with Alt held, or choose its place, its size, and one frame for
+  good or none in the game's Edit Mode. Right click one for its menu: always shown, shown in a fight, or hidden (the Rescue
+  tab brings it back). The key for your health leaves them alone, unless you tick on that tab that it uses them after the potion.
 - **A mage's mana under 10%**: the best mana gem in your bags. With the mana gone, or no gem left, Evocation shows too.
   Their key uses the gem, and casts Evocation only once that went off: with full mana the game refuses the gem, so
   neither is wasted. With no gem it takes a second press. You can also keep Evocation off the key, or have it with every

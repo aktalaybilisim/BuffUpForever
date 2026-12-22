@@ -3,6 +3,7 @@ local ADDON, ns = ...
 -- The rescue buttons, in a fight. With your health low: the best Healthstone and healing potion of your bags and your class's
 -- own heal (a mage's Ice Block only once none of those is ready). A mage's mana low: the best mana gem; gone: Evocation. A healer's heals for the target, else the focus, else you,
 -- with a lower rank when there is too little mana for the highest.
+-- Apart from those, on the screen at all times: the trinkets you wear that have a Use: (ns.Trinkets, below).
 --
 -- In a fight no button may come or go, and WoW Forever hides from addons how much health and mana anyone has. So all of them
 -- are there from the start of the fight, unseen, and the game itself makes one visible: it turns the hidden health into how
@@ -15,8 +16,8 @@ local ADDON, ns = ...
 --
 -- None gets in another's way: each has a place of its own, the items are not on the global cooldown, no macro stops a cast
 -- (/stopcasting), and nothing here for mana, nor the one key, breaks off Evocation.
-local Rescue = {}
-ns.Rescue = Rescue
+local Rescue, Trinkets = {}, {}
+ns.Rescue, ns.Trinkets = Rescue, Trinkets
 
 local Core, Parser, T, L, secret = ns.Core, ns.Parser, ns.T, ns.L, ns.secret
 local ask = Core.ask
@@ -115,12 +116,36 @@ local function bestGem()
 end
 
 -- Is an item on cooldown? Where the game hides it, your own use of one tells. (A Healthstone and a mana gem share theirs, all
--- potions another.)
-local used = {} -- potion, stone = when its cooldown ends
-local function cooling(id, potion)
-	local start, dur = Core.itemCooldown(id)
+-- potions another; a trinket, worn in that slot, has its own.)
+local used = {} -- potion, stone, 13, 14 = when its cooldown ends
+local function cooling(id, potion, worn)
+	local start, dur = Core.itemCooldown(id, worn)
 	if type(start) == "number" and type(dur) == "number" then return start > 0 and dur > 2 and start + dur > GetTime() + 0.5 end
-	return (used[potion and "potion" or "stone"] or 0) > GetTime()
+	return (used[worn or potion and "potion" or "stone"] or 0) > GetTime()
+end
+
+-- The trinkets you wear that have a Use:, each what a button does. By their slot: nobody can change them in a fight.
+local asked = {} -- [item ID] = how often the game was asked for it
+local function trinketIn(slot)
+	local id = ask(GetInventoryItemID, "player", slot)
+	if id and not Core.itemInfo(id) then -- (not known yet: asked again)
+		asked[id] = (asked[id] or 0) + 1
+		ask(C_Item and C_Item.RequestLoadItemDataByID, id)
+		if asked[id] <= 10 then
+			C_Timer.After(2, function()
+				Rescue.touch()
+				ns.Buttons.queue()
+				ns.Window.refresh()
+			end)
+		end
+	elseif id and Core.itemSpell(id) then
+		return { key = "trinket", item = id, worn = slot, macro = "/use " .. slot }
+	end
+end
+local function trinkets()
+	local out = {}
+	for _, slot in ipairs(ns.TRINKET_SLOTS) do out[#out + 1] = trinketIn(slot) end
+	return out
 end
 
 -- Is one of these items in your bags and off cooldown?
@@ -223,6 +248,10 @@ local function plan()
 			end
 		end
 		for i, need in ipairs(items) do items[i], drinks[i] = need.macro, need end
+		-- your trinkets, if you chose so; not one that is still on cooldown (a press for nothing)
+		for _, need in ipairs(db.trinketKey and trinkets() or {}) do
+			if not cooling(need.item, false, need.worn) then items[#items + 1] = need.macro end
+		end
 		local bear
 		for _, h in ipairs(ns.SELF_HEALS[Core.playerClass()] or {}) do
 			local top = Core.knowsSpell(h.ranks[1]) and Core.topIndex(h.ranks)
@@ -230,7 +259,7 @@ local function plan()
 			if name and h.form then
 				bear = { spell = h.ranks[top], form = h.form, cast = "[form:" .. h.form .. "] " .. name .. "; " }
 			elseif name and h.also then
-				local need = add("health", { key = "also", spell = h.ranks[top], at = "health", after = h.last and drinks, macro = "/cast [@player] " .. name })
+				local need = add("health", { key = "also", spell = h.ranks[top], at = "health", after = h.last and drinks, apart = h.alone, macro = "/cast [@player] " .. name })
 				if h.last then -- (a press of its own, after the items')
 					table.insert(items, ready(drinks) and #items + 1 or 1, need.macro)
 				elseif not h.alone then
@@ -464,14 +493,16 @@ local function put()
 	local bar, cols, lines, taken = Rescue.bar, 0, 1, {}
 	for _, row in ipairs({ "health", "mana", "heal" }) do
 		rows[row] = {}
+		local first -- the first button of what the row's key uses: it has the key's name (apart: the key leaves it out)
 		for i, need in ipairs(now[row]) do
+			if not first and not need.apart then first = i end
 			local rank = need.rank or 1
 			if rank == 1 then cols = cols + 1 end
 			lines = math.max(lines, rank)
 			local c = cellOf(need.col and NAMES.heal .. need.col .. (rank > 1 and "R" .. rank or "") or NAMES[row] .. i, bar)
 			taken[c], rows[row][i] = true, c
 			c.need, c.b.need, c.col, c.line = need, need, cols, rank
-			local command = need.col and rank == 1 and ns.healCommand(need.col) or row ~= "heal" and i == 1 and (row == "mana" and ns.MANA_COMMAND or ns.RESCUE_COMMAND)
+			local command = need.col and rank == 1 and ns.healCommand(need.col) or row ~= "heal" and i == first and (row == "mana" and ns.MANA_COMMAND or ns.RESCUE_COMMAND)
 			set(c.b, need.macro, need.shift and not holds(command, "SHIFT") and need.shift, need.ctrl and not holds(command, "CTRL") and need.ctrl)
 			if row == "health" then watched(c.b) end
 			if row == "mana" then twice(c.b, need.key == "evocation") end
@@ -637,6 +668,7 @@ end
 -- Everything again, when something changed. Out of a fight.
 function Rescue.layout()
 	if not Rescue.bar or locked() then return end
+	Trinkets.layout()
 	local state = (kit.editing() and "edit" or "") .. (kit.fighting() and "fight" or "")
 	if not dirty and drawn == state then return end
 	dirty, drawn = false, state
@@ -650,6 +682,221 @@ function Rescue.layout()
 	if Rescue.isMage() then kit.setPresses(keyButton("BuffUpForeverMana"), live and now.manaKey or {}) end
 	put()
 	update()
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The trinkets you wear that have a Use:, each on a bar of its own (Trinkets.bars: the upper one's, the lower one's): on the
+-- screen at all times, in a fight only, or hidden. One click uses it at any time, and then it glows for as long as what it
+-- does lasts.
+
+local MOST, SHORT = 60, 3 -- seconds it glows: never longer; where nothing tells how long it lasts
+local ROOM_W, ROOM_H = 164, 84 -- the room one takes with a frame of the game's around it
+local lit = {}  -- [slot] = { name = its buff, at = used, till =, seen = its buff was seen }
+local picks = { trinket = {}, trinket2 = {} } -- [item ID] = its random frame on that bar, until the next login
+local busy      -- does one of them glow or cool down?
+
+-- The frames this client has
+function Trinkets.frames()
+	local out = {}
+	for _, f in ipairs(ns.TRINKET_FRAMES) do if not f.new or Core.isForever() then out[#out + 1] = f end end
+	return out
+end
+function Trinkets.setFrame(key, frame) -- key: its bar's
+	db[key .. "Frame"], picks[key] = frame, {}
+	ns.Buttons.layout()
+end
+-- Which one goes around each: [its bar's key] = the file; nil: none. A random one is never the other one's.
+local function framesOf()
+	local out, taken = {}, {}
+	for _, bar in ipairs(Trinkets.bars) do
+		for _, f in ipairs(Trinkets.frames()) do
+			if f.key == db[bar.barKey .. "Frame"] then out[bar.barKey], taken[f.file] = f.file, true end
+		end
+	end
+	for _, bar in ipairs(Trinkets.bars) do
+		local key, id = bar.barKey, bar.worn and bar.worn.item or 0
+		if not out[key] and db[key .. "Frame"] ~= "none" then
+			local mine, free = picks[key], {}
+			for _, f in ipairs(Trinkets.frames()) do
+				if not taken[f.file] and (not f.camp or f.camp == ask(UnitFactionGroup, "player")) then free[#free + 1] = f.file end
+			end
+			if not mine[id] or taken[mine[id]] then mine[id] = free[math.random(#free)] end
+			out[key], taken[mine[id]] = mine[id], true
+		end
+	end
+	return out
+end
+-- What is in the upper (1) or the lower slot (2), for the window: its name, its icon, can it be used?
+function Trinkets.worn(i)
+	local need = trinketIn(ns.TRINKET_SLOTS[i])
+	local id = need and need.item or ask(GetInventoryItemID, "player", ns.TRINKET_SLOTS[i])
+	local name, icon
+	if id then name, icon = Core.itemInfo(id), select(4, Core.itemInfo(id)) end
+	return name, icon or select(2, ask(GetInventorySlotInfo, "TRINKET" .. (i - 1) .. "SLOT")) or "Interface\\Icons\\INV_Misc_QuestionMark", need ~= nil
+end
+
+-- Does it glow? Until its text says it is over, or the game, where that lets us see your buffs.
+local function glows(need)
+	local l, now = lit[need.worn], GetTime()
+	if not l then return false end
+	if now > l.at + 0.5 and not Core.hidden() then
+		local e = Core.find(Core.group()[1], { [l.name] = true }, false, true)
+		if e then
+			l.seen = true
+			l.till = math.min(l.at + MOST, now + (Core.leftOf(e) or MOST))
+		elseif l.seen then
+			l.till = now
+		end
+	end
+	if now >= l.till then lit[need.worn] = nil end
+	return now < l.till
+end
+
+function Trinkets.update()
+	busy = false
+	for _, bar in ipairs(Trinkets.bars or {}) do
+		local b = bar.buttons[1]
+		if b and b.need then
+			local on, cool = glows(b.need), cooling(b.need.item, false, b.need.worn)
+			busy = busy or on or cool
+			b.icon:SetDesaturated(cool and not on)
+			if b.art then b.art:SetDesaturated(cool and not on) end -- (in color: ready)
+			kit.cooldown(b)
+			kit.glow(b, on)
+		end
+	end
+end
+local function safely(fn)
+	local ok, err = pcall(fn)
+	if not ok then Core.report("Trinkets", err) end
+end
+
+-- You used something (its spell): one of them?
+function Trinkets.noted(id)
+	for _, bar in ipairs(Trinkets.bars or {}) do
+		local need = bar.worn -- (a hidden one too: the key for your health may have used it)
+		local name, spell = nil, nil
+		if need then name, spell = Core.itemSpell(need.item) end
+		if spell and spell == id then
+			local now = GetTime()
+			used[need.worn] = now + 120
+			lit[need.worn] = { name = name, at = now, till = now + math.min(MOST, Parser.useLasts(Core.itemText(need.item)) or SHORT) }
+			busy = true
+		end
+	end
+	if busy then safely(Trinkets.update) end
+end
+
+-- What a click does, no more: not the whole item, which the game sets beside the ones you wear
+local function tip(b)
+	if not b.need then return end
+	local id = b.need.item
+	local name, _, quality = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+	local c = (ITEM_QUALITY_COLORS or {})[quality or 1] or { r = 1, g = 1, b = 1 }
+	local use = Core.useText(id)
+	GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(name or "?", c.r, c.g, c.b)
+	if use ~= "" then GameTooltip:AddLine(use, 0, 1, 0, true) end
+	if not kit.fighting() then GameTooltip:AddLine(ns.T(L("Sağ tık: göster / gizle", "Right click: show / hide")), 0.62, 0.62, 0.62) end
+	GameTooltip:Show()
+end
+
+-- When a trinket's button shows, in the words of a menu
+function Trinkets.whenName(when)
+	return ns.T(when == "never" and L("Gizle", "Hide") or when == "combat" and L("Savaşta göster", "Show in a fight") or L("Her zaman göster", "Always show"))
+end
+
+-- A right click on one, out of a fight: the game's own menu. It never uses the trinket.
+local function menu(b, mouse, down)
+	if mouse ~= "RightButton" or down or not b.need or locked() then return end
+	local key = b:GetParent().barKey .. "When"
+	local function settings()
+		local f = ns.Window.frame
+		if not (f and f:IsShown() and f.pages[6]:IsShown()) then ns.Window.toggle(6) end
+	end
+	GameTooltip:Hide()
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then return settings() end
+	MenuUtil.CreateContextMenu(b, function(_, root)
+		root:CreateTitle(ns.T(Core.itemInfo(b.need.item) or "Trinket"))
+		for _, when in ipairs(ns.TRINKET_WHEN) do
+			root:CreateRadio(Trinkets.whenName(when), function(v) return db[key] == v end, function(v)
+				db[key] = v
+				if v == "never" then Core.Print(L("Trinket gizlendi (geri: /bu > Acil)", "Trinket hidden (back: /bu > Rescue)")) end
+				ns.Buttons.queue()
+				ns.Window.refresh()
+				return MenuResponse and MenuResponse.CloseAll
+			end, when)
+		end
+		root:CreateDivider()
+		root:CreateButton(ns.T(L("Buff Up Forever ayarları", "Buff Up Forever settings")), settings)
+	end)
+end
+
+local function trinketButton(i, bar)
+	local b = kit.button("BuffUpForeverTrinketButton" .. i, bar)
+	b:SetPoint("CENTER", bar, "CENTER")
+	b:SetScript("PreClick", passed)
+	b:HookScript("OnClick", menu)
+	b:SetScript("OnEnter", tip)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	kit.newGlow(b)
+	return b
+end
+
+-- Out of a fight
+local function layTrinkets()
+	local edit = kit.editing()
+	for i, bar in ipairs(Trinkets.bars) do bar.worn = trinketIn(ns.TRINKET_SLOTS[i]) end
+	local files = framesOf()
+	for i, bar in ipairs(Trinkets.bars) do
+		local when, file = db[bar.barKey .. "When"], files[bar.barKey]
+		local need = (edit or kit.showNow(when)) and bar.worn or nil
+		local faint = when == "never" and 0.4 or 1 -- (a hidden one, in Edit Mode: there it can be brought back)
+		local b = bar.buttons[1]
+		if need and not b then
+			b = trinketButton(i, bar)
+			bar.buttons[1] = b
+		end
+		bar:SetSize(kit.edge * 2 + (file and ROOM_W or kit.size), kit.edge * 2 + (file and ROOM_H or kit.size))
+		if b then
+			b.need = need
+			set(b, need and need.macro)
+			if need then
+				b:EnableMouse(kit.fighting() or not edit) -- (in Edit Mode a click on one would use it)
+				if b.SetPassThroughButtons then -- (the camera's; the right one opens the menu, out of a fight)
+					pcall(b.SetPassThroughButtons, b, "MiddleButton", "Button4", "Button5", kit.fighting() and "RightButton" or "MiddleButton")
+				end
+				kit.shape(b, "row")
+				kit.dress(b, kit.size, ns.Buttons.skinNow())
+				kit.ornate(b, file)
+				b.icon:SetTexture(select(4, Core.itemInfo(need.item)) or kit.question)
+				b:SetAlpha(faint)
+			else
+				kit.glow(b, false)
+			end
+			b:SetShown(need ~= nil)
+		end
+		-- in Edit Mode with none on you: the empty slot, to see where it comes
+		if edit and not need and not bar.ghost then
+			bar.ghost = ns.Buttons.sample(bar, kit.size, ns.Buttons.skinNow(), select(2, ask(GetInventorySlotInfo, "TRINKET" .. (i - 1) .. "SLOT")) or kit.question)
+			bar.ghost:SetPoint("CENTER", bar, "CENTER")
+		end
+		if bar.ghost then
+			kit.ornate(bar.ghost, file)
+			bar.ghost:SetAlpha(faint)
+			bar.ghost:SetShown(edit and not need)
+		end
+		if edit or need then
+			bar:Show()
+		else
+			kit.stopMove(bar)
+			bar:Hide()
+		end
+	end
+	Trinkets.update()
+end
+function Trinkets.layout()
+	if Trinkets.bars and not locked() then safely(layTrinkets) end
 end
 
 -- The last moment they may change
@@ -666,6 +913,8 @@ function Rescue.build(settings, tools)
 	rows.health, rows.mana, rows.heal = {}, {}, {}
 	Rescue.rows = rows
 	Rescue.bar = kit.bar("rescue", "BuffUpForeverRescueBar")
+	Trinkets.bars = {}
+	for i, key in ipairs(ns.TRINKET_BARS) do Trinkets.bars[i] = kit.bar(key, "BuffUpForeverTrinketBar" .. i) end
 	for _, name in ipairs({ "BuffUpForeverRescue", Rescue.isMage() and "BuffUpForeverMana" or nil }) do
 		keyButton(name):SetScript("PostClick", function(self)
 			if not locked() then
@@ -682,8 +931,15 @@ function Rescue.build(settings, tools)
 	local f, waited = CreateFrame("Frame"), 0
 	local handlers = {
 		SPELLS_CHANGED = Rescue.touch, BAG_UPDATE_DELAYED = Rescue.touch, PLAYER_LEVEL_UP = Rescue.touch, UPDATE_BINDINGS = Rescue.touch,
+		PLAYER_EQUIPMENT_CHANGED = function()
+			Rescue.touch()
+			Trinkets.layout()
+			ns.Window.refresh()
+		end,
+		BAG_UPDATE_COOLDOWN = function() safely(Trinkets.update) end, SPELL_UPDATE_COOLDOWN = function() safely(Trinkets.update) end,
 		UNIT_SPELLCAST_SUCCEEDED = function(unit, _, id)
 			if secret(unit) or secret(id) or unit ~= "player" then return end
+			Trinkets.noted(id)
 			if begun and (id == ns.EVOCATION or now and now.sequence and select(2, Core.itemSpell(now.sequence)) == id) then onward = true end
 			for _, row in pairs(rows) do
 				for _, c in ipairs(row) do
@@ -706,14 +962,21 @@ function Rescue.build(settings, tools)
 	f:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
 	f:SetScript("OnUpdate", function(_, elapsed)
 		waited = waited + (elapsed or 0)
-		if waited < 0.2 or not kit.fighting() then return end
+		if waited < 0.2 then return end
 		waited = 0
-		update()
+		if busy then safely(Trinkets.update) end
+		if kit.fighting() then update() end
 	end)
 end
 
 -- For /bu report
 function Rescue.reportLines(add)
+	local worn = {}
+	for _, bar in ipairs(Trinkets.bars or {}) do
+		local need = bar.worn
+		if need then worn[#worn + 1] = tostring(Core.itemInfo(need.item)) .. " (" .. need.worn .. (bar:IsShown() and ")" or L(", kapalı)", ", not shown)")) end
+	end
+	if worn[1] then add("Trinket: " .. table.concat(worn, ", ")) end
 	if not now then return end
 	local names = { health = L("Can", "Health"), mana = "Mana", heal = "Heal" }
 	for _, row in ipairs({ "health", "mana", "heal" }) do

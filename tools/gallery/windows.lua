@@ -125,13 +125,14 @@ spell("Greater Heal", { 2060, 10963, 10964, 10965, 25314 }, { heal = true })
 spell("Heal", { 2054, 2055, 6063, 6064 }, { heal = true })
 spell("Renew", { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 }, { heal = true })
 
-do -- the Rescue tab of a healer: three of the five heals chosen, each with a key
+do -- the Rescue tab of a healer: two trinkets worn, three of the five heals chosen, each with a key
 	local all = { unpack(KNOWN) }
 	for _, h in ipairs({ { 2061, 9472, 9473, 9474, 10915, 10916, 10917 }, { 2050, 2052, 2053 }, { 2054, 2055, 6063, 6064 }, { 2060, 10963, 10964, 10965, 25314 },
 		{ 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 } }) do
 		for _, id in ipairs(h) do all[#all + 1] = id end
 	end
-	local ns, G = newGame({ class = "PRIEST", known = all, bags = BAGS, saved = LANG })
+	local ns, G = newGame({ class = "PRIEST", known = all, bags = BAGS, saved = LANG,
+		before = function(g) g.equipped = { [13] = 18820, [14] = 19024, [16] = 100 } end })
 	ns.Rescue.pick("greater", true)
 	ns.Rescue.pick("renew", true)
 	G.bindings = { F1 = ns.RESCUE_COMMAND, F2 = ns.healCommand(1), F3 = ns.healCommand(2), F4 = ns.healCommand(3) }

@@ -47,12 +47,11 @@ Food, elixirs, scrolls and weapon oils work for all nine.
 
 Give it a key, or the mouse wheel. Each press casts the next thing that is missing, in an order that makes sense:
 
-1. Your own missing buffs
+1. Your own missing buffs (a mage's Ice Barrier before the rest)
 2. Your group's, for everyone within reach
 3. The ones about to end: yours, then theirs
-4. If you are a mage, Ice Barrier
-5. Your stones, such as a Healthstone or a mana gem
-6. Your elixirs, scrolls and oils, then food and water last of all (tick **The one key uses them too** on the **Items**
+4. Your stones, such as a Healthstone or a mana gem
+5. Your elixirs, scrolls and oils, then food and water last of all (tick **The one key uses them too** on the **Items**
    tab)
 
 So a scroll or your food never comes before a buff.
@@ -108,7 +107,10 @@ Nothing to see until you need it. Then it is right over your missing buffs, or w
   - Warlock: Death Coil
   - Warrior: Last Stand
   - Mage: Ice Block, once no potion or Healthstone is ready
-- **One key for all of them,** but Lay on Hands, which keeps to its button. Each press uses the next one. With your health full
+- **Your trinkets, always at hand:** each one you wear that can be used has a button of its own: always shown, in a fight only, or hidden.
+  One click uses it, and it glows for as long as its effect lasts. Each stands in one of the frames of the game's extra
+  button: a random one, or the one you choose. Put each where you like in the game's Edit Mode.
+- **One key for all of them,** but Lay on Hands, which keeps to its button, and your trinkets, unless you choose so. Each press uses the next one. With your health full
   it does nothing, so a press too many wastes no potion.
 - **Healers:** your fastest heal for a friendly target or focus under 50% health, or up to four heals you choose, each with a
   key of its own. Low on mana? The button of a lower rank you can still pay for shows next to it. With the key, Shift casts
@@ -287,12 +289,11 @@ Yemek, iksir, scroll ve silah yağı dokuz sınıfın hepsinde çalışır.
 
 Bir tuş ya da fare tekerleğini verin. Her basışta sıradaki eksik atılır:
 
-1. Kendi eksik buff'larınız
+1. Kendi eksik buff'larınız (mage iseniz en başta Ice Barrier)
 2. Grubunuzda menzilde olanlarınki
 3. Bitmek üzere olanlar: önce sizinkiler, sonra onlarınki
-4. Mage iseniz Ice Barrier
-5. Healthstone, mana taşı gibi taşlarınız
-6. İksir, scroll ve silah yağınız, en sonda da yemek ve su (**Eşyalar** sekmesinde **Tek tuş bunları da kullansın**
+4. Healthstone, mana taşı gibi taşlarınız
+5. İksir, scroll ve silah yağınız, en sonda da yemek ve su (**Eşyalar** sekmesinde **Tek tuş bunları da kullansın**
    kutusunu işaretleyin)
 
 Yani scroll ya da yemek hiçbir buff'ın önüne geçmez.
@@ -341,7 +342,10 @@ Gerekene kadar hiçbir şey görünmez. Gerekince eksik buff'larınızın hemen 
   - Warlock: Death Coil
   - Warrior: Last Stand
   - Mage: hazır potion ya da Healthstone kalmayınca Ice Block
-- **Hepsi için tek tuş.** Yalnız Lay on Hands tuşa dahil değildir, düğmesinden atılır. Her basış sıradakini kullanır.
+- **Trinket'leriniz hep elinizin altında:** takılı olup kullanılabilen her birinin kendi düğmesi olur: her zaman ya da yalnız savaşta görünür, isterseniz gizlenir.
+  Tek tıklamayla kullanılır, etkisi sürdükçe çevresi parlar. Her biri oyunun ekstra düğme çerçevelerinden birinin
+  içindedir: rastgele ya da sizin seçtiğiniz. Her birini oyunun Düzen Modu'nda istediğiniz yere koyun.
+- **Hepsi için tek tuş.** Lay on Hands tuşa dahil değildir, düğmesinden atılır. Trinket'ler de siz seçmedikçe öyledir. Her basış sıradakini kullanır.
   Canınız doluyken bir şey yapmaz, yani fazladan bir basış potion'ınızı harcamaz.
 - **Healer'lar:** canı %50'nin altına inen dost hedefinize ya da focus'unuza en hızlı heal'iniz ya da sizin seçtiğiniz en çok
   dört heal, her biri kendi tuşuyla. Mananız mı az? Yanında mananızın yettiği düşük rank'ın düğmesi çıkar. Tuşla birlikte

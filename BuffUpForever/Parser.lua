@@ -114,10 +114,11 @@ end
 -- What the one key casts. own: your needs in order, { left = seconds (nil: missing), combat =, item =, sit =, beside = (a
 -- water: after the food before it, also when that one is only about to end) }; group:
 -- the others', each with unit (who is next, nil: nobody within reach), and left when that one is only about to end.
--- The buffs first: yours, then the others', then the ones about to end, then yours for a fight (Ice Barrier: it lasts a
--- minute). What you may not want to use comes after them all: what a spell makes for your bags (make: a mana gem), then
--- your items (an elixir, a scroll, an oil), only when items is set. What you sit down for (food, a drink) last of all:
--- any cast after it would have you stand up. Your mana gone, it comes before everything (first): you drink, then the buffs.
+-- Yours for a fight first (Ice Barrier: gone, it comes back before any other buff), then the buffs: yours, then the
+-- others', then the ones about to end. What you may not want to use comes after them all: what a spell makes for your bags
+-- (make: a mana gem), then your items (an elixir, a scroll, an oil), only when items is set. What you sit down for (food, a
+-- drink) last of all: any cast after it would have you stand up. Your mana gone, it comes before everything, Ice Barrier too
+-- (first): you drink, then the rest.
 -- idle: nothing to cast, it is only missing (an Ankh).
 function Parser.nextNeed(own, group, items)
 	local function pick(list, test, sit)
@@ -127,11 +128,11 @@ function Parser.nextNeed(own, group, items)
 	end
 	local function buff(n) return not n.item and not n.combat and not n.make end
 	return pick(own, function(n) return n.first and true or false end, true)
+		or pick(own, function(n) return n.combat and true or false end)
 		or pick(own, function(n) return buff(n) and not n.left end)
 		or pick(group, function(n) return n.unit ~= nil and not n.left end)
 		or pick(own, buff)
 		or pick(group, function(n) return n.unit ~= nil end)
-		or pick(own, function(n) return n.combat and true or false end)
 		or pick(own, function(n) return n.make and true or false end)
 		or pick(own, function(n) return not n.left end)
 		or pick(own, function() return true end)
@@ -169,6 +170,22 @@ function Parser.meal(t)
 	if t:find("health per second", 1, true) or t:find("%% health") then return math.huge end
 	local n = t:match("restores (%d[%d,%.]*) health")
 	return n and tonumber((n:gsub("[,%.]", ""))) or nil
+end
+
+-- How many seconds what an item's Use: does lasts, by its text (lower case); nil: it does not say.
+local SPANS = { "for ([%d%.]+) (%a+)", "lasts ([%d%.]+) (%a+)", "over ([%d%.]+) (%a+)", "next ([%d%.]+) (%a+)" }
+function Parser.useLasts(t)
+	if type(t) ~= "string" then return nil end
+	t = t:sub(t:find("use:", 1, true) or 1):gsub("%b()", "") -- (not "(2 min cooldown)")
+	local most
+	for _, p in ipairs(SPANS) do
+		for n, unit in t:gmatch(p) do
+			local s = tonumber((n:gsub("%.$", "")))
+			s = s and (unit:find("^sec") and s or unit:find("^min") and s * 60)
+			if s and s > (most or 0) then most = s end
+		end
+	end
+	return most
 end
 
 -- What an item of your bags is for you, by its text (lower case): "weapon" (a poison, a stone, an oil), "food" (it

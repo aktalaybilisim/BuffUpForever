@@ -28,6 +28,16 @@ case(P.rankFor(INT, 5, nil), 5, "level not known: the highest")
 case(P.rankFor(INT, 5, -1), 5, "level not known (skull): the highest")
 case(P.rankFor(INT, nil, 60), nil, "you know none")
 
+-- how long what an item's Use: does lasts
+case(P.useLasts("use: increases damage and healing done by magical spells and effects by up to 175 for 15 sec. (1 min, 30 sec cooldown)"), 15, "for 15 sec, not its cooldown")
+case(P.useLasts("use: absorbs 750 to 1250 damage. lasts 20 sec."), 20, "lasts 20 sec")
+case(P.useLasts("use: heals 300 damage over 9 sec."), 9, "over 9 sec")
+case(P.useLasts("equip: restores 6 mana per 5 sec.\nuse: transform all enemies within 10 yds into scarabs, slowing movement speed by 45% for 10 sec. qiraji and silithid targets are stunned for 5 sec. (7 min cooldown)"), 10, "the longest of two (Theka's Last Breath)")
+case(P.useLasts("use: your next 5 spells within 20 sec cost less. the next 1.5 min you glow."), 90, "minutes")
+case(P.useLasts("equip: chance to do something for 10 sec.\nuse: gives 60 mana."), nil, "not its Equip:")
+case(P.useLasts("benutzen: erhöht den schaden 15 sek. lang."), nil, "another language: not known")
+case(P.useLasts(nil), nil, "no text")
+
 -- about to end
 case(P.soon(299, 3600, 5), true, "under 5 minutes of an hour")
 case(P.soon(301, 3600, 5), false, "over 5 minutes of an hour")
@@ -83,11 +93,11 @@ case(hangs(box(10, 20, 100, 40), ""), "BOTTOM -900 20", "by its middle, anywhere
 local miss, ending, barrier, oil = { k = "miss" }, { k = "ending", left = 60 }, { k = "barrier", combat = true }, { k = "oil", item = 1 }
 local gNext, gFar, gEnding = { k = "g", unit = "party1" }, { k = "far" }, { k = "ge", unit = "party2", left = 100 }
 local function nxt(own, group, items) local r = P.nextNeed(own, group, items) return r and r.k end
-case(nxt({ barrier, ending, miss }, { gNext }), "miss", "yours first")
-case(nxt({ barrier, ending }, { gFar, gNext }), "g", "then the others' within reach")
-case(nxt({ barrier, ending }, { gFar, gEnding }), "ending", "then yours about to end")
-case(nxt({ barrier }, { gEnding }), "ge", "then theirs about to end")
-case(nxt({ barrier }, { gFar }), "barrier", "the one for a fight after them")
+case(nxt({ ending, miss, barrier }, { gNext }), "barrier", "the one for a fight first, before a missing buff (Dampen Magic)")
+case(nxt({ ending, miss }, { gNext }), "miss", "then yours")
+case(nxt({ ending }, { gFar, gNext }), "g", "then the others' within reach")
+case(nxt({ ending }, { gFar, gEnding }), "ending", "then yours about to end")
+case(nxt({}, { gEnding }), "ge", "then theirs about to end")
 case(nxt({ oil }, {}), nil, "an item only when wanted")
 case(nxt({ oil }, {}, true), "oil", "an item, wanted")
 case(nxt({}, {}), nil, "nothing")
@@ -99,7 +109,7 @@ case(nxt({ oil }, { gEnding }, true), "ge", "also the others'")
 case(nxt({ oil, oilEnding, meal, barrier }, {}, true), "barrier", "Ice Barrier before an oil, a scroll, food")
 case(nxt({ stale, meal, oilEnding, oil }, {}, true), "oil", "then the missing item")
 case(nxt({ stale, meal, oilEnding }, {}, true), "oil ending", "the one about to end; food waits for everything else")
-case(nxt({ meal, barrier, ending }, { gEnding }, true), "ending", "what is about to end before food")
+case(nxt({ meal, ending }, { gEnding }, true), "ending", "what is about to end before food")
 case(nxt({ meal, barrier }, {}, true), "barrier", "Ice Barrier before food")
 case(nxt({ meal }, { gFar }, true), "meal", "food when nobody else can be reached")
 case(nxt({ stale, meal }, {}, true), "meal", "a missing one before one about to end, food too")
@@ -114,6 +124,7 @@ case(nxt({ stale, water }, {}, true), "stale", "a food about to end before the w
 case(nxt({ water }, {}, true), "water", "a water alone")
 water.first, meal.first = true, true
 case(nxt({ water, meal, miss, barrier }, { gNext }, true), "water", "your mana is gone: you drink before any buff")
+case(nxt({ water, meal, barrier }, {}, true), "water", "and before Ice Barrier: only that comes before it")
 case(nxt({ water, meal, miss }, { gNext }), "miss", "not when the key may use no items")
 water.first, meal.first = nil, nil
 local gem, ankh = { k = "gem", make = true }, { k = "ankh", idle = true }

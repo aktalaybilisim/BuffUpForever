@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.2"
+ns.VERSION = "0.2.3"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -57,6 +57,11 @@ ns.DEFAULTS = {
 	keyItems = false,   -- the one key uses your food, elixirs and oils too
 	rescue = true,      -- in a fight, with your health under rescueAt (%): Healthstone, potion, your class's own heal
 	rescueAt = 20,
+	trinketWhen = "always", -- the upper trinket you wear, if it has a Use:, on a bar of its own: one of ns.TRINKET_WHEN
+	trinket2When = "always", -- the lower one
+	trinketFrame = "random", -- the frame around it: a key of ns.TRINKET_FRAMES, "random" or "none" (as your buffs' buttons)
+	trinket2Frame = "random",
+	trinketKey = false, -- the key for your health uses them too
 	rescueLow = true,   -- its key and buttons do nothing while your health is fine (Rescue.lua, watches)
 	manaRescue = true,  -- a mage's mana under manaAt (%): the best mana gem; gone: Evocation
 	manaAt = 10,
@@ -65,7 +70,8 @@ ns.DEFAULTS = {
 	healAt = 50,
 	heals = {},         -- [key of ns.HEALS] = true / false: the heals that are buttons (empty: the fastest you know)
 	rescueFaint = false, -- faint while there is no need, not unseen
-	-- (no default: rescueSize, rescueSide, rescueWay, the rescue buttons' own; not set: as your buffs' buttons, in a row)
+	-- (no default: rescueSize, rescueSide, rescueWay, the rescue buttons' own; not set: as your buffs' buttons, in a row.
+	-- The same for the trinkets': trinketSize, trinket2Size)
 	locked = false,     -- Alt + drag does not move the buttons
 	scale = 1,          -- your buttons' size (1: 36 px)
 	groupScale = 1,     -- the group's buttons' size
@@ -289,6 +295,38 @@ ns.POTION_SPELLS = { 439, 440, 441, 2024, 4042, 17534 }
 ns.HEALTHSTONES = {
 	{ 5512, 100 }, { 19004, 110 }, { 19005, 120 }, { 5511, 250 }, { 19006, 275 }, { 19007, 300 }, { 5509, 500 }, { 19008, 550 },
 	{ 19009, 600 }, { 5510, 800 }, { 19010, 880 }, { 19011, 960 }, { 9421, 1200 }, { 19012, 1320 }, { 19013, 1440 },
+}
+ns.TRINKET_SLOTS = { 13, 14 }
+ns.TRINKET_BARS = { "trinket", "trinket2" } -- (each one's bar; its settings begin with that)
+ns.TRINKET_WHEN = { "always", "combat", "never" }
+-- The frames of the game's extra action button (256 x 128, the icon in the middle), by their file IDs, for the trinkets.
+-- new: not on Classic Era. camp: never a random one for the other faction.
+ns.TRINKET_FRAMES = {
+	{ key = "light", file = 629198, name = { "Kutsal Işık", "Holy Light" } },
+	{ key = "fire", file = 4880073, new = true, name = { "Ateş", "Fire" } },
+	{ key = "water", file = 4880074, new = true, name = { "Su", "Water" } },
+	{ key = "air", file = 4880072, new = true, name = { "Hava", "Air" } },
+	{ key = "storm", file = 4861473, new = true, name = { "Mavi Fırtına", "Blue Storm" } },
+	{ key = "stormviolet", file = 4861474, new = true, name = { "Mor Fırtına", "Violet Storm" } },
+	{ key = "stormgold", file = 4861476, new = true, name = { "Altın Fırtına", "Golden Storm" } },
+	{ key = "fel", file = 1466424, name = { "Fel", "Fel" } },
+	{ key = "emerald", file = 629203, name = { "Zümrüt Rüya", "Emerald Dream" } },
+	{ key = "twilight", file = 629202, name = { "Alacakaranlık", "Twilight" } },
+	{ key = "soul", file = 796702, name = { "Ruhlar", "Spirits" } },
+	{ key = "soulcage", file = 1589183, name = { "Ruh Kafesi", "Soul Cage" } },
+	{ key = "crystal", file = 1016656, name = { "Büyücü Kristali", "Mage Crystal" } },
+	{ key = "target", file = 667434, name = { "Hedef", "Target Lock" } },
+	{ key = "stars", file = 629480, name = { "Yıldızlar", "Stars" } },
+	{ key = "gears", file = 774879, name = { "Dişliler", "Gears" } },
+	{ key = "alliance", file = 1016652, camp = "Alliance", name = { "Alliance", "Alliance" } },
+	{ key = "horde", file = 1016653, camp = "Horde", name = { "Horde", "Horde" } },
+	{ key = "blades", file = 1016659, name = { "Bıçaklar", "Blades" } },
+	{ key = "treasure", file = 1016658, name = { "Hazine", "Treasure" } },
+	{ key = "keg", file = 629738, name = { "Bira Fıçısı", "Brew Keg" } },
+	{ key = "web", file = 5907243, new = true, name = { "Örümcek Ağı", "Spider Web" } },
+	{ key = "hearth", file = 1016654, name = { "Hearthstone", "Hearthstone" } },
+	{ key = "armory", file = 1016651, name = { "Altın Patlama", "Golden Burst" } },
+	{ key = "wolves", file = 1016655, name = { "Kurt Başları", "Wolf Heads" } },
 }
 -- A mage's mana gems, the best ones last, and Evocation.
 ns.MANA_GEMS = { 5514, 5513, 8007, 8008 }

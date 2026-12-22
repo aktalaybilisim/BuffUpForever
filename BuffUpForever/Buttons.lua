@@ -223,6 +223,34 @@ local function dress(b, size, skinName)
 	end
 end
 
+-- One of the game's extra action button frames around the icon in place of the skin's (file; nil: the skin's own again). Its
+-- art reaches far over the button, and is as wide as ART icons of its own; it takes no clicks.
+local ART = 256 / 49
+local function ornate(b, file)
+	if not file then
+		if b.art and b.art:IsShown() then
+			b.art:Hide()
+			b.skin = nil
+			dress(b, b.size, Buttons.skinNow())
+		end
+		return
+	end
+	local wide = b.size * ART
+	b.art = b.art or b:CreateTexture(nil, "OVERLAY", nil, -1)
+	b.art:SetTexture(file)
+	b.art:SetSize(wide, wide / 2)
+	b.art:ClearAllPoints()
+	b.art:SetPoint("CENTER", b.box, "CENTER", -1.5 * wide / 256, 1.5 * wide / 256) -- (its hole is not quite in the middle)
+	b.art:Show()
+	if b.mask then
+		masked(b, b.icon, false)
+		masked(b, b.hl, false)
+	end
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	b.frame:Hide()
+	b.bg:Hide()
+end
+
 -- An icon in a skin, to look at (the window's choice of one)
 function Buttons.sample(parent, size, skinName, icon)
 	local b = CreateFrame("Frame", nil, parent)
@@ -426,7 +454,7 @@ local function showCooldown(b)
 	if not need or not b.cd then return end
 	if need.idle then return clear(b.cd) end
 	local start, dur, hidden
-	if need.item then start, dur = Core.itemCooldown(need.item) else start, dur, hidden = Core.spellCooldown(need.spell) end
+	if need.item then start, dur = Core.itemCooldown(need.item, need.worn) else start, dur, hidden = Core.spellCooldown(need.spell) end
 	local fits = smallNumbers(b.cd, b.size < SIZE)
 	if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not (fits and gameNumbers())) end
 	if hidden then
@@ -437,6 +465,44 @@ local function showCooldown(b)
 	else
 		clear(b.cd)
 	end
+end
+
+-- The game's own glow around an action button whose spell lights up, on one of ours (on: true or false). A frame of our own
+-- from the game's template: its ActionButtonSpellAlertManager keeps a list the game itself reads, which we would taint.
+-- newGlow: out of a fight, before it is needed.
+local GAME = 45 -- the button that art is made for
+local function newGlow(b)
+	local ok, g = false, nil
+	if atlasExists("UI-HUD-ActionBar-Proc-Loop-Flipbook") then ok, g = pcall(CreateFrame, "Frame", nil, b, "ActionButtonSpellAlertTemplate") end
+	if ok and type(g.ProcLoop) == "table" and type(g.ProcStartAnim) == "table" then
+		g:SetScale(SIZE / GAME)
+		g:SetSize(GAME * 1.4, GAME * 1.4)
+		g.moves = true
+	else -- (a client without it: the bright edge of an equipped item's button)
+		g = CreateFrame("Frame", nil, b)
+		g:SetSize(SIZE * 1.75, SIZE * 1.75)
+		local t = g:CreateTexture(nil, "OVERLAY")
+		t:SetAllPoints(g)
+		t:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+		t:SetBlendMode("ADD")
+		t:SetVertexColor(1, 0.85, 0.3)
+	end
+	g:SetPoint("CENTER", b.box, "CENTER", 0, 0)
+	g:SetFrameLevel((b:GetFrameLevel() or 1) + 3) -- (over the cooldown, under the numbers)
+	g:EnableMouse(false)
+	g:Hide()
+	b.glow = g
+end
+local function glow(b, on)
+	local g = b.glow
+	if not g or (g.on or false) == on then return end
+	g.on = on
+	if g.moves and not on then
+		g.ProcStartAnim:Stop()
+		g.ProcLoop:Stop()
+	end
+	g:SetShown(on)
+	if g.moves and on then g.ProcStartAnim:Play() end -- (as it ends the template goes on with its loop)
 end
 
 -- Which hand it goes on, or that it is the group version
@@ -713,13 +779,15 @@ end
 local FIRST = {
 	mine = { "BOTTOM", 0, 310 }, group = { "BOTTOM", 0, 376 }, mineV = { "CENTER", -190, 0 }, groupV = { "CENTER", 190, 0 },
 	mineL = { "CENTER", -200, 0 }, groupL = { "CENTER", 200, 0 }, mineN = { "BOTTOM", 0, 310 }, groupN = { "BOTTOM", 0, 412 },
+	trinket = { "BOTTOM", 248, 310 }, trinket2 = { "BOTTOM", 412, 310 }, -- (beside your row, side by side)
 }
-local SCALE = { mine = "scale", group = "groupScale", rescue = "rescueSize" }
-local LAYOUT = { mine = "layout", group = "groupLayout", rescue = "rescueWay" }
-local ALIGN = { mine = "align", group = "groupAlign", rescue = "rescueSide" }
-local WHEN = { mine = "when", group = "groupWhen" }
--- (the rescue buttons' size and side, until you choose: as your buffs' buttons)
-local function scaleOf(key) return tonumber(db[SCALE[key]]) or key == "rescue" and tonumber(db.scale) or 1 end
+local SCALE = { mine = "scale", group = "groupScale", rescue = "rescueSize", trinket = "trinketSize", trinket2 = "trinket2Size" }
+local LAYOUT = { mine = "layout", group = "groupLayout", rescue = "rescueWay" } -- (a trinket's bar has one button: no layout,
+local ALIGN = { mine = "align", group = "groupAlign", rescue = "rescueSide" } -- no side)
+local WHEN = { mine = "when", group = "groupWhen", trinket = "trinketWhen", trinket2 = "trinket2When" } -- (the rescue buttons have their own rule: their tab)
+local BUFFS = { mine = true, group = true } -- the bars of missing buffs; the others are Rescue.lua's: a row or a column
+-- (the rescue buttons' size and side, until you choose: as your buffs' buttons; the trinkets' size too)
+local function scaleOf(key) return tonumber(db[SCALE[key]]) or not BUFFS[key] and tonumber(db.scale) or 1 end
 local function barOf(key) return key == "mine" and mine or key == "group" and group or ns.Rescue.bar end
 local placeRescue
 
@@ -734,11 +802,11 @@ function Buttons.setLayout(key, way)
 	Buttons.layout()
 end
 
--- Where a bar's buttons are in its box, and from where a row grows: "left", "center" or "right". A column and a list have
--- no such choice: nil.
+-- Where a bar's buttons are in its box, and from where a row grows: "left", "center" or "right". A column, a list and a
+-- trinket have no such choice: nil.
 function Buttons.alignOf(key)
 	local way = Buttons.layoutOf(key)
-	if way ~= "row" and way ~= "next" then return nil end
+	if not ALIGN[key] or way ~= "row" and way ~= "next" then return nil end
 	local side = db[ALIGN[key]]
 	if key == "rescue" and not side then return Buttons.layoutOf("mine") == "list" and "left" or Buttons.alignOf("mine") or "center" end
 	return (side == "left" or side == "right") and side or "center"
@@ -752,7 +820,7 @@ local function bigAt(side)
 	return side == "left" and 0 or side == "right" and free or free / 2
 end
 
-local function placeKey(key) return key == "rescue" and key or key .. ENDING[Buttons.layoutOf(key)] end -- (the rescue bar has one for both)
+local function placeKey(key) return BUFFS[key] and key .. ENDING[Buttons.layoutOf(key)] or key end -- (Rescue.lua's have one for both)
 local function firstPlace(key, s)
 	if key == "rescue" then -- (over yours: placeRescue)
 		local d = ns.Rescue.bar.lemDefault
@@ -920,6 +988,7 @@ function Buttons.place()
 	if not mine or locked() then return end
 	placeBar(mine)
 	placeBar(group)
+	for _, bar in ipairs(ns.Trinkets and ns.Trinkets.bars or {}) do placeBar(bar) end
 	placeRescue(true)
 end
 
@@ -1026,7 +1095,7 @@ local function buildCover(bar, name)
 	c:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(T(name), 1, 0.82, 0)
-		line(L("Sürükle: taşı", "Drag: move them"))
+		line(L("Sürükle: taşı", "Drag to move"))
 		GameTooltip:Show()
 	end)
 	c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1043,17 +1112,18 @@ local function addToEditMode(bar, name)
 	local lem = ns.LibEditMode
 	if not (lem and lem.AddFrame and lem.SettingType and EditModeManagerFrame) then return end
 	local key = bar.barKey
+	local trinket = db[key .. "Frame"] ~= nil
 	local point, x, y = firstPlace(key, scaleOf(key))
 	bar.lemDefault = { point = point, x = x, y = y }
 	local ways = {}
 	for i, way in ipairs(Buttons.LAYOUTS) do
-		if WHEN[key] or i <= 2 then ways[i] = { text = T(Buttons.layoutName(way)), value = way } end -- (the rescue bar: a row or a column)
+		if BUFFS[key] or i <= 2 then ways[i] = { text = T(Buttons.layoutName(way)), value = way } end
 	end
 	local sides = { { text = T(L("Sol", "Left")), value = "left" }, { text = T(L("Orta", "Center")), value = "center" },
 		{ text = T(L("Sağ", "Right")), value = "right" } }
-	local function times(list)
+	local function times(list, name)
 		local out = {}
-		for i, when in ipairs(list) do out[i] = { text = T(Buttons.whenName(when)), value = when } end
+		for i, when in ipairs(list) do out[i] = { text = T((name or Buttons.whenName)(when)), value = when } end
 		return out
 	end
 	local ok, err = pcall(function()
@@ -1097,13 +1167,15 @@ local function addToEditMode(bar, name)
 		}, {
 			kind = lem.SettingType.Dropdown,
 			name = T(L("Ne zaman görünsün", "When to show")),
-			desc = T(L("Eksik buff düğmeleri. Tek tuş her zaman çalışır.", "The buttons of missing buffs. The one key always works.")),
+			desc = T(BUFFS[key] and L("Eksik buff düğmeleri. Tek tuş her zaman çalışır.", "The buttons of missing buffs. The one key always works.")
+				or L("Bu trinket'in düğmesi. Gizlediğin, Düzen Modu'nda soluk durur.", "This trinket's button. A hidden one is faint in Edit Mode.")),
 			default = "always",
-			values = times(Buttons.WHEN),
+			values = trinket and times(ns.TRINKET_WHEN, ns.Trinkets.whenName) or times(Buttons.WHEN),
 			get = function() return db[WHEN[key]] end,
 			set = function(_, v)
 				db[WHEN[key]] = v
 				Buttons.queue()
+				ns.Window.refresh()
 			end,
 			disabled = locked,
 		}, {
@@ -1122,7 +1194,27 @@ local function addToEditMode(bar, name)
 			set = function(_, v) Buttons.setShare(key, (tonumber(v) or 100) / 100) end,
 			disabled = locked,
 		} }
-		if not WHEN[key] then table.remove(settings, 3) end -- (the rescue buttons have their own rule: their tab)
+		if not WHEN[key] then table.remove(settings, 3) end
+		if trinket then
+			table.remove(settings, 1) -- (one button: no layout, no side)
+			table.remove(settings, 1)
+			table.insert(settings, 2, {
+				kind = lem.SettingType.Dropdown,
+				name = T(L("Çerçeve", "Frame")),
+				desc = T(L("Oyunun kendi ekstra düğme çerçeveleri. Rastgele: her girişte ve her trinket için başka biri. Yeniden seçersen yenisi gelir.",
+					"The frames of the game's own extra button. Random: another one with each login and for each trinket. Choose it again for a new one.")),
+				default = "random",
+				height = 400,
+				values = function()
+					local out = { { text = T(L("Rastgele", "Random")), value = "random" }, { text = T(L("Yok", "None")), value = "none" } }
+					for _, f in ipairs(ns.Trinkets.frames()) do out[#out + 1] = { text = T(L(f.name[1], f.name[2])), value = f.key } end
+					return out
+				end,
+				get = function() return db[key .. "Frame"] end,
+				set = function(_, v) ns.Trinkets.setFrame(key, v) end,
+				disabled = locked,
+			})
+		end
 		local big = key == "mine" and Buttons.bigName()
 		if big then
 			table.insert(settings, 4, {
@@ -1142,7 +1234,7 @@ local function addToEditMode(bar, name)
 		lem:AddFrameSettings(bar, settings)
 		lem:AddFrameSettingsButtons(bar, { {
 			text = T(L("Buff Up Forever ayarları", "Buff Up Forever settings")),
-			click = function() ns.Window.toggle(WHEN[key] and 4 or 6) end,
+			click = function() ns.Window.toggle(BUFFS[key] and 4 or 6) end,
 		} })
 	end)
 	if not ok then Core.report("Edit Mode", err) end
@@ -2133,6 +2225,7 @@ end
 Buttons.kit = {
 	bar = emptyBar, button = makeButton, shape = shape, dress = dress, cooldown = showCooldown, clear = clear, size = SIZE, gap = GAP, edge = EDGE, under = NAME_H,
 	weak = FAR, question = QUESTION, say = say, place = function() placeRescue() end, stopMove = stopMove, inTurn = inTurn, setPresses = setPresses, editing = function() return editMode end, fighting = function() return inFight end,
+	newGlow = newGlow, glow = glow, ornate = ornate, showNow = nowIs,
 }
 
 function Buttons.build(settings)
@@ -2157,12 +2250,13 @@ function Buttons.build(settings)
 	if ns.Rescue then -- (a new file: not there until the game is started again)
 		local ok, err = pcall(ns.Rescue.build, db, Buttons.kit)
 		if not ok then Core.report("Rescue", err) end -- (yours and your group's go on without it)
-		local bar = ns.Rescue.bar
-		if bar then
-			local name = L("Buff Up Forever · Acil", "Buff Up Forever · Rescue")
+		local own = { rescue = L("Buff Up Forever · Acil", "Buff Up Forever · Rescue"), trinket = "Buff Up Forever · Trinket 1", trinket2 = "Buff Up Forever · Trinket 2" }
+		local all = { ns.Rescue.bar }
+		for _, bar in ipairs(ns.Trinkets.bars or {}) do all[#all + 1] = bar end
+		for _, bar in ipairs(all) do
 			bar.lemDefault = { point = "CENTER", x = 0, y = 0 }
-			buildCover(bar, name)
-			addToEditMode(bar, name)
+			buildCover(bar, own[bar.barKey])
+			addToEditMode(bar, own[bar.barKey])
 		end
 	end
 	Buttons.place()

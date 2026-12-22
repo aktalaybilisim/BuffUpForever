@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.3
+
+- **Mages: Ice Barrier comes first.** Once it is gone, the one key casts it before any other buff of yours (Dampen Magic,
+  an armor, Arcane Intellect) and it is the big one in the "next first" layout. Only a drink, when your mana is gone, comes
+  before it.
+- **Buttons for your trinkets.** Each trinket you wear that can be used has a button that is always on the screen, with its
+  cooldown on it. One click uses it, and the game's own glow runs around it for as long as its effect lasts. Around each is
+  one of the 25 frames of the game's extra button (18 on Classic Era), another one with each login. Each of the two stands on
+  its own: drag it with Alt held, or choose its place, its size, and one frame for good or none in Edit Mode. A right
+  click on one opens its menu: always shown, shown in a fight, or hidden (the Rescue tab brings a hidden one back). The key for
+  your health leaves them alone, unless you tick it on the Rescue tab: then they come with the presses after the potion.
+- Fixed, paladins: with no Healthstone or potion in the bags, the rescue key's name stood on Lay on Hands, which that key
+  never casts. It is on the heal it does cast now.
+
 ## 0.2.2
 
 - **Food when your health is low, without a drink too.** Once a fight is over and your health is under half, the best plain
