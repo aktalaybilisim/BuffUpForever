@@ -26,7 +26,7 @@ you pressed one buff too many.
 
 ## Your class, ready when you log in
 
-![All nine classes](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/10_classes.jpg)
+![All nine classes, ready as you log in](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/10_classes.jpg)
 
 - **Priest:** Power Word: Fortitude, Divine Spirit, Inner Fire, Touch of Weakness, Shadowguard. Off at first: Shadow
   Protection, Fear Ward
@@ -43,7 +43,7 @@ Food, elixirs, scrolls and weapon oils work for all nine.
 
 ## One key for everything
 
-![One key casts them all, in turn](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/02_one_key.jpg)
+![One key, every buff: each press casts the next one that is missing](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/02_one_key.gif)
 
 Give it a key, or the mouse wheel. Each press casts the next thing that is missing, in an order that makes sense:
 
@@ -79,7 +79,7 @@ shows, and with that box ticked the key has you drink it.
 
 ## Eat and drink with one press
 
-![Food and water with one press](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/04_food_water.jpg)
+![Eat and drink in one press](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/04_food_water.jpg)
 
 - **Food by itself.** While you are not Well Fed, the food in your bags is offered: the one you ate last, else the best
   one for your class.
@@ -91,11 +91,11 @@ shows, and with that box ticked the key has you drink it.
   it. Your buff food is only eaten when you have no plain one.
 - **Always last.** You sit down when every other buff is already on.
 
-![After a fight: little mana and health, and the water and the food are there](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/16_after_fight.jpg)
+![Fight over? Sit down: the water and the food are there](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/16_after_fight.jpg)
 
 ## Health low in a fight? Your potion is there
 
-![Healthstone, potion and heal with your health low, mana gem and Evocation with your mana low, a heal for your target](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/13_rescue.jpg)
+![Health low? Your Healthstone, potion and heal show, and go again once it is up](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/13_rescue.gif)
 
 Nothing to see until you need it. Then it is right over your missing buffs, or wherever you put it.
 
@@ -118,13 +118,15 @@ Nothing to see until you need it. Then it is right over your missing buffs, or w
 - **Mages, with your mana under 10%:** the best mana gem, then Evocation. Nothing of the addon breaks Evocation off.
 - **Your choice:** turn each of the three on or off and choose at how much health or mana it shows, on the **Rescue** tab.
 
-![A healer's buttons: the chosen heals, a lower rank with little mana, and one key for three ranks](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/14_heals.jpg)
+![Trinkets at hand: a button for each, in the frames of the game's extra button](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/17_trinkets.jpg)
 
-![The Rescue tab, and a mage's rescue buttons in a fight: faint while there is no need, the mana gem bright with little mana](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/15_rescue_tab.jpg)
+![Healers: the chosen heals, a lower rank with little mana, and one key for three ranks](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/14_heals.jpg)
+
+![You say when: the Rescue tab, and a mage's rescue buttons faint and bright](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/15_rescue_tab.jpg)
 
 ## Your party
 
-![Icons beside the party frames](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/05_party.jpg)
+![Your party's buffs: icons beside the party frames](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/05_party.jpg)
 
 A small icon beside a player's own party frame means that player misses your buff. Click it and it is cast on them,
 without changing your target. It is faded while they are out of reach. A low level friend gets the highest rank they can
@@ -132,7 +134,7 @@ take, so the cast does not fail because they are too low level.
 
 ## Your raid
 
-![A raid of 40 on one button](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/06_raid.jpg)
+![40 players, one button](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/06_raid.jpg)
 
 - **One button for each buff,** with how many players miss it. Every click goes to the next one within reach, and the
   tooltip has their names.
@@ -152,7 +154,7 @@ buffs.
 
 ## Elixirs, scrolls, weapon oils, poisons
 
-![The Items tab](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/09_items.jpg)
+![Elixirs, oils, poisons: the Items tab](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/09_items.jpg)
 
 Click them in your bags or drag them into the list, in the order you like. Each one gets a button while its buff is
 missing. Oils and poisons can go on the main hand, the off hand or both. Two oils or two scrolls on your list never wipe
@@ -161,7 +163,7 @@ in dungeons. The one key can use them too.
 
 ## Extra for mages: Ice Barrier, through the whole fight
 
-![Ice Barrier in a fight: ready, the shield shown big, and the cooldown once it is gone](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/03_fight.jpg)
+![Ice Barrier, always ready: the shield shown big, then its cooldown, then ready again](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/03_fight.gif)
 
 As a fight starts, Ice Barrier's button is there. Cast it, and the shield and WoW Forever's Frigid Power show in the same
 place, big, with the time each has left. When the shield breaks, the cooldown counts down on the button. Fire Ward,
@@ -169,20 +171,22 @@ Frost Ward and Mana Shield show beside them, just as big, each with its own time
 
 ## Make it yours
 
-![Four layouts](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/07_layouts.jpg)
+![Four layouts: row, column, next first and list](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/07_layouts.jpg)
 
 **Four layouts:** a row over your action bars, a column beside your character, a list with names and what is wrong with
 each, or the next buff big and the rest small. Yours and your group's each have their own.
 
-![Two skins](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/08_skins.jpg)
+![Two skins: Game and Cooldown](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/08_skins.jpg)
 
 **Two skins:** the bronze frame of the game's bag buttons, or the look of the game's Cooldown Manager. Any size from 50%
 to 150%. Move the buttons with Alt + drag or in the game's Edit Mode.
 
+![Make it yours: Esc, Edit Mode, drag the box to the middle, Save](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/18_edit_mode.gif)
+
 **Edit Mode with magnets:** the buttons land on the grid, the middle of the screen and the bars beside them. There you also
 choose left, center or right, and when they show: always, in a fight, out of a fight, in a group, in dungeons and raids.
 
-![The settings window](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/11_settings.jpg)
+![Only what you want: the settings window](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/11_settings.jpg)
 
 **Only what you want:** every buff can be turned on or off, and so can your own, your party's and your raid's. Shift +
 right click a button and that buff is not tracked any more. Everything can hide while you ride, or in cities and inns.

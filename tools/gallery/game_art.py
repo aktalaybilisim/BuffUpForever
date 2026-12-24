@@ -252,6 +252,9 @@ def save(spells, items, art, product="wowf"):
     if parts:
         of = atlases(c)
         for n in parts:
+            if isinstance(art[n], int):  # (a whole texture, by its file ID)
+                picture(c.get(art[n])).save(path(n))
+                continue
             f, *box = of[art[n]]
             picture(c.get(f)).crop(box).save(path(n))
     for n in fonts:
