@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.3"
+ns.VERSION = "0.2.4"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -36,7 +36,7 @@ ns.DEFAULTS = {
 	mine = true,        -- your own missing buffs on the screen
 	party = true,       -- your party's, beside their party frames
 	raid = true,        -- a raid's (and members without a frame of the game's): one button for each buff
-	partyOnBar = false, -- your party's on the group's buttons too, not beside their frames
+	partyOnBar = false, -- your party's on the group's buttons, not beside their frames
 	layout = "row",     -- your buttons: "row", "column", "list" (with names), "next" (the next one big, the rest small)
 	groupLayout = "row", -- the group's buttons
 	align = "center",   -- your buttons from the "left", in the "center" of their box or from the "right"
@@ -44,7 +44,12 @@ ns.DEFAULTS = {
 	when = "always",    -- when your buttons show: "always", "combat", "peace" (not in a fight), "group", "instance"
 	groupWhen = "always",
 	shownWhen = "always", -- when the big Ice Barrier and Frigid Power show: "always", "combat", "peace", "never"
-	skin = "game",      -- "game" (the bag bar's bronze slot), "cooldown" (the game's Cooldown Manager)
+	skin = "game",      -- your buttons: "game" (the bag bar's bronze slot), "cooldown" (the game's Cooldown Manager)
+	groupSkin = "game", -- each of the others has its own (0.2.3 and before: one for all)
+	rescueSkin = "game",
+	trinketSkin = "game", -- (seen with no frame around it: trinketFrame)
+	trinket2Skin = "game",
+	cureSkin = "game",
 	soon = 5,           -- minutes before a buff ends when its button comes back (0: only once it is gone)
 	hideMounted = false, -- nothing while you ride
 	hideResting = false, -- nothing while you rest (a city, an inn)
@@ -54,14 +59,18 @@ ns.DEFAULTS = {
 	water = true,       -- the best water in the bags, for who has mana: beside a food (you drink it as you eat), and when
 	                    -- your mana is low
 	meal = true,        -- your health under half, out of a fight: the best plain food of the bags, else a buff food
-	keyItems = false,   -- the one key uses your food, elixirs and oils too
+	keyItems = false,   -- the one key uses your food, elixirs and oils too (asked once, at its first press with only those left: askedItems)
 	rescue = true,      -- in a fight, with your health under rescueAt (%): Healthstone, potion, your class's own heal
 	rescueAt = 20,
+	rescueMarks = {},   -- a button's own mark instead: stone, potion, spell<its first rank> = %
 	trinketWhen = "always", -- the upper trinket you wear, if it has a Use:, on a bar of its own: one of ns.TRINKET_WHEN
 	trinket2When = "always", -- the lower one
 	trinketFrame = "random", -- the frame around it: a key of ns.TRINKET_FRAMES, "random" or "none" (as your buffs' buttons)
 	trinket2Frame = "random",
 	trinketKey = false, -- the key for your health uses them too
+	saverKey = false,   -- the key for your health casts the abilities you added to its buttons too (ns.SAVERS)
+	-- (no default: savers, those abilities, the first rank's ID of each in your order; not set: the first one of your class that is `on`)
+	cure = true,        -- a poison, a bleeding, a disease or a curse on you: your spell or the item of your bags that takes it off (ns.CURES)
 	rescueLow = true,   -- its key and buttons do nothing while your health is fine (Rescue.lua, watches)
 	manaRescue = true,  -- a mage's mana under manaAt (%): the best mana gem; gone: Evocation
 	manaAt = 10,
@@ -70,11 +79,14 @@ ns.DEFAULTS = {
 	healAt = 50,
 	heals = {},         -- [key of ns.HEALS] = true / false: the heals that are buttons (empty: the fastest you know)
 	rescueFaint = false, -- faint while there is no need, not unseen
-	-- (no default: rescueSize, rescueSide, rescueWay, the rescue buttons' own; not set: as your buffs' buttons, in a row.
-	-- The same for the trinkets': trinketSize, trinket2Size)
+	-- (no default: rescueSide, rescueWay, the rescue buttons' own; not set: the side of your buffs' buttons, in a row)
 	locked = false,     -- Alt + drag does not move the buttons
-	scale = 1,          -- your buttons' size (1: 36 px)
+	scale = 1,          -- your buttons' size (1: 36 px); each of the others has its own (0.2.3 and before: yours, until changed)
 	groupScale = 1,     -- the group's buttons' size
+	rescueSize = 1,
+	trinketSize = 1,
+	trinket2Size = 1,
+	cureSize = 1,
 	track = {},         -- [buff key] = true / false; not set: on, unless the buff is a situational one (off)
 	bless = {},         -- [class] = a key of ns.BLESSINGS, "none" or "auto" (not set: auto)
 	share = true,       -- paladins of the group who have the addon agree who gives which blessing
@@ -86,7 +98,7 @@ ns.DEFAULTS = {
 	fedNames = {},      -- [buff name] = true: a food gave it in place of Well Fed
 	lasts = {},         -- [buff name] = its duration in seconds, as last seen on someone
 	places = {},        -- [bar] = { point, relativePoint, x, y } in UIParent's units ([bar .. "V"], "L", "N": its place
-	                    -- as a column, a list, next first); layouts = { [Edit Mode layout's name] = { [bar] = ... } }
+	                    -- as a column, a list, next first; up: its rows go up from there); layouts = { [Edit Mode layout's name] = { [bar] = ... } }
 	tab = 1,            -- the window's tab used last
 }
 
@@ -296,6 +308,35 @@ ns.HEALTHSTONES = {
 	{ 5512, 100 }, { 19004, 110 }, { 19005, 120 }, { 5511, 250 }, { 19006, 275 }, { 19007, 300 }, { 5509, 500 }, { 19008, 550 },
 	{ 19009, 600 }, { 5510, 800 }, { 19010, 880 }, { 19011, 960 }, { 9421, 1200 }, { 19012, 1320 }, { 19013, 1440 },
 }
+-- What takes a poison, a bleeding, a disease or a curse off you, for each the best one first: a spell of your class (it uses
+-- nothing up), what First Aid makes, one of your race (minutes of cooldown), then the potions and the rest, which cost more or
+-- share the potions' cooldown. A number: an item. (WoW Forever has the tourniquets and the poultices.)
+ns.CURE_KINDS = { "poison", "bleed", "disease", "curse" }
+do
+	local cleanse, purify = { spell = 4987, class = "PALADIN" }, { spell = 1152, class = "PALADIN" }
+	local stoneform, shatter = { spell = 20594, cooldown = 180 }, { spell = 1299026, cooldown = 180 } -- (a dwarf's; an orc's, WoW Forever)
+	ns.CURES = {
+		poison = { cleanse, purify, { spell = 2893, class = "DRUID" }, { spell = 8946, class = "DRUID" }, { spell = 526, class = "SHAMAN" }, -- Abolish Poison, Cure Poison
+			19440, 255715, 6453, 6452, stoneform, 3386, 2633, 13462, 223912, 9030 }, -- Anti-Venoms; Potion of Poison Cleansing, Jungle Remedy, Purification, Restorative Potion
+		bleed = { 255722, 255721, 255720, stoneform }, -- Surgical, Leather, Woolen Tourniquet
+		disease = { cleanse, purify, { spell = 552, class = "PRIEST" }, { spell = 528, class = "PRIEST" }, { spell = 2870, class = "SHAMAN" }, -- Abolish Disease, Cure Disease
+			255719, 255718, 255717, 255716, stoneform, 274918, 2633, 13462, 223912, 9030 }, -- the Poultices; Warding Candle
+		curse = { { spell = 475, class = "MAGE" }, { spell = 2782, class = "DRUID" }, shatter, 274918, 13462, 223912, 9030 }, -- Remove Lesser Curse, Remove Curse
+	}
+end
+ns.CALM_CURES = { [255722] = true, [255721] = true, [255720] = true, [255719] = true, [255718] = true, [255717] = true, [255716] = true } -- (not in a fight)
+ns.CURE_POTIONS = { [2633] = true, [13462] = true, [223912] = true, [9030] = true } -- (on the potions' cooldown)
+-- The bleedings, by their spells: the game has no word for those as it has for a poison. From its own tables (mechanic 15).
+ns.BLEEDS = {}
+for id in ("703 772 1079 1822 1823 1824 1943 3147 4102 4244 5597 5598 6546 6547 6548 8631 8632 8633 8639 8640 8818 9007 9492 9493"
+	.. " 9752 9824 9826 9894 9896 9904 10266 11273 11274 11275 11289 11290 11572 11573 11574 11977 12054 12721 13318 13443"
+	.. " 13445 13738 14087 14118 14331 14874 14903 15583 15976 16095 16393 16403 16406 16509 17153 17504 18075 18078 18106"
+	.. " 18200 18202 19771 21949 24118 24119 24120 24192 24331 24332 27555 27556 27638 28911 28913 29915 30285 407794 412096"
+	.. " 412609 414644 417441 417448 424573 424785 430723 436332 458436 458481 458482 462724 462726 462727 462728 462729 462730"
+	.. " 468076 1213176 1213442 1231094 1231317 1231387 1231775 1232390 1233361 1235826 1235827 1236125 1245164 1250421 1252000"
+	.. " 1263129 1265038 1265039 1265040 1265041 1265042 1265065 1265066 1265067 1265068 1265069 1265883 1271514 1272982"
+	.. " 1285903 1287976 1288524 1289140 1289141 1289250 1292029 1293682 1294426 1299332 1299739 1300787 1309069 1310243"
+	.. " 1310536 1320824 1323184 1328616 1328617 1334689"):gmatch("%d+") do ns.BLEEDS[tonumber(id)] = true end
 ns.TRINKET_SLOTS = { 13, 14 }
 ns.TRINKET_BARS = { "trinket", "trinket2" } -- (each one's bar; its settings begin with that)
 ns.TRINKET_WHEN = { "always", "combat", "never" }
@@ -350,6 +391,60 @@ ns.SELF_HEALS = {
 	WARRIOR = { { ranks = { 12975 } } }, -- Last Stand
 	MAGE = { { ranks = { 11958 }, also = true, last = true } }, -- Ice Block (a talent): when no potion or Healthstone is ready
 }
+-- What else you may add to those buttons (the Rescue tab): of your class, what saves you best first. The ranks are the game's own
+-- tables', of both clients; one you do not know (a talent, another client's) is not offered. Any other spell of yours can be
+-- dropped there. on: a button until you choose. harm: it goes at your target. stance: a warrior's, by its place on the bar.
+-- pet: your pet's. when: the macro's condition. unless: not once you know that spell. new: not on Classic Era, where a fight does
+-- not let you cast it.
+ns.SAVERS = {
+	WARRIOR = {
+		{ ranks = { 871 }, stance = 2, on = true }, { ranks = { 2565 }, stance = 2 }, -- Shield Wall, Shield Block
+		{ ranks = { 5246 }, harm = true }, { ranks = { 12809 }, harm = true }, -- Intimidating Shout, Concussion Blow
+		{ ranks = { 676 }, stance = 2, harm = true }, { ranks = { 20230 }, stance = 1 }, -- Disarm, Retaliation
+	},
+	PALADIN = {
+		{ ranks = { 642, 1020 }, on = true }, { ranks = { 1311015 }, on = true }, { ranks = { 498, 5573 }, on = true }, -- Divine Shield, Templar's Bulwark (a talent of WoW Forever), Divine Protection
+		{ ranks = { 1022, 5599, 10278 } }, { ranks = { 853, 5588, 5589, 10308 }, harm = true }, -- Blessing of Protection, Hammer of Justice
+		{ ranks = { 20066 }, harm = true }, -- Repentance
+	},
+	HUNTER = {
+		{ ranks = { 5384 }, on = true }, { ranks = { 19263 }, on = true }, -- Feign Death, Deterrence
+		{ ranks = { 781, 14272, 14273 }, harm = true }, { ranks = { 19503 }, harm = true }, { ranks = { 1499, 14310, 14311 }, new = true }, -- Disengage, Scatter Shot, Freezing Trap
+	},
+	ROGUE = {
+		{ ranks = { 5277 }, on = true }, { ranks = { 1856, 1857 } }, { ranks = { 2983, 8696, 11305 } }, -- Evasion, Vanish, Sprint
+		{ ranks = { 2094 }, harm = true }, { ranks = { 1776, 1777, 8629, 11285, 11286 }, harm = true }, { ranks = { 14185 } }, -- Blind, Gouge, Preparation
+	},
+	PRIEST = {
+		{ ranks = { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 }, on = true }, -- Power Word: Shield
+		{ ranks = { 586, 9578, 9579, 9592, 10941, 10942 } }, { ranks = { 8122, 8124, 10888, 10890 } }, { ranks = { 425294 } }, -- Fade, Psychic Scream, Dispersion
+		{ ranks = { 2651, 19289, 19291, 19292, 19293 } }, { ranks = { 1277455 } }, -- Elune's Grace, Confounding Flash (WoW Forever)
+	},
+	SHAMAN = {
+		{ ranks = { 16188 } }, { ranks = { 5730, 6390, 6391, 6392, 10427, 10428 } }, -- Nature's Swiftness, Stoneclaw Totem
+		{ ranks = { 2484 } }, { ranks = { 8177 } }, -- Earthbind Totem, Grounding Totem
+	},
+	MAGE = {
+		{ ranks = { 122, 865, 6131, 10230 } }, { ranks = { 1953 } }, -- Frost Nova, Blink
+		{ ranks = { 1463, 8494, 8495, 10191, 10192, 10193 } }, { ranks = { 12472 } }, -- Mana Shield, Cold Snap
+	},
+	WARLOCK = {
+		{ ranks = { 7812, 19438, 19440, 19441, 19442, 19443 }, pet = true }, { ranks = { 5484, 17928 } }, -- Sacrifice (the Voidwalker's), Howl of Terror
+		{ ranks = { 5782, 6213, 6215 }, harm = true }, { ranks = { 6229, 11739, 11740, 28610 } }, -- Fear, Shadow Ward
+	},
+	DRUID = {
+		{ ranks = { 22812 }, on = true }, { ranks = { 17116 } }, -- Barkskin, Nature's Swiftness
+		{ ranks = { 9634 }, when = "noform:1" }, { ranks = { 5487 }, when = "noform:1", unless = 9634 }, -- Dire Bear Form, Bear Form (a second press would leave it)
+		{ ranks = { 16689, 16810, 16811, 16812, 16813, 17329 } }, { ranks = { 5211, 6798, 8983 }, harm = true }, -- Nature's Grasp, Bash
+	},
+}
+-- Of any class, by your race: Stoneform, War Stomp, Will of the Forsaken, Escape Artist, Shadowmeld; WoW Forever's Shatter Curse
+-- (an orc's) and Will to Survive (a human's)
+ns.RACE_SAVERS = { { ranks = { 20594 } }, { ranks = { 20549 } }, { ranks = { 7744 } }, { ranks = { 20589 } }, { ranks = { 20580 }, new = true },
+	{ ranks = { 1299026 } }, { ranks = { 1259718 } } }
+ns.STANCES = { 2457, 71, 2458 } -- a warrior's: Battle, Defensive, Berserker
+ns.MAX_SAVERS = 4
+
 -- The heals a healer may choose for the target or the focus, the fastest first (that one is ticked until you choose).
 -- key: in db.heals.
 ns.HEALS = {

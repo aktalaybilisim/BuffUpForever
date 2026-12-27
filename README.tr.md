@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.2.3. Her şey oyunun içinde çalışır.
+Sürüm 0.2.4. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -40,8 +40,9 @@ Sürüm 0.2.3. Her şey oyunun içinde çalışır.
   son gelir. Tuş, sırada atacağı düğmenin üstünde yazar.
 - Fare tekerleği de olur; makroda `/click BuffUpForeverNext`. (Savaşta tuş kullan: orada düğme kendi makrosunu çalıştırır,
   oyun ise bir makronun ötekine basmasına izin vermez.)
-- Savaşta, mage isen basışlar sırayla gider: biri Ice Barrier'ı dener, sonraki savaş başında eksik olan buff'larından
-  birini atar, her birini bir kez. Ice Barrier beklemedeyse bir daha bas.
+- Savaşta, savaş başında sende eksik olan buff'ların her birini bir kez atar; grubundakiler için çerçevelerinin yanındaki
+  düğmelere tıkla. Mage isen basışlar sırayla gider: biri Ice Barrier'ı dener, sonraki ötekilerden birini atar. Ice Barrier
+  beklemedeyse bir daha bas.
 - **Yiyip içerken büyü atmaz**, yani basarsan ayağa kalkmazsın. Yalnız yiyorsan suyunu da içirir.
 
 ### Savaşta: can ve mana azalınca
@@ -49,12 +50,26 @@ Sürüm 0.2.3. Her şey oyunun içinde çalışır.
 - **Canın %20'nin altındayken**: çantandaki en iyi Healthstone ve healing potion, yanlarında sınıfının kendi heal'i çıkar.
   Birine tıkla ya da hepsi için tek tuş kullan: her basışta bir eşya, yanında heal'in. Ice Block'u olan mage'de hazır
   potion ya da Healthstone kalmayınca o çıkar; tuş onu eşyalardan sonraki basışta atar.
+- **Her düğmeye ayrı sınır**: Acil sekmesindeki "Ayrı sınırlar" düğmesi listesini açar. Örneğin potion %35'in, Divine Shield
+  ise ancak %15'in altında çıkar; dokunmadığın düğme ortak sınıra uyar. Acil can tuşu canını okuyamaz: önce sınırı yüksek
+  olanı kullanır, ötekileri sonraki basışlarda.
+- **Yanlarında kendi özelliklerin**, her sınıf için: Acil sekmesinde tıklayarak en çok dört tane seçersin. Paladin'in Divine
+  Shield'i, rogue'un Evasion'ı, warrior'ın Shield Wall'u, hunter'ın Feign Death'i, ırkının özelliği ya da büyü kitabından
+  oraya sürüklediğin başka bir büyü. Hedefin kim olursa olsun sana atılır; Hammer of Justice gibileri hedefine gider.
+  Warrior başka duruştaysa iki kez basar: ilk basış duruşa geçirir. Sen seçene kadar paladin, rogue, warrior, hunter,
+  priest ve druid'de biri hazır gelir. Yanlarındaki kutuyu işaretlersen acil can tuşu da onları heal'inden önce atar.
 - **Trinket'lerin**: takılı olup kullanılabilen her birinin kendi düğmesi olur, hep ya da yalnız savaşta görünür. Tek tıklamayla
   kullanılır, etkisi sürdükçe çevresi parlar. Her birinin çevresinde oyunun ekstra düğme çerçevelerinden biri durur, her
   girişte başka biri. İkisi birbirinden ayrıdır: her birini Alt basılıyken sürükle ya da yerini, boyutunu ve hep aynı kalacak
   çerçevesini (ya da hiçbirini) oyunun Düzen Modu'nda seç. Sağ tıklayınca menüsü açılır: her zaman göster, savaşta
   göster ya da gizle (gizlediğin Acil sekmesinden geri gelir). Acil can tuşu onlara dokunmaz; o sekmede işaretlersen onları
   potion'dan sonraki basışlarda kullanır.
+- **Zehir, kanama, hastalık, lanet**: üzerinde biri varken onu kaldıran şey düğme olarak çıkar ve geçene kadar parlar. Önce
+  sınıfının büyüsü (Purify, Cleanse, Cure Poison, Cure Disease, Remove Curse gibi), sonra First Aid'in Anti-Venom'ları,
+  turnikeleri ve lapaları, sonra dwarf'ın Stoneform'u ya da orc'un Shatter Curse'ü, en son Purification Potion gibi
+  potion'lar gelir. Seviyenin yetmediği ve işe yaramayan eşya atlanır. Savaşta zehir, hastalık ve lanet için çıkar; turnike ve lapa savaşta kullanılamadığı için
+  onların düğmesi savaş bitince gelir. Alt basılıyken sürükle ya da Düzen Modu'nu kullan; sağ tıklayarak ya da Acil
+  sekmesindeki kutudan kapatırsın. Savaşta düğme görünmezken de yerinde durur: oraya tıklama onu kullanabilir.
 - **Mage'in manası %10'un altındayken**: çantandaki en iyi mana taşı. Manan bitince ya da taş kalmayınca Evocation da
   çıkar. Tuşu taşı kullanır, Evocation'ı ancak taş kullanılınca atar: manan doluyken oyun taşı kullandırmaz, ikisi de
   boşa gitmez. Taşın yoksa ikinci basışta gelir. İstersen Evocation'ı tuştan çıkarabilir ya da her ikinci basışa
@@ -114,18 +129,23 @@ Sürüm 0.2.3. Her şey oyunun içinde çalışır.
   yokken ve çantandayken düğmesi çıkar. Sırayı sürükleyerek değiştirirsin.
 - Yağ, zehir ve WoW Forever'ın silaha büyü veren scroll'ları için **ana el, yan el ya da iki el** seçilir.
   Birbirini silen ikisi (iki yağ, iki scroll) birlikte çıkmaz: ikincisi, birincisi çantanda bitince gelir.
-- Her yerde, şehir ve han dışında ya da yalnız zindanda çıkarlar; sen seçersin. İstersen tek tuş bunları da kullanır.
+- **Şu an kullanamadığın eşya atlanır**: seviyen yetmiyorsa ya da taş silahına sürülmüyorsa. Listende gri durur,
+  kullanabileceğin zaman kendiliğinden geri gelir.
+- Her yerde, şehir ve han dışında ya da yalnız zindanda çıkarlar; sen seçersin. İstersen tek tuş bunları da kullanır: yalnız
+  eşyalar kaldığında ilk basışta bir kez sorar.
 
 ### Dört diziliş, iki skin
 
 <p align="center"><img src="media/gallery/07_layouts.jpg" width="640" alt="Dört diziliş: sıra, sütun, sıradaki ve liste"></p>
 <p align="center"><img src="media/gallery/08_skins.jpg" width="640" alt="İki skin: Oyun ve Cooldown"></p>
 
-- **Dizilişler**, seninkiler ve grubunkiler için ayrı ayrı: sıra; sütun; her buff'ın adını ve durumunu yazan liste
-  ("eksik", kalan süresi, kaç kişide eksik olduğu); ya da sıradaki büyük ve adıyla, kalanlar altında küçük.
-- **Skinler**: oyunun çanta düğmelerinin bronz çerçevesi ya da oyunun kendi Cooldown Manager'ının görünümü.
-- **Boyut ve yer**: %50 ile %150 arası; Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır. Her dizilişin ve her Düzen
-  Modu düzeninin yeri ayrıdır.
+- **Dizilişler**, seninkiler ve grubunkiler için ayrı ayrı: sıra; sütun; her buff'ın adını, altında da kalan süresini,
+  grubunda kimde eksik olduğunu ya da şu an neden atılamadığını yazan liste; ya da sıradaki büyük ve adıyla, kalanlar altında küçük.
+- **Skinler**: oyunun çanta düğmelerinin bronz çerçevesi ya da oyunun kendi Cooldown Manager'ının görünümü. Bütün barlara
+  birden ya da her bara ayrı seçilir.
+- **Boyut ve yer**: %50 ile %150 arası; Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır. Senin buff'ların, grubunkiler,
+  acil düğmeler, her trinket ve zehir düğmeleri ayrı ayrıdır: birini değiştirince ötekiler olduğu gibi kalır. Her dizilişin
+  ve her Düzen Modu düzeninin yeri de ayrıdır.
 - **Mıknatıs**: Düzen Modu'nda düğmeler ızgaraya, ekranın ortasına ve yanlarındaki barlara oturur; oyunun kırmızı çizgisi
   nereye oturacağını gösterir.
 - **Sol, orta ya da sağ ve ne zaman görünecekleri**: Düzen Modu'nda düğmeleri seç. Her zaman, savaşta, savaş dışında,

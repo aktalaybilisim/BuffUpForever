@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.2.3. Everything runs inside the game.
+Version 0.2.4. Everything runs inside the game.
 
 ## Features
 
@@ -42,8 +42,9 @@ Version 0.2.3. Everything runs inside the game.
   last. The key is written on the button it casts next.
 - A mouse wheel works too, and so does `/click BuffUpForeverNext` in a macro. (In a fight use a key: there the button runs a
   macro of its own, and the game lets no macro press another one.)
-- In a fight a mage's presses go in turn: one tries Ice Barrier, the next one casts a buff of yours that was missing as the
-  fight began, each once. While Ice Barrier is on cooldown, press once more.
+- In a fight it casts each buff of yours that was missing as the fight began, once; for your group click the buttons beside
+  their frames. A mage's presses go in turn: one tries Ice Barrier, the next one casts one of the others. While Ice Barrier
+  is on cooldown, press once more.
 - **While you eat or drink it casts nothing**, so pressing it does not have you stand up. If you only eat, it has you drink
   too.
 
@@ -52,11 +53,27 @@ Version 0.2.3. Everything runs inside the game.
 - **Your health under 20%**: the best Healthstone and healing potion in your bags show, and your class's own heal beside
   them. Click one, or use one key for all: an item with each press, and your heal with it. A mage with Ice Block sees that
   once no potion or Healthstone is ready; the key casts it with the press after the items.
+- **A mark for each button**: "Separate marks" on the Rescue tab opens a list of them. The potion can show under 35% and
+  Divine Shield only under 15%, for example; one you leave alone goes by the mark for all. The key for your health cannot
+  read your health: it uses what has the higher mark first, the rest with the next presses.
+- **Your own abilities beside them**, for every class: up to four, chosen with a click on the Rescue tab. A paladin's Divine
+  Shield, a rogue's Evasion, a warrior's Shield Wall, a hunter's Feign Death, your race's own, or any other spell you drag
+  there from your spellbook. They are cast on you, whoever your target is; one like Hammer of Justice goes at your target. A
+  warrior in another stance presses twice: the first press takes the stance. Until you choose, a paladin, a rogue, a
+  warrior, a hunter, a priest and a druid have one there already. Tick the box beside them and the key for your health casts
+  them too, before your heal.
 - **Your trinkets**: each one you wear that can be used has a button of its own on the screen, always or in a fight only. One
   click uses it, and it glows for as long as its effect lasts. Around each is one of the frames of the game's extra button,
   another one with each login. The two are apart: drag each with Alt held, or choose its place, its size, and one frame for
   good or none in the game's Edit Mode. Right click one for its menu: always shown, shown in a fight, or hidden (the Rescue
   tab brings it back). The key for your health leaves them alone, unless you tick on that tab that it uses them after the potion.
+- **Poison, bleeding, disease, curse**: while you have one on you, what takes it off shows as a button and glows until it is
+  gone. A spell of your class comes first (Purify, Cleanse, Cure Poison, Cure Disease, Remove Curse and so on), then First
+  Aid's Anti-Venoms, tourniquets and poultices, then a dwarf's Stoneform or an orc's Shatter Curse, then potions such as the
+  Purification Potion. An item your level is too low for is passed over, and so is one that did not help. In a fight you see it for a
+  poison, a disease and a curse; the tourniquets and poultices cannot be used in one, so their button comes when it is
+  over. Drag it with Alt held, or use Edit Mode; a right click, or the box on the Rescue tab, turns it off. In a fight the
+  button is in its place even while you see none: a click there may use it.
 - **A mage's mana under 10%**: the best mana gem in your bags. With the mana gone, or no gem left, Evocation shows too.
   Their key uses the gem, and casts Evocation only once that went off: with full mana the game refuses the gem, so
   neither is wasted. With no gem it takes a second press. You can also keep Evocation off the key, or have it with every
@@ -119,18 +136,23 @@ Version 0.2.3. Everything runs inside the game.
   list. Its button shows while its buff is missing and it is in your bags. The order is yours to drag.
 - **Main hand, off hand or both** for weapon oils, poisons and WoW Forever's scrolls that imbue a weapon. Two that would
   wipe each other (two oils, two scrolls) are never both offered: the second waits until you have none of the first.
-- They show everywhere, not in cities and inns, or only in dungeons, as you like. The one key can use them too.
+- **What you cannot use now is passed over**: an item your level is too low for, or a stone that does not go on your weapon.
+  It stays grey on your list and comes back by itself once you can use it.
+- They show everywhere, not in cities and inns, or only in dungeons, as you like. The one key can use them too: it asks once,
+  at the first press with only items left.
 
 ### Four layouts, two skins
 
 <p align="center"><img src="media/gallery/07_layouts.jpg" width="640" alt="The four layouts: row, column, next first and list"></p>
 <p align="center"><img src="media/gallery/08_skins.jpg" width="640" alt="The two skins: Game and Cooldown"></p>
 
-- **Layouts**, one for yours and one for the group's: a row; a column; a list with each buff's name and what is wrong
-  ("missing", the time left, how many miss it); or the next one big with its name and the rest small under it.
-- **Skins**: the bronze frame of the game's bag buttons, or the look of the game's own Cooldown Manager.
-- **Size and place**: 50% to 150%, moved with Alt + drag or in the game's Edit Mode. Each layout has a place of its own,
-  and so does each Edit Mode layout.
+- **Layouts**, one for yours and one for the group's: a row; a column; a list with each buff's name and under it the time
+  left, who in your group misses it, or why it cannot be cast now; or the next one big with its name and the rest small under it.
+- **Skins**: the bronze frame of the game's bag buttons, or the look of the game's own Cooldown Manager. For all bars at
+  once, or another one for each.
+- **Size and place**: 50% to 150%, moved with Alt + drag or in the game's Edit Mode. Your buffs, the group's, the rescue
+  buttons, each trinket and the cures are bars of their own: a change of one leaves the others alone. Each layout has a
+  place of its own, and so does each Edit Mode layout.
 - **Magnets**: in Edit Mode the buttons land on the grid, the middle of the screen and the bars beside them, with the
   game's red line.
 - **Left, center or right, and when they show**: pick the buttons in Edit Mode. Always, in a fight, out of a fight, in a

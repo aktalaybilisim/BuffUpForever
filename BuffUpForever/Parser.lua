@@ -57,14 +57,27 @@ end
 -- (Ice Barrier), then the next of the rest (names). The game's cast sequence goes on only when a cast went off; "null" is no
 -- spell: there it stays, each is cast once. nil: nothing else to cast. (A macro has room for 255 letters.) channel: a spell
 -- none of them breaks off (Evocation).
-function Parser.fightPresses(first, rest, channel)
-	local on = "[@player" .. (channel and ",nochanneling:" .. channel or "") .. "] "
+local function onceEach(on, list)
 	local start, names = "/castsequence " .. on .. "reset=combat ", ""
-	for _, name in ipairs(rest) do
+	for _, name in ipairs(list) do
 		if #start + #names + #name + #", null" <= 255 then names = names .. name .. ", " end
 	end
-	if names == "" then return channel and { "/cast " .. on .. first } or nil end
-	return { "/cast " .. on .. first, start .. names .. "null" }
+	return names ~= "" and start .. names .. "null" or nil
+end
+function Parser.fightPresses(first, rest, channel)
+	local on = "[@player" .. (channel and ",nochanneling:" .. channel or "") .. "] "
+	local others = onceEach(on, rest)
+	if not others then return channel and { "/cast " .. on .. first } or nil end
+	return { "/cast " .. on .. first, others }
+end
+
+-- The same for a class with no such buff: a press of its own for each of yours (names), so that one the game refuses holds up
+-- none of the others. only: a condition more (a druid's: in no form, a cast would end it). (Not for the group: the game knows
+-- a sequence by its spells alone, not by whom it is for. Blessing of Might cast on one would be done for all.)
+function Parser.fightTurns(names, only)
+	local out = {}
+	for i, name in ipairs(names) do out[i] = onceEach("[@player" .. (only and "," .. only or "") .. "] ", { name }) end
+	return out
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -190,7 +203,8 @@ end
 
 -- What an item of your bags is for you, by its text (lower case): "weapon" (a poison, a stone, an oil), "food" (it
 -- makes you Well Fed, or it "also increases" something), "elixir" (a buff that lasts minutes or hours), or nil. Second,
--- for WoW Forever's scrolls that imbue ("Imbue a staff with magic for 1 hour"): the weapon they go on ("staff").
+-- for WoW Forever's scrolls that imbue ("Imbue a staff with magic for 1 hour"): the weapon they go on ("staff"); for a
+-- sharpening stone "sharp", a weightstone "blunt".
 -- o: { weapon = the game's word for weapon, fed = its name of Well Fed, food = its Use: is eating } (lower case).
 local WORN = { cloak = true, piece = true, chest = true, bracers = true, belt = true, shield = true, ring = true }
 local LASTS = { "for [%d%.]+ min", "for [%d%.]+ hour", "for [%d%.]+ hrs?%f[%A]", "lasts [%d%.]+ min", "lasts [%d%.]+ hour", "lasts [%d%.]+ hrs?%f[%A]", "for an hour" }
@@ -203,7 +217,7 @@ function Parser.itemKind(t, o)
 	if o.food then return t:find("also increases", 1, true) and "food" or nil end
 	local on = t:match("use: imbue an? (%a+)")
 	if on and not WORN[on] then return "weapon", on end
-	if t:find("%f[%a]weapons?%f[%A]") or (o.weapon and t:find(o.weapon, 1, true)) then return "weapon" end
+	if t:find("%f[%a]weapons?%f[%A]") or (o.weapon and t:find(o.weapon, 1, true)) then return "weapon", t:match("(sharp) weapon") or t:match("(blunt) weapon") end
 	for _, p in ipairs(LASTS) do
 		if t:find(p) then return "elixir" end
 	end
@@ -234,6 +248,13 @@ function Parser.move(list, from, to)
 	local e = table.remove(list, from)
 	table.insert(list, to, e)
 	return true
+end
+
+-- Is msg this text of the game (a global string: "You must reach level %d to use that item.")?
+function Parser.says(text, msg)
+	if type(text) ~= "string" or type(msg) ~= "string" then return false end
+	local p = text:gsub("%%%d?%$?[ds]", "\1"):gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"):gsub("\1", ".+")
+	return msg:find("^" .. p .. "$") ~= nil
 end
 
 -- What a paladin tells the other paladins of the group: "1" (the format), their GUID (names come in many forms: with a

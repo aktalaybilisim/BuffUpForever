@@ -23,7 +23,7 @@ local function spell(name, ids, o)
 	for i, id in ipairs(ids) do
 		SP[id] = { name = name, rank = #ids > 1 and i or nil, level = o.levels and o.levels[i] or 1, dur = o.dur, scope = o.scope or "one",
 			points = o.points and o.points[i], camp = o.camp, set = o.set, passive = o.passive, classicOnly = o.classicOnly, pet = o.pet,
-			imbue = o.imbue, icon = o.icon, makes = o.makes, takes = o.takes, also = o.also, heal = o.heal }
+			harm = o.harm, stance = o.stance, imbue = o.imbue, icon = o.icon, makes = o.makes, takes = o.takes, also = o.also, heal = o.heal, cures = o.cures, calm = o.calm, upTo = o.upTo }
 	end
 end
 local HOUR = 3600
@@ -94,6 +94,8 @@ spell("Imbue Accuracy", { 1302306 }, { imbue = true })
 spell("Firestone", { 17949 }, { imbue = true })
 spell("Brilliant Wizard Oil", { 25122 }, { imbue = false })
 spell("Lesser Mana Oil", { 25120 }, { imbue = false })
+spell("Sharpen Blade", { 2828 }, { imbue = false })
+spell("Enhance Blunt Weapon", { 3112 }, { imbue = false })
 spell("Instant Poison VI", { 11340 }, { imbue = true })
 spell("Crippling Poison", { 3408 }, { imbue = true })
 spell("Healing Potion", { 2024, 17534 }, { heal = true })
@@ -110,7 +112,35 @@ spell("Frenzied Regeneration", { 22842 }, { heal = true })
 spell("Death Coil", { 6789 }, { heal = true })
 spell("Last Stand", { 12975 }, { heal = true })
 spell("Ice Block", { 11958 }, { heal = true })
+spell("Divine Shield", { 642, 1020 }, { heal = true })
+spell("Divine Protection", { 498, 5573 }, { heal = true })
+spell("Blessing of Protection", { 1022, 5599, 10278 }, { heal = true })
+spell("Hammer of Justice", { 853, 5588 }, { heal = true, harm = true })
+spell("Templar's Bulwark", { 1311015 }, { heal = true })
+spell("Freezing Trap", { 1499, 14310 }, { heal = true })
+spell("Shadowmeld", { 20580 }, { heal = true })
+spell("Seduction", { 6358 }, { heal = true, harm = true })
+spell("Will of the Forsaken", { 7744 }, { heal = true })
+spell("Cannibalize", { 20577 }, { heal = true })
+spell("Smite", { 585, 591 }, { heal = true, harm = true })
+spell("Shield Wall", { 871 }, { heal = true, stance = 2 })
+spell("Defensive Stance", { 71 }, { heal = true })
+spell("Evasion", { 5277 }, { heal = true })
+spell("Vanish", { 1856, 1857 }, { heal = true })
+spell("Sacrifice", { 7812, 19438 }, { heal = true })
+spell("Bear Form", { 5487 }, { heal = true })
+spell("Dire Bear Form", { 9634 }, { heal = true })
 spell("Evocation", { 12051 }, { heal = true })
+-- What takes a poison, a bleeding, a disease off you (upTo: one of a higher level stays)
+spell("Anti-Venom", { 7932 }, { cures = { Poison = true }, upTo = 25 })
+spell("Strong Anti-Venom", { 7933 }, { cures = { Poison = true }, upTo = 35 })
+spell("Woolen Tourniquet", { 1259335 }, { cures = { bleed = true }, upTo = 30, calm = true })
+spell("Simple Poultice", { 1259330 }, { cures = { Disease = true }, upTo = 25, calm = true })
+spell("Purify", { 1152 }, { cures = { Poison = true, Disease = true }, scope = "self" })
+spell("Cleanse", { 4987 }, { cures = { Poison = true, Disease = true }, scope = "self" })
+spell("Remove Lesser Curse", { 475 }, { cures = { Curse = true }, scope = "self" })
+spell("Stoneform", { 20594 }, { cures = { Poison = true, Disease = true, bleed = true }, scope = "self" })
+spell("Purification", { 17550 }, { cures = { Poison = true, Disease = true, Curse = true } })
 spell("Major Healthstone", { 23475 }, { heal = true })
 spell("Replenish Mana", { 10058 }, { heal = true })
 -- What a class carries
@@ -131,6 +161,11 @@ spell("Ephemeral Power", { 23271 }, {})
 spell("Aura of Protection", { 23506 }, {})
 spell("Colossal Smash", { 26167 }, {})
 local ITEMS = {
+	[6452] = { name = "Anti-Venom", spell = 7932, tip = "Use: Target is cured of poisons up to level 25." },
+	[6453] = { name = "Strong Anti-Venom", spell = 7933, level = 20, tip = "Use: Target is cured of poisons up to level 35." },
+	[255720] = { name = "Woolen Tourniquet", spell = 1259335, tip = "Use: Target is cured of bleeds up to level 30. Not usable in combat." },
+	[255716] = { name = "Simple Poultice", spell = 1259330, tip = "Use: Target is cured of diseases up to level 25. Not usable in combat." },
+	[13462] = { name = "Purification Potion", spell = 17550, level = 47, tip = "Use: Attempts to remove one Curse or Bane, one Disease and one Poison from the Imbiber." },
 	[17020] = { name = "Arcane Powder" }, [17028] = { name = "Holy Candle" }, [17029] = { name = "Sacred Candle" },
 	[21177] = { name = "Symbol of Kings" }, [6265] = { name = "Soul Shard" }, [17057] = { name = "Shiny Fish Scales" },
 	[13931] = { name = "Nightfin Soup", spell = 18233,
@@ -147,6 +182,10 @@ local ITEMS = {
 		tip = "Use: Imbue a staff with magic for 1 hour, increasing your chance to hit with spells by 1%." },
 	[277900] = { name = "Major Firestone", spell = 17949, tip = "Use: Imbues your weapon with Fire, increasing your spell critical strike chance by 1%. Lasts 1 hour." },
 	[20747] = { name = "Lesser Mana Oil", spell = 25120, tip = "Use: While applied to target weapon it restores 10 mana to the caster every 5 seconds. Lasts for 30 minutes." },
+	[2862] = { name = "Rough Sharpening Stone", spell = 2828, fits = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true },
+		tip = "Use: Increase sharp weapon damage by 2 for 30 minutes." },
+	[3239] = { name = "Rough Weightstone", spell = 3112, fits = { [4] = true, [5] = true, [10] = true, [13] = true },
+		tip = "Use: Increase the damage of a blunt weapon by 2 for 30 minutes." },
 	[8766] = { name = "Morning Glory Dew", spell = 1137, tip = "Use: Restores 2934 mana over 30 sec. Must remain seated while drinking." },
 	[1645] = { name = "Moonberry Juice", spell = 1135, level = 35, tip = "Use: Restores 1992 mana over 30 sec. Must remain seated while drinking." },
 	[3772] = { name = "Conjured Spring Water", spell = 1135, level = 35,
@@ -179,6 +218,7 @@ local ITEMS = {
 	[5513] = { name = "Mana Jade" }, [8007] = { name = "Mana Citrine" }, [5510] = { name = "Greater Healthstone" },
 	[19010] = { name = "Greater Healthstone" }, [9421] = { name = "Major Healthstone" }, [16895] = { name = "Greater Soulstone" },
 	[17030] = { name = "Ankh" }, [5140] = { name = "Flash Powder" }, [17034] = { name = "Maple Seed" }, [17035] = { name = "Stranglethorn Seed" },
+	[104] = { name = "Greatsword", loc = "INVTYPE_2HWEAPON", sub = 8 }, [105] = { name = "Maul", loc = "INVTYPE_2HWEAPON", sub = 5 },
 	[100] = { name = "Staff", loc = "INVTYPE_2HWEAPON", sub = 10 }, [101] = { name = "Dagger", loc = "INVTYPE_WEAPON", sub = 15 },
 	[102] = { name = "Shield", loc = "INVTYPE_SHIELD" },
 }
@@ -287,6 +327,8 @@ function M:RegisterAutoHide(ttl) -- (SecureHoverDriver.lua: it waits for the poi
 	G.hovers[self] = { state = "new", ttl = ttl }
 end
 function M:SetAtlas(a) self._atlas = a end
+function M:SetGradient(way, a, b) self._grad = { way, a, b } end
+function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 function M:AddMaskTexture(m) self._mask = m end
 function M:RemoveMaskTexture(m)
 	if rawget(self, "_mask") ~= m then error("RemoveMaskTexture: not its mask") end
@@ -540,6 +582,20 @@ end
 
 local function refuse(msg) fire("UI_ERROR_MESSAGE", 50, msg) return false end
 
+-- Takes off you what a spell or an item is for. False: there is nothing of it (G.tellsLevel: or none it is strong enough for).
+local function cured(s)
+	local any, left = false, {}
+	for _, a in ipairs(G.debuffs) do
+		local mine = s.cures[a.kind or "bleed"] and a.id ~= 6788 -- (Weakened Soul: none of them)
+		any = any or mine
+		if not mine or G.fails or (s.upTo and a.level > s.upTo) then left[#left + 1] = a end
+	end
+	if not any or (G.tellsLevel and #left == #G.debuffs) then return false end
+	G.debuffs = left
+	G.timers[#G.timers + 1] = { at = G.clock + 0.1, fn = function() fire("UNIT_AURA", "player", {}) end }
+	return true
+end
+
 -- You cast a spell (a name, "Name(Rank 3)", on a unit) and the server answers.
 local function cast(what, unit)
 	local byID = type(what) == "number" and what
@@ -555,7 +611,15 @@ local function cast(what, unit)
 	if not id then return refuse("Spell not learned") end
 	if G.target and unit == "target" then unit = G.target elseif G.focus and unit == "focus" then unit = G.focus end
 	local s, u = SP[id], G.units[unit or "player"]
+	if s.harm then -- (it goes at your target)
+		unit = G.target
+		if not (unit and G.units[unit].foe) then return refuse("You have no target.") end
+		u = G.units[unit]
+	end
 	G.casts[#G.casts + 1] = what .. ">" .. (unit or "-")
+	if s.stance and G.stance ~= s.stance then return refuse("Must be in Defensive Stance") end
+	if s.cures and not cured(s) then return refuse(SPELL_FAILED_NOTHING_TO_DISPEL) end
+	if name == "Defensive Stance" then G.stance = 2 fire("UPDATE_SHAPESHIFT_FORM") end
 	if name == "Call Pet" and G.petGone then return refuse(G.petGone) end -- (none to call, or a dead one)
 	if s.makes then
 		if G.bagsFull then return refuse(ERR_INV_FULL) end
@@ -593,7 +657,7 @@ local function cast(what, unit)
 					and (s.scope ~= "group" or G.client == "forever" or (m.sub or 1) == (u.sub or 1)) then on[#on + 1] = n end
 			end
 		end
-		if not s.heal then for _, n in ipairs(on) do give(n, id) end end
+		if not s.heal and not s.cures then for _, n in ipairs(on) do give(n, id) end end
 		if s.also and G.client == "forever" then give("player", s.also) end
 		G.auraUnits = on
 	end
@@ -637,12 +701,19 @@ function useItem(id, slot, guid, worn)
 	local it = worn and { n = 1 } or nil
 	for _, e in ipairs(G.bags) do if e.id == id and e.n > 0 then it = e end end
 	if not it then return refuse("Item not found") end
+	if math.max(ITEMS[id].level or 1, ITEMS[id].scales or 1) > (G.units.player.level or 60) then return refuse(ERR_SCALING_STAT_ITEM_LEVEL_TOO_LOW) end -- (scales: GetItemInfo does not tell that one)
+	if ITEMS[id].fits and not ITEMS[id].fits[ITEMS[G.equipped[slot or 16]].sub] then return refuse(ERR_INVALID_ITEM_TARGET) end -- (fits: the weapons it goes on)
 	local s = SP[ITEMS[id].spell]
 	if (G.itemCD[id] or 0) > G.clock then return refuse("Item is not ready yet") end
 	local text, pool = (ITEMS[id].tip or ""):lower(), G.mana or G.pool -- (the game does not waste one on a full bar)
 	if not text:find(" over ") and not text:find("every") then
 		if (text:find("restores .- health") or text:find("restores .- life")) and (G.units.player.hp or 1) >= 1 then return refuse("You are already at full health.") end
 		if text:find("restores .- mana") and pool and pool[1] >= pool[2] then return refuse("You are already at full mana.") end
+	end
+	if s.cures then
+		if s.calm and G.combat then return refuse("You are in combat") end
+		if not cured(s) then return refuse(SPELL_FAILED_NOTHING_TO_DISPEL) end
+		for other, i in pairs(ITEMS) do if i.spell and SP[i.spell].cures and (SP[i.spell].upTo ~= nil) == (s.upTo ~= nil) then G.itemCD[other] = G.clock + 60 end end
 	end
 	if worn then G.itemCD[id] = G.clock + 120 end
 	if s.heal then for other, i in pairs(ITEMS) do if i.spell and SP[i.spell].name == s.name then G.itemCD[other] = G.clock + 120 end end end
@@ -686,6 +757,8 @@ function conditions(text)
 			elseif c == "nodead" then ok = ok and not (m and m.dead)
 			elseif c:find("^nochanneling:") then ok = ok and G.channel ~= c:match(":(.+)$")
 			elseif c == "mod:alt" then ok = ok and G.alt == true
+			elseif c:find("^stance:") then ok = ok and (G.stance or 0) == tonumber(c:match("%d+"))
+			elseif c:find("^noform:") then ok = ok and (G.stance or 0) ~= tonumber(c:match("%d+"))
 			elseif c:find("^form:") then ok = ok and (G.stance or 0) == tonumber(c:match("%d+"))
 			else error("a macro condition the game does not know: " .. c) end
 		end
@@ -716,6 +789,7 @@ local function runMacro(text)
 		local cond, what, on
 		for clause in ((rest or "") .. "; "):gmatch("(.-); ") do -- ("[form:1] A; [@player] B": the first whose conditions hold)
 			cond, what = clause:match("^(%[.*%]) (.+)$")
+			if not cond then what = clause end
 			if not cond and clause:find("^%[") then cond, what = clause, "" end
 			on = conditions(cond)
 			if on then break end
@@ -825,7 +899,7 @@ local function newGame(o)
 		or k:find("^BINDING_") or k:find("^SLASH_") or k:find("^C_%u")) then _G[k] = nil end end
 	G = { client = forever and "forever" or "classic", clock = 100000, frames = {}, timers = {}, units = {}, known = {}, bags = {}, casts = {},
 		said = {}, chat = {}, blocked = {}, errors = {}, enchants = { {}, {} }, equipped = { [16] = 100 }, bindings = {}, unknownEvents = {}, power = 0,
-		auraFrames = {}, itemCD = {}, red = {}, drivers = {}, hovers = {} }
+		auraFrames = {}, itemCD = {}, red = {}, drivers = {}, hovers = {}, debuffs = {} }
 	G.units.player = { name = "Me", class = o.class, race = o.race or "Human", level = o.level or 60, auras = {}, sub = 1 }
 	for _, id in ipairs(o.known or {}) do G.known[id] = true end
 	for _, e in ipairs(o.bags or {}) do G.bags[#G.bags + 1] = { id = e[1], n = e[2] or 1 } end
@@ -862,14 +936,29 @@ local function newGame(o)
 			f.slots = {}
 			function f:SetUnit(u) self.unit = u end
 			function f:AddAuraSlot(key, filter, opt)
-				if type(key) ~= "string" or filter ~= "HELPFUL" then error("AddAuraSlot") end
+				if type(key) ~= "string" or (filter ~= "HELPFUL" and filter ~= "HARMFUL") then error("AddAuraSlot") end
+				local kinds = opt.candidateFilters.includeDispelTypes
+				if filter == "HARMFUL" and (opt.candidateFilters.includeSpellIDs or not kinds) then error("no spell of an enemy can be chosen") end
 				local slot = newFrame(nil, self, "Button")
 				function slot:SetIcon(tex) self.icon = tex end
 				function slot:SetDurationCooldown(cd) self.cd = cd end
-				self.slots[#self.slots + 1] = { frame = slot, only = opt.candidateFilters.includeSpellIDs }
+				self.slots[#self.slots + 1] = { frame = slot, only = opt.candidateFilters.includeSpellIDs, kinds = kinds }
 				opt.initializeFrame(slot)
 				G.auraFrames[slot] = true
 				return slot
+			end
+		end
+		if kind == "DropdownButton" then -- the game's menu button: what is in it, and a click on one of them
+			function f:SetupMenu(fill) self._fill = fill end
+			function f:entries()
+				local out = {}
+				self._fill(self, { CreateRadio = function(_, text, on, pick, data)
+					local r = { text = text, on = on(data), data = data, pick = function() pick(data) end }
+					function r:SetEnabled(yes) self.off = not yes end
+					out[#out + 1] = r
+					return r
+				end })
+				return out
 			end
 		end
 		if template and template:find("Secure") then f._secure = true end
@@ -919,7 +1008,10 @@ local function newGame(o)
 	GetCVar = function() return "1" end
 	WEAPON, RANK, YES, NO = "Weapon", "Rank", "Yes", "No"
 	SPELL_FAILED_AURA_BOUNCED, SPELL_FAILED_LOWLEVEL = "A more powerful spell is already active", "Target is too low level"
+	ERR_CANT_EQUIP_LEVEL_I, ERR_SCALING_STAT_ITEM_LEVEL_TOO_LOW = "You must reach level %d to use that item.", "Your level is too low to use that item"
+	ERR_INVALID_ITEM_TARGET, ITEM_WRONG_CLASS = "That item is not a valid target.", "That item can't be used by players of your class!"
 	PETTAME_NOPETAVAILABLE, ERR_PET_SPELL_DEAD = "You do not have a pet to summon", "Your pet is dead."
+	SPELL_FAILED_NOTHING_TO_DISPEL = "Nothing to dispel"
 	ERR_INV_FULL, SPELL_FAILED_LINE_OF_SIGHT = "Inventory is full.", "Target not in line of sight"
 	NUM_BAG_SLOTS = 4
 	issecretvalue = forever and function(v) return v == SECRET or getmetatable(v) == HIDDEN end or nil
@@ -1022,6 +1114,12 @@ local function newGame(o)
 		if forever and G.combat then return SECRET, SECRET, mine end
 		return mine and G.cdStart or 0, mine and G.cdDur or 0, mine
 	end
+	local function spellUsable(id) -- (G.broke: no mana for anything; G.pool: { how much, hidden; the most }, G.costs: [spell] = mana)
+		if G.lacks and G.lacks[id] then return false, false end -- (a portal with no rune in the bags: nothing about its mana)
+		if G.broke or (G.pool and not G.mum and ((G.costs or {})[id] or 0) > G.pool[1]) then return false, true end
+		return id ~= 6673 or G.power >= 10, false
+	end
+	IsUsableSpell = nil
 	GetSpellInfo, GetSpellTexture, GetSpellSubtext, IsSpellInRange, GetSpellCooldown, IsPassiveSpell, GetItemInfo, GetItemCount, GetItemSpell,
 		GetItemCooldown, GetWeaponEnchantInfo, UnitBuff = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
 	local function subtext(id) return SP[id] and SP[id].rank and ("Rank " .. SP[id].rank) or "" end
@@ -1047,15 +1145,12 @@ local function newGame(o)
 			GetSpellSubtext = subtext,
 			IsSpellInRange = inRange,
 			IsSpellPassive = function(id) return SP[id] ~= nil and SP[id].passive == true end,
+			IsSpellHarmful = function(id) return SP[id] ~= nil and SP[id].harm == true end,
 			GetSpellCooldown = function(id)
 				local s, d, on = cooldown(id)
 				return { startTime = s, duration = d, isActive = on }
 			end,
-			IsSpellUsable = function(id) -- (G.broke: no mana for anything; G.pool: { how much, hidden; the most }, G.costs: [spell] = mana)
-				if G.lacks and G.lacks[id] then return false, false end -- (a portal with no rune in the bags: nothing about its mana)
-				if G.broke or (G.pool and not G.mum and ((G.costs or {})[id] or 0) > G.pool[1]) then return false, true end
-				return id ~= 6673 or G.power >= 10, false
-			end,
+			IsSpellUsable = spellUsable,
 			GetSpellCooldownDuration = function(id) return { of = id } end,
 			GetSpellPowerCost = function(id) if G.costs and G.costs[id] then return { { type = 0, cost = G.costs[id], minCost = G.costs[id] } } end end,
 		}
@@ -1069,9 +1164,14 @@ local function newGame(o)
 				return ids[slot] and { spellID = ids[slot], isPassive = false, isOffSpec = false }
 			end,
 		}
-		C_UnitAuras = { GetAuraDataByIndex = function(u, i)
-			G.reads = (G.reads or 0) + 1
+		C_UnitAuras = { GetAuraDataByIndex = function(u, i, filter)
+			if filter ~= "HARMFUL" then G.reads = (G.reads or 0) + 1 end
 			if C_Secrets.ShouldAurasBeSecret() then error("GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'BuffUpForever'") end
+			if filter == "HARMFUL" then
+				local d = u == "player" and G.debuffs[i]
+				if d and d.secret then return { name = SECRET, spellId = SECRET, dispelName = SECRET, auraInstanceID = i } end
+				return d and { name = d.name, spellId = d.id, dispelName = d.kind, auraInstanceID = d.which } or nil
+			end
 			local a = buff(u, i)
 			if a and a.secret then return { name = SECRET, spellId = SECRET, icon = SECRET, expirationTime = SECRET, duration = SECRET, sourceUnit = SECRET } end
 			if a then return { name = a.name, spellId = a.id, icon = a.icon, expirationTime = a.exp, duration = a.dur, sourceUnit = a.by,
@@ -1096,6 +1196,9 @@ local function newGame(o)
 		GetSpellSubtext = subtext
 		IsSpellInRange = function(s, u) return inRange(s, u) and 1 or 0 end
 		GetSpellCooldown = cooldown
+		IsUsableSpell = function(v) return spellUsable(info(v)) end
+		IsHarmfulSpell = function(name) local id = info(name) return id ~= nil and SP[id].harm == true end
+		UnitDebuff = function(u, i) local d = u == "player" and G.debuffs[i] if d then return d.name, "i", 1, d.kind, 30, d.which, "target", false, false, d.id end end
 		UnitBuff = function(u, i) local a = buff(u, i) if a then return a.name, a.icon, 1, "", a.dur, a.exp, a.by, false, false, a.id end end
 		GetItemInfo, GetItemCount, GetItemSpell = itemInfo, count, itemSpell
 		GetWeaponEnchantInfo = function()
@@ -1123,8 +1226,8 @@ local function newGame(o)
 	end
 	GetInventoryItemID = function(_, slot) return G.equipped[slot] end
 	GetInventoryItemCooldown = function(_, slot) return C_Container.GetItemCooldown(G.equipped[slot]) end
-	GetCursorInfo = function() if G.cursor then return "item", G.cursor end end
-	ClearCursor = function() G.cursor = nil end
+	GetCursorInfo = function() if G.heldPet then return "petaction", G.heldPet, 4 elseif G.held then return "spell", 1, "spell", G.held elseif G.cursor then return "item", G.cursor end end
+	ClearCursor = function() G.cursor, G.held, G.heldPet = nil, nil, nil end
 
 	-- keys
 	GetBindingKey = function(cmd) for k, c in pairs(G.bindings) do if c == cmd then return k end end end

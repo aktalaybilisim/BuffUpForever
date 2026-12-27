@@ -107,10 +107,18 @@ Nothing to see until you need it. Then it is right over your missing buffs, or w
   - Warlock: Death Coil
   - Warrior: Last Stand
   - Mage: Ice Block, once no potion or Healthstone is ready
+- **Each button at its own moment:** the potion under 35% of your health, Divine Shield only under 15%. You choose the mark for
+  each, or one for all.
+- **Add your own life savers,** up to four, whatever your class: Divine Shield, Evasion, Vanish, Shield Wall, Feign Death, Power
+  Word: Shield, Barkskin, Frost Nova, your race's own, or any spell you drag in from your spellbook.
 - **Your trinkets, always at hand:** each one you wear that can be used has a button of its own: always shown, in a fight only, or hidden.
   One click uses it, and it glows for as long as its effect lasts. Each stands in one of the frames of the game's extra
   button: a random one, or the one you choose. Put each where you like in the game's Edit Mode.
-- **One key for all of them,** but Lay on Hands, which keeps to its button, and your trinkets, unless you choose so. Each press uses the next one. With your health full
+- **Poisoned? Bleeding? The cure lights up:** what takes it off shows as a glowing button for as long as you have a poison, a
+  bleeding, a disease or a curse on you: your class's own spell (Purify, Cure Poison, Remove Curse and so on), or else First
+  Aid's Anti-Venoms, tourniquets and poultices, your race's ability, or a potion. The
+  tourniquets and poultices cannot be used in a fight, so those show when it is over.
+- **One key for all of them,** but Lay on Hands, which keeps to its button, and the abilities you added and your trinkets, unless you choose so. Each press uses the next one. With your health full
   it does nothing, so a press too many wastes no potion.
 - **Healers:** your fastest heal for a friendly target or focus under 50% health, or up to four heals you choose, each with a
   key of its own. Low on mana? The button of a lower rank you can still pay for shows next to it. With the key, Shift casts
@@ -158,8 +166,9 @@ buffs.
 
 Click them in your bags or drag them into the list, in the order you like. Each one gets a button while its buff is
 missing. Oils and poisons can go on the main hand, the off hand or both. Two oils or two scrolls on your list never wipe
-each other: the second one comes when you have none of the first left. Show them everywhere, not in cities and inns, or only
-in dungeons. The one key can use them too.
+each other: the second one comes when you have none of the first left. What you cannot use now, for your level or your
+weapon, is passed over until you can. Show them everywhere, not in cities and inns, or only in dungeons. The one key can use
+them too: it asks once.
 
 ## Extra for mages: Ice Barrier, through the whole fight
 
@@ -173,13 +182,14 @@ Frost Ward and Mana Shield show beside them, just as big, each with its own time
 
 ![Four layouts: row, column, next first and list](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/07_layouts.jpg)
 
-**Four layouts:** a row over your action bars, a column beside your character, a list with names and what is wrong with
-each, or the next buff big and the rest small. Yours and your group's each have their own.
+**Four layouts:** a row over your action bars, a column beside your character, a list with each buff's name and who
+misses it, or the next buff big and the rest small. Yours and your group's each have their own.
 
 ![Two skins: Game and Cooldown](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/08_skins.jpg)
 
 **Two skins:** the bronze frame of the game's bag buttons, or the look of the game's Cooldown Manager. Any size from 50%
-to 150%. Move the buttons with Alt + drag or in the game's Edit Mode.
+to 150%. Move the buttons with Alt + drag or in the game's Edit Mode. Your buffs, your group's, the rescue buttons, each
+trinket and the cures each have their own size, place and skin.
 
 ![Make it yours: Esc, Edit Mode, drag the box to the middle, Save](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/18_edit_mode.gif)
 
@@ -218,9 +228,9 @@ All nine. The screenshots here were taken on a mage; on your character the same 
 No. The game lets an addon cast only from your own click or key press. One press, one cast.
 
 **What happens in a fight?**
-The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. If you are a mage
-with Ice Barrier, the key's presses go in turn there: one tries Ice Barrier, the next one casts a buff of yours that was
-missing as the fight began, each once. The rescue buttons are in their place from the start of the fight, unseen until
+The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. The key casts each
+buff of yours that was missing as the fight began, once. If you are a mage with Ice Barrier, its presses go in turn there:
+one tries Ice Barrier, the next one casts one of the others. The rescue buttons are in their place from the start of the fight, unseen until
 your health or mana is low. A click there passes the ones for your health while that is fine. The mana gem and Evocation
 have no such sign from the game and take the click, so Evocation wants two. A healer's heals take it too while a friend is
 your target or focus: keep those where you do not click. Edit Mode moves them all.
@@ -346,10 +356,18 @@ Gerekene kadar hiçbir şey görünmez. Gerekince eksik buff'larınızın hemen 
   - Warlock: Death Coil
   - Warrior: Last Stand
   - Mage: hazır potion ya da Healthstone kalmayınca Ice Block
+- **Her düğme kendi zamanında:** potion canınız %35'in altına inince, Divine Shield ancak %15'in altında. Sınırı her biri için
+  ayrı ya da hepsi için bir tane seçin.
+- **Kendi can kurtaranlarınızı ekleyin,** sınıfınız ne olursa olsun, en çok dört tane: Divine Shield, Evasion, Vanish, Shield Wall,
+  Feign Death, Power Word: Shield, Barkskin, Frost Nova, ırkınızın özelliği ya da büyü kitabınızdan sürüklediğiniz bir büyü.
 - **Trinket'leriniz hep elinizin altında:** takılı olup kullanılabilen her birinin kendi düğmesi olur: her zaman ya da yalnız savaşta görünür, isterseniz gizlenir.
   Tek tıklamayla kullanılır, etkisi sürdükçe çevresi parlar. Her biri oyunun ekstra düğme çerçevelerinden birinin
   içindedir: rastgele ya da sizin seçtiğiniz. Her birini oyunun Düzen Modu'nda istediğiniz yere koyun.
-- **Hepsi için tek tuş.** Lay on Hands tuşa dahil değildir, düğmesinden atılır. Trinket'ler de siz seçmedikçe öyledir. Her basış sıradakini kullanır.
+- **Zehirlendiniz mi, kanamanız mı var? Çaresi parlar:** üzerinizde zehir, kanama, hastalık ya da lanet olduğu sürece onu kaldıran
+  şey parlayan bir düğme olarak çıkar: sınıfınızın büyüsü (Purify, Cure Poison, Remove Curse gibi), yoksa First Aid'in
+  Anti-Venom'ları, turnikeleri ve lapaları, ırkınızın özelliği ya da bir potion.
+  Turnike ve lapa savaşta kullanılamadığı için savaş bitince çıkar.
+- **Hepsi için tek tuş.** Lay on Hands tuşa dahil değildir, düğmesinden atılır. Eklediğiniz özellikler ve trinket'ler de siz seçmedikçe öyledir. Her basış sıradakini kullanır.
   Canınız doluyken bir şey yapmaz, yani fazladan bir basış potion'ınızı harcamaz.
 - **Healer'lar:** canı %50'nin altına inen dost hedefinize ya da focus'unuza en hızlı heal'iniz ya da sizin seçtiğiniz en çok
   dört heal, her biri kendi tuşuyla. Mananız mı az? Yanında mananızın yettiği düşük rank'ın düğmesi çıkar. Tuşla birlikte
@@ -382,8 +400,9 @@ rütbe atılır; seviyesi yetmediği için büyünüz boşa gitmez.
 
 Çantanızdan tıklayın ya da listeye sürükleyin, sırasını siz belirleyin. Buff'ı yokken her birinin düğmesi çıkar. Yağ ve
 zehirler ana el, yan el ya da iki el için seçilebilir. Listenizdeki iki yağ ya da iki scroll birbirini silmez: ikincisi,
-birincisi çantanızda bitince çıkar. Her yerde, şehir ve han dışında ya da yalnız zindanda çıksınlar. İsterseniz tek tuş
-bunları da kullanır.
+birincisi çantanızda bitince çıkar. Seviyeniz ya da silahınız yüzünden şu an kullanamadığınız eşya, kullanabileceğiniz
+zamana kadar atlanır. Her yerde, şehir ve han dışında ya da yalnız zindanda çıksınlar. İsterseniz tek tuş bunları da
+kullanır: bir kez sorar.
 
 ### Mage'lere ek: savaş boyunca Ice Barrier
 
@@ -396,7 +415,8 @@ Mana Shield de yanlarında, aynı boyda, kendi süreleriyle çıkar.
 - **Dört diziliş:** action bar'ların üstünde sıra, karakterinizin yanında sütun, adıyla ve durumuyla liste ya da sıradaki
   büyük, kalanlar küçük. Sizinkiler ve grubunkiler için ayrı seçilir.
 - **İki skin:** oyunun çanta düğmelerinin bronz çerçevesi ya da Cooldown Manager'ının görünümü.
-- **Boyut ve yer:** %50 ile %150 arası. Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır.
+- **Boyut ve yer:** %50 ile %150 arası. Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır. Sizin buff'larınız,
+  grubunkiler, acil düğmeler, her trinket ve zehir düğmelerinin boyutu, yeri ve skini ayrı ayrıdır.
 - **Mıknatıslı Düzen Modu:** düğmeler ızgaraya, ekranın ortasına ve yanlarındaki barlara oturur. Sol, orta, sağ ve ne zaman
   görünecekleri de orada seçilir: her zaman, savaşta, savaş dışında, grupta, zindan ve raid'de.
 - **Yalnız istedikleriniz:** her buff açılıp kapatılabilir; kendinizinki, partininki ve raid'inki de öyle. Bir düğmeye
@@ -423,8 +443,8 @@ Hayır. Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tu�
 
 **Savaşta ne olur?**
 Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar.
-Mage iseniz ve Ice Barrier'ınız varsa basışlar sırayla gider: biri Ice Barrier'ı dener, sonraki savaş başında eksik olan
-buff'larınızdan birini atar, her birini bir kez. Acil düğmeleri savaşın başından beri yerindedir; canınız ya da mananız
+Tek tuş, savaş başında sizde eksik olan buff'ların her birini bir kez atar. Mage iseniz ve Ice Barrier'ınız varsa basışlar
+sırayla gider: biri Ice Barrier'ı dener, sonraki ötekilerden birini atar. Acil düğmeleri savaşın başından beri yerindedir; canınız ya da mananız
 azalana kadar görünmezler. Canınız iyiyken oraya tıklamanız can düğmelerini geçer, oyun dünyasına gider. Mana taşı ile
 Evocation için oyunda böyle bir belirti yok, tıklamayı onlar alır; bu yüzden Evocation iki tıklama ister. Dost bir hedefiniz
 ya da focus'unuz varken heal düğmeleri de tıklamayı alır; onlar tıklamadığınız bir yerde dursun. Hepsinin yerini Düzen

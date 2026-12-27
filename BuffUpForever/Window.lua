@@ -141,7 +141,7 @@ local function tile(parent, x, y, word, get, set)
 end
 
 -- A layout small on its tile, the way its buttons stand on the screen: the icons of the buffs that row shows (4 side by
--- side, 3 one under another), a list's with the game's bars. As big as the 37 px above the tile's word let them be.
+-- side, 3 one under another), a list's with two lines for its words. As big as the 37 px above the tile's word let them be.
 local function sketch(b, way, icons)
 	local n = math.min(#icons, (way == "column" or way == "list") and 3 or 4)
 	b.pics = {}
@@ -167,7 +167,9 @@ local function sketch(b, way, icons)
 				icon(i, -5.5, top + (i - 1) * 13, 11)
 			else
 				icon(i, -31, top + (i - 1) * 13, 11)
-				box(-17, top + (i - 1) * 13 + 1, 48, 9, "Interface\\TargetingFrame\\UI-StatusBar"):SetVertexColor(0.6, 0.5, 0.36)
+				local y, bar = top + (i - 1) * 13, "Interface\\TargetingFrame\\UI-StatusBar"
+				box(-16, y + 2, 47, 3, bar):SetVertexColor(0.9, 0.85, 0.75)
+				box(-16, y + 7, 30, 2, bar):SetVertexColor(0.6, 0.5, 0.36)
 			end
 		end
 	else -- the next one big, the rest small beside it, their bottoms in line
@@ -376,6 +378,7 @@ local function dropHere()
 	return true
 end
 
+local TOO_HIGH = { 1, 0.3, 0.3 }
 local KINDS = { food = { "Yemek", "Food" }, elixir = { "İksir", "Elixir" }, weapon = { "Silah", "Weapon" } }
 
 local function buildItems(page)
@@ -461,6 +464,12 @@ local function buildItems(page)
 				GameTooltip:AddLine(T(L("Yedek: silahta " .. name .. " ile aynı yere sürülür, biri ötekini siler. O çantanda yokken sıra buna gelir.",
 					"Spare: it takes the same place on the weapon as " .. name .. ", one wipes the other. It comes when you have none of that.")), 1, 0.82, 0, true)
 			end
+			if Core.levelFor(it.id) then
+				GameTooltip:AddLine(T(L("Kullanabileceğin zamana kadar atlanır, sıra bir sonrakine geçer.", "Passed over until you can use it: the next one comes.")), 1, 0.82, 0, true)
+			elseif Core.noWeaponFor(it) then
+				GameTooltip:AddLine(T(L("Takılı silahına sürülmez. Uygun bir silah takana kadar atlanır, sıra bir sonrakine geçer.",
+					"It does not go on the weapon you wear. Passed over until you wear one it goes on: the next one comes.")), 1, 0.82, 0, true)
+			end
 			GameTooltip:AddLine(T(L("Sürükle: sırasını değiştir", "Drag: change its place")), 0.7, 0.7, 0.7)
 			GameTooltip:Show()
 		end)
@@ -531,13 +540,19 @@ local function buildItems(page)
 			r.kind:SetShown(it ~= nil and it.kind ~= "weapon")
 			if it then
 				local name, _, _, icon = Core.itemInfo(it.id)
-				local n = Core.count(it.id)
+				local n, min, unfit = Core.count(it.id), Core.levelFor(it.id), Core.unfit(it)
 				r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-				r.icon:SetDesaturated(n == 0)
+				r.icon:SetDesaturated(n == 0 or unfit)
 				r.name:SetText((name or "...") .. " |cff9d9d9d" .. n .. "|r")
-				local c = n > 0 and WHITE or GREY
+				local c = n > 0 and not unfit and WHITE or GREY
 				r.name:SetTextColor(c[1], c[2], c[3])
-				r.kind:SetText(T(KINDS[it.kind] and L(KINDS[it.kind][1], KINDS[it.kind][2]) or ""))
+				if min then -- (its level in the place of its kind or its hand)
+					r.hand:Hide()
+					r.kind:Show()
+				end
+				r.kind:SetText(T(min and Core.levelWord(min) or KINDS[it.kind] and L(KINDS[it.kind][1], KINDS[it.kind][2]) or ""))
+				c = min and TOO_HIGH or GREY
+				r.kind:SetTextColor(c[1], c[2], c[3])
 				r.hand:SetText(T(it.hand == 1 and L("Ana el", "Main") or it.hand == 2 and L("Yan el", "Off hand") or L("İki el", "Both")))
 			end
 		end
@@ -1038,10 +1053,46 @@ local function buildLook(page)
 		end
 	end
 
+	-- each bar has its own: which one you choose it for ("all": every one), beside the heading
 	heading(page, 4, -156, "Skin")
+	local BARS = { { "all", L("Bütün barlar", "All bars") }, { "mine", L("Benimkiler", "Mine") }, { "group", L("Grubunkiler", "The group's") },
+		{ "rescue", L("Acil düğmeleri", "Rescue buttons") }, { "trinket", "Trinket 1" }, { "trinket2", "Trinket 2" },
+		{ "cure", L("Zehir ve kanama", "Poison and bleeding") } }
+	local skinOf = "all"
+	local function wears(name)
+		for _, e in ipairs(BARS) do
+			if e[1] ~= "all" and (skinOf == "all" or skinOf == e[1]) and Buttons.skinNow(e[1]) ~= name then return false end
+		end
+		return true
+	end
+	local skins = Buttons.skins()
+	if #skins > 1 then
+		local ok, pick = pcall(CreateFrame, "DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+		if ok and pick and pick.SetupMenu then
+			pick:SetPoint("TOPLEFT", page, "TOPLEFT", 44, -147)
+			pick:SetSize(186, 25)
+			pick:SetupMenu(function(_, root)
+				for _, e in ipairs(BARS) do
+					local seen = e[1] == "all" or Buttons.skinSeen(e[1])
+					local r = root:CreateRadio(T(e[2] .. (seen and "" or L(" (çerçevesi var)", " (has a frame)"))), function(key) return skinOf == key end, function(key)
+						skinOf = key
+						Window.refresh()
+					end, e[1])
+					if not seen and r and r.SetEnabled then r:SetEnabled(false) end -- (Edit Mode: Frame, None)
+				end
+			end)
+			function pick.refresh() -- (that trinket got a frame meanwhile)
+				if skinOf == "all" or Buttons.skinSeen(skinOf) then return end
+				skinOf = "all"
+				if pick.GenerateMenu then pick:GenerateMenu() end
+			end
+			controls[#controls + 1] = pick
+			page.skinOf = pick
+		end
+	end
 	page.skin = {}
-	for i, s in ipairs(Buttons.skins()) do
-		local b = tile(page, (i - 1) * (TILE_W + 6), -174, s[2], function() return Buttons.skinNow() == s[1] end, function() Buttons.setSkin(s[1]) end)
+	for i, s in ipairs(skins) do
+		local b = tile(page, (i - 1) * (TILE_W + 6), -174, s[2], function() return wears(s[1]) end, function() Buttons.setSkin(s[1], skinOf ~= "all" and skinOf or nil) end)
 		Buttons.sample(b, 28, s[1], icon):SetPoint("TOP", b, "TOP", 0, -7)
 		tooltip(b, s[2], L(SKIN_TIPS[s[1]][1], SKIN_TIPS[s[1]][2]))
 		page.skin[s[1]] = b
@@ -1064,9 +1115,10 @@ local function buildLook(page)
 	size(-176, "mine", L("Benimkiler", "Mine"))
 	size(-204, "group", L("Grubunkiler", "The group's"))
 
-	settingCheck(page, 0, -244, "partyOnBar", L("Partiyi de grup düğmelerinde göster", "My party on the group's buttons too"),
-		L("Parti çerçevelerinin yanındaki simgeler yerine raid'deki gibi her buff için tek düğme.",
-			"One button for each buff, as in a raid, not icons beside the party frames."))
+	page.beside = check(page, 0, -244, L("Partide herkesin yanında simge", "Party: an icon beside each member"),
+		function() return not db.partyOnBar end, function(on) db.partyOnBar = not on end,
+		L("Her üyenin parti çerçevesinin yanında, onda eksik olan buff'ın simgesi. Kapalıysa raid'deki gibi: grup düğmelerinde her buff için tek düğme.",
+			"Beside each member's party frame, the icons of your buffs they miss. Off: as in a raid, one of the group's buttons for each buff."))
 	settingCheck(page, 280, -244, "locked", L("Yerlerini kilitle", "Lock their place"),
 		L("Alt + sürükle ile taşınmaz. Oyunun Düzen Modu'nda yine taşınır.", "Alt + drag does not move them. The game's Edit Mode still does."))
 	button(page, 0, -276, 270, L("Yerlerini sıfırla", "Reset their place"), function()
@@ -1074,8 +1126,8 @@ local function buildLook(page)
 		Buttons.resetPlaces()
 		Buttons.queue()
 	end)
-	hint(page, 284, -278, PAGE_W - 290, L("Taşımak: Alt + sürükle ya da oyunun Düzen Modu. Hizalama ve ne zaman görünsün de orada.",
-		"To move them: Alt + drag, or the game's Edit Mode. Alignment and when to show are there too."))
+	hint(page, 284, -278, PAGE_W - 290, L("Taşımak: Alt + sürükle ya da oyunun Düzen Modu. Hizalama ve diğer barların boyutu da orada.",
+		"To move them: Alt + drag, or the game's Edit Mode. Alignment and the other bars' size are there too."))
 	local fight = hint(page, 4, -316, PAGE_W - 8, L("Savaştasın: diziliş savaş bitince değişir.", "You are in a fight: the layout changes when it ends."))
 	function page.refresh() fight:SetShown(InCombatLockdown() and true or false) end
 end
@@ -1091,7 +1143,7 @@ local function chord(key)
 end
 
 local function keyText(key)
-	if not key or key == "" then return "-" end
+	if not key or key == "" then return L("Tuş yok", "Not bound") end -- ("-" is a key)
 	local s = GetBindingText and GetBindingText(key)
 	return (type(s) == "string" and s ~= "") and s or key
 end
@@ -1110,7 +1162,8 @@ function Window.bind(key, command)
 	return true
 end
 
--- The button that waits for a key: click it, then press one (with Shift, Ctrl or Alt), a mouse button or the wheel.
+-- The button that waits for a key: click it, then press one (with Shift, Ctrl or Alt), a mouse button or the wheel. With a
+-- key set, an X beside it takes that off again (so does a right click).
 local stopWaiting -- the one that waits now: only one at a time
 local function keyButton(page, x, y, w, command, title, ...)
 	command = command or ns.NEXT_COMMAND
@@ -1118,7 +1171,17 @@ local function keyButton(page, x, y, w, command, title, ...)
 	local waiting = false
 	b:RegisterForClicks("AnyUp")
 	b:EnableKeyboard(false)
-	function b.refresh() b:SetText(T(waiting and L("Bir tuşa bas...", "Press a key...") or keyText((GetBindingKey(command))))) end
+	b.clear = CreateFrame("Button", nil, b, "UIPanelCloseButton")
+	b.clear:SetSize(22, 22)
+	b.clear:ClearAllPoints()
+	b.clear:SetPoint("LEFT", b, "RIGHT", 2, 0)
+	tooltip(b.clear, L("Tuşu kaldır", "Remove the key"))
+	function b.refresh()
+		local key = GetBindingKey(command)
+		b:SetText(T(waiting and L("Bir tuşa bas...", "Press a key...") or keyText(key)))
+		b.clear:SetShown(key ~= nil)
+		b:SetWidth(key and w - 24 or w)
+	end
 	local function stop()
 		waiting = false
 		if stopWaiting == b.stop then stopWaiting = nil end
@@ -1127,6 +1190,11 @@ local function keyButton(page, x, y, w, command, title, ...)
 		b.refresh()
 	end
 	b.stop = stop
+	b.clear:SetScript("OnClick", function()
+		stop()
+		GameTooltip:Hide()
+		Window.bind(nil, command)
+	end)
 	local function take(key)
 		stop()
 		key = chord(key)
@@ -1173,8 +1241,8 @@ local function keyButton(page, x, y, w, command, title, ...)
 	local barrier = false -- a class with a buff for a fight (a mage): only its players read about it
 	for _, c in ipairs(Core.classBuffs(true)) do barrier = barrier or c.combat end
 	tooltip(b, L("Sıradaki eksik buff'ı at", "Cast the next missing buff"),
-		L("Her basışta sıradaki: " .. (barrier and "önce Ice Barrier (yalnız manan bitmişse su ondan önce gelir), sonra" or "önce") .. " sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar. İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın." .. (barrier and " Savaşta bir basış Ice Barrier'ı dener, sonraki savaş başında eksik olan buff'larından birini; her birini bir kez atar." or ""),
-			"Each press casts the next one: first " .. (barrier and "Ice Barrier (only a drink when your mana is gone comes before it), then " or "") .. "yours, then those of your group within reach, then the ones about to end. Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up." .. (barrier and " In a fight one press tries Ice Barrier, the next one a buff of yours that was missing as the fight began; each of those once." or "")),
+		L("Her basışta sıradaki: " .. (barrier and "önce Ice Barrier (yalnız manan bitmişse su ondan önce gelir), sonra" or "önce") .. " sende eksikler, sonra grubunda menzilde olanlar, sonra bitmek üzere olanlar. İksir, scroll ve silah yağı bunlardan sonra, yemek ve su en son gelir. Manan yetmeyen büyü atlanır. Yerken basarsan kalkmazsın." .. (barrier and " Savaşta bir basış Ice Barrier'ı dener, sonraki savaş başında eksik olan buff'larından birini; her birini bir kez atar." or " Savaşta, savaş başında sende eksik olanların her birini bir kez atar."),
+			"Each press casts the next one: first " .. (barrier and "Ice Barrier (only a drink when your mana is gone comes before it), then " or "") .. "yours, then those of your group within reach, then the ones about to end. Elixirs, scrolls and oils come after these, food and water last. A spell you have too little mana for is passed over. Pressed while you eat it does not have you stand up." .. (barrier and " In a fight one press tries Ice Barrier, the next one a buff of yours that was missing as the fight began; each of those once." or " In a fight it casts each buff of yours that was missing as the fight began, once.")),
 		L("Tıkla, sonra bir tuşa bas (Shift, Ctrl, Alt ya da fare tekerleği ile de olur).", "Click it, then press a key (Shift, Ctrl, Alt and the mouse wheel work too)."),
 		L("Sağ tık: tuşu sil · Esc: vazgeç", "Right click: clear the key · Esc: cancel"))
 	controls[#controls + 1] = b
@@ -1225,6 +1293,84 @@ end
 local KEY_HELP = { "Tıkla, sonra bir tuşa bas. Sağ tık: tuşu kaldır.", "Click, then press a key. Right click: no key." }
 local MARKS = { 10, 15, 20, 25, 30, 35, 40, 50, 60, 70, 80, 90 }
 
+-- The health buttons' own marks, on a panel over the tab: a line for each button. It goes with the tab, or with its button.
+local function buildMarks(page, over)
+	local Rescue, STEP, ROWS = ns.Rescue, 24, 10
+	local own, list = { 0 }, {} -- (0: the one for all)
+	for i, v in ipairs(MARKS) do own[i + 1] = v end
+	local p = CreateFrame("Frame", nil, page, "BackdropTemplate")
+	p:SetPoint("TOPRIGHT", over, "BOTTOMRIGHT", 0, -2)
+	p:SetWidth(348)
+	p:SetFrameLevel((page:GetFrameLevel() or 1) + 40)
+	p:SetBackdrop(TOOLTIP)
+	p:SetBackdropColor(0.05, 0.05, 0.05, 1)
+	p:SetBackdropBorderColor(0.6, 0.6, 0.6)
+	local back = p:CreateTexture(nil, "BACKGROUND") -- (nothing of the tab shows through)
+	back:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -4)
+	back:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 4)
+	back:SetColorTexture(0.05, 0.05, 0.05, 1)
+	p:EnableMouse(true)
+	p:Hide()
+	page:HookScript("OnHide", function() p:Hide() end)
+	heading(p, 12, -10, L("Her düğmenin kendi can sınırı", "A mark for each button"))
+	local close = CreateFrame("Button", nil, p, "UIPanelCloseButton")
+	close:SetSize(20, 20)
+	close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -5, -5)
+	close:SetScript("OnClick", function() p:Hide() end)
+	p.rows = {}
+	for i = 1, ROWS do
+		local y = -30 - (i - 1) * STEP
+		local icon = p:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(20, 20)
+		icon:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 1)
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		local name = oneLine(text(p, GameFontHighlight, nil, "LEFT", 158))
+		name:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+		local function get() return list[i] and list[i].own or 0 end
+		local function set(v)
+			if not list[i] then return end
+			Rescue.setMark(list[i].key, v ~= 0 and v or nil)
+			changed()
+		end
+		local b = cycle(p, 200, y, 136, own, get, function() end, function(v)
+			return v == 0 and L("ortak: %" .. db.rescueAt, "for all: " .. db.rescueAt .. "%") or L("%" .. v .. " altında", "Under " .. v .. "%")
+		end, function() return list[i] and list[i].name or "" end,
+			L("Düğmesi canın bunun altına inince çıkar. \"ortak\": sekmedeki sınır geçerlidir.", "Its button shows when your health is under this. \"for all\": it goes by the mark on the tab."),
+			function()
+				return get() > 35 and db.rescueLow and L("%35'ten yüksek: bu düğme canın ne olursa olsun tıklamayı alır.", "Over 35%: this button takes a click at any health.") or nil
+			end, L("Sol tık: artır, sağ tık: azalt", "Left click: up, right click: down"))
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		b:SetScript("OnClick", function(_, mouse)
+			local at = 1
+			for k, v in ipairs(own) do if v == get() then at = k end end
+			set(own[(at - 1 + (mouse == "RightButton" and -1 or 1)) % #own + 1])
+		end)
+		local fresh = b.refresh
+		function b.refresh()
+			local e = list[i]
+			b:SetShown(e ~= nil)
+			icon:SetShown(e ~= nil)
+			name:SetShown(e ~= nil)
+			if not e then return end
+			fresh()
+			icon:SetTexture(e.icon)
+			name:SetText(T(e.name))
+			local c = e.own and WHITE or GREY
+			name:SetTextColor(c[1], c[2], c[3])
+		end
+		p.rows[i], b.name, b.art = b, name, icon
+	end
+	p.note = hint(p, 12, 0, 324, L("Tuş canını okuyamaz: basınca önce sınırı yüksek olanı kullanır, sınırı düşük olanı sonraki basışlarda.",
+		"The key cannot read your health: it uses what has the higher mark first, the rest with the next presses."))
+	function p.look() -- (before the rows' own refresh)
+		list = p:IsShown() and Rescue.marks() or {}
+		local n = math.min(#list, ROWS)
+		p.note:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -34 - n * STEP)
+		p:SetHeight(34 + n * STEP + 36)
+	end
+	return p
+end
+
 local function buildRescue(page)
 	local Rescue = ns.Rescue
 	if not Rescue then
@@ -1250,6 +1396,22 @@ local function buildRescue(page)
 			.. (Rescue.isMage() and L(" Hazır potion ya da Healthstone kalmayınca Ice Block çıkar (talent'ın varsa).",
 				" With no potion or Healthstone ready, Ice Block shows (if you have the talent).") or ""))
 	page.rescueAt = mark(-19, "rescueAt", function() return db.rescue end, L("Can bunun altına inince çıkar", "Shows when your health is under this"), change)
+	-- each button's own mark
+	page.marks = button(page, 420, -43, 140, "", function()
+		page.markList:SetShown(not page.markList:IsShown())
+		Window.refresh()
+	end)
+	page.markList = buildMarks(page, page.marks)
+	function page.marks.refresh()
+		local n = 0
+		for _ in pairs(db.rescueMarks) do n = n + 1 end
+		page.marks:SetText(T(L("Ayrı sınırlar", "Separate marks") .. (n > 0 and " (" .. n .. ")" or "")))
+		if db.rescue then page.marks:Enable() else page.marks:Disable() page.markList:Hide() end
+		page.markList.look()
+	end
+	tooltip(page.marks, L("Her düğmeye ayrı can sınırı", "A mark for each button"),
+		L("Örnek: potion %35'in altında, Divine Shield %15'in altında çıksın.", "For example: the potion under 35%, Divine Shield under 15%."))
+	table.insert(controls, 1, page.marks) -- (before the lines it fills)
 	page.rescueKey = keyButton(page, 420, -19, 140, ns.RESCUE_COMMAND, L("Acil can tuşu", "The key for your health"),
 		L("Her basış: sıradaki hazır eşya (Healthstone, sonra potion, aşağıda seçersen trinket'lerin) ve sınıfının heal'i. Yalnız savaşta çalışır.",
 			"Each press: the next item that is ready (Healthstone, then potion, then your trinkets if you choose so below) and your class's heal. It works in a fight only.")
@@ -1258,9 +1420,9 @@ local function buildRescue(page)
 		L(KEY_HELP[1], KEY_HELP[2]))
 
 	settingCheck(page, 0, -42, "rescueLow", L("Acil can tuşu ve düğmeleri yalnız canın azken çalışsın", "The key and buttons for your health work only while it is low"),
-		L("Canın az değilken tuşa basman potion'ını ve büyünü harcamaz, düğmelerin yerine tıklaman da oyun dünyasına gider. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa ya da üstteki sınırın %35'ten yüksekse her zaman çalışırlar. Alt basılıyken canın ne olursa olsun çalışırlar. Dost hedefin ve focus'un yokken heal düğmeleri de böyledir; sana heal o zaman en erken %35'te görünür.",
-			"While your health is not low a press spends no potion and no spell, and a click where the buttons are goes to the game world. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings, or your mark above 35%, they always work. With Alt held they work at any health. With no friendly target or focus the heal buttons do the same: a heal for you then shows under 35% at the soonest."))
-		.label:SetWidth(PAGE_W - 40)
+		L("Canın az değilken tuşa basman potion'ını ve büyünü harcamaz, düğmelerin yerine tıklaman da oyun dünyasına gider. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa her zaman çalışırlar; sınırı %35'ten yüksek olan düğme de, öyle birini kullanan tuş da. Alt basılıyken canın ne olursa olsun çalışırlar. Dost hedefin ve focus'un yokken heal düğmeleri de böyledir; sana heal o zaman en erken %35'te görünür.",
+			"While your health is not low a press spends no potion and no spell, and a click where the buttons are goes to the game world. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings they always work; so does a button with a mark above 35%, and the key when it uses such a one. With Alt held they work at any health. With no friendly target or focus the heal buttons do the same: a heal for you then shows under 35% at the soonest."))
+		.label:SetWidth(390)
 
 	page.trinkets = {}
 	for i, bar in ipairs(ns.TRINKET_BARS) do
@@ -1290,7 +1452,98 @@ local function buildRescue(page)
 		L("Acil can tuşu trinket'lerini de kullanır: Healthstone ve potion'dan sonraki basışlarda, gizlediklerini de. Savaş başlarken bekleme süresi dolmamış olanı o savaşta atlar.",
 			"The key for your health uses your trinkets too, a hidden one as well: with the presses after the Healthstone and the potion. One still on cooldown as a fight starts is left out in that fight."))
 
-	local y = -110
+	-- your own abilities: the icons of those you know, a click makes one a button; the last place takes any other from your spellbook
+	page.savers = {}
+	local strip = CreateFrame("Frame", nil, page)
+	strip:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -95)
+	strip:SetSize(408, 28)
+	strip:EnableMouse(true)
+	local word = oneLine(text(strip, GameFontHighlight, nil, "LEFT", 106))
+	word:SetPoint("LEFT", strip, "LEFT", 5, 0)
+	word:SetText(T(L("Özelliklerin:", "Your abilities:")))
+	local function dropSpell()
+		local kind, pets, _, id = Core.ask(GetCursorInfo)
+		if kind == nil then return false end
+		if kind == "petaction" then id = type(pets) == "number" and pets > 10 and pets or nil end -- (from your pet's bar; under that: Attack, Follow...)
+		if (kind ~= "spell" and kind ~= "petaction") or type(id) ~= "number" then
+			Core.Print(L("Buraya büyü kitabından bir büyü sürükle.", "Drag a spell here from your spellbook."))
+			return true
+		end
+		ClearCursor()
+		local ok, why = Rescue.dropSaver(id)
+		if not ok then Core.Print(why) end
+		changed()
+		return true
+	end
+	strip:SetScript("OnReceiveDrag", dropSpell)
+	strip:SetScript("OnMouseUp", dropSpell)
+	for i = 1, 10 do
+		local b = CreateFrame("Button", nil, strip)
+		b:SetSize(26, 26)
+		b:SetPoint("LEFT", strip, "LEFT", 110 + (i - 1) * 29, 0)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetAllPoints(b)
+		b.on = b:CreateTexture(nil, "OVERLAY")
+		b.on:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+		b.on:SetBlendMode("ADD")
+		b.on:SetAllPoints(b)
+		b.place = text(b, NumberFontNormalSmall, WHITE, "RIGHT")
+		b.place:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
+		light(b, ICON_LIGHT)
+		b:SetScript("OnReceiveDrag", dropSpell)
+		b:SetScript("OnClick", function()
+			if dropSpell() then return end
+			if not b.saver then return Core.Print(L("Buraya büyü kitabından bir büyü sürükle.", "Drag a spell here from your spellbook.")) end
+			local ok, why = Rescue.pickSaver(b.saver.id, not Rescue.saverPlace(b.saver.id))
+			if not ok then Core.Print(why) end
+			GameTooltip:Hide()
+			changed()
+		end)
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			local s = self.saver
+			if not s then
+				GameTooltip:AddLine(T(L("Başka bir özellik ekle", "Add another ability")), 1, 0.82, 0)
+				GameTooltip:AddLine(T(L("Büyü kitabından bir büyüyü buraya sürükle. En çok " .. ns.MAX_SAVERS .. " özellik düğme olur.",
+					"Drag a spell here from your spellbook. " .. ns.MAX_SAVERS .. " abilities at most are buttons.")), 1, 1, 1, true)
+			else
+				if not pcall(GameTooltip.SetSpellByID, GameTooltip, s.spell) then GameTooltip:AddLine(T(s.name), 1, 0.82, 0) end
+				if s.stance then
+					local stance = Core.spellName(ns.STANCES[s.stance]) or "?"
+					GameTooltip:AddLine(T(L(stance .. " ister. Başka duruştaysan ilk basış o duruşa geçirir, ikincisi bunu atar.",
+						"It wants " .. stance .. ". In another stance the first press takes that one, the second casts this.")), 1, 0.82, 0, true)
+				end
+				GameTooltip:AddLine(T(Rescue.saverPlace(s.id) and L("Tıkla: acil düğmelerinden çıkar", "Click: take it off the rescue buttons")
+					or L("Tıkla: acil düğmelerine ekle", "Click: add it to the rescue buttons")), 0.7, 0.7, 0.7)
+			end
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		page.savers[i] = b
+	end
+	function strip.refresh()
+		local list = Rescue.savers()
+		for i, b in ipairs(page.savers) do
+			local s = i < #page.savers and list[i] or nil
+			b.saver = s
+			b:SetShown(s ~= nil or i == math.min(#list, #page.savers - 1) + 1)
+			local place = s and Rescue.saverPlace(s.id, list)
+			b.icon:SetTexture(s and (Core.spellIcon(s.spell) or "Interface\\Icons\\INV_Misc_QuestionMark") or "Interface\\PaperDollInfoFrame\\Character-Plus")
+			if s then b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) else b.icon:SetTexCoord(0, 1, 0, 1) end
+			b.icon:SetDesaturated(s ~= nil and not (place and db.rescue))
+			b.icon:SetAlpha((not s or place) and db.rescue and 1 or 0.55)
+			b.on:SetShown(place ~= nil and db.rescue and true or false)
+			b.place:SetText(place and tostring(place) or "")
+			if db.rescue then b:Enable() else b:Disable() end
+		end
+	end
+	controls[#controls + 1] = strip
+	page.saverKey = settingCheck(page, 414, -97, "saverKey", L("Can tuşunda da", "On the health key too"),
+		L("Acil can tuşu seçtiğin özellikleri de atar: her basış sıradakini, sınıfının heal'inden önce. Savaş başlarken bekleme süresi dolmamış olanı o savaşta atlar.",
+			"The key for your health casts the abilities you chose too: the next one with each press, before your class's heal. One still on cooldown as a fight starts is left out in that fight."),
+		function() return db.rescue end)
+
+	local y = -134
 	if Rescue.isMage() then
 		heading(page, 4, y, L("Manan azalınca (savaşta)", "Your mana low (in a fight)"))
 		page.mana = settingCheck(page, 0, y - 16, "manaRescue", L("Mana taşı ve Evocation", "Mana gem and Evocation"),
@@ -1318,7 +1571,8 @@ local function buildRescue(page)
 		hint(page, 4, y - 44, PAGE_W - 8, L("Düğme olacak heal'ler (en çok 4). Tuşları her zaman çalışır, düğme görünmese de.",
 			"The heals that are buttons (4 at most). Their keys always work, also while the button does not show."))
 		local known = {}
-		for i = 1, 5 do
+		local most = #ns.HEALS[Core.playerClass()]
+		for i = 1, most do
 			local top = y - 62 - (i - 1) * 25
 			local function heal() return known[i] end
 			local cb = check(page, 14, top, "", function() return heal() and Rescue.picked(heal().key) end, function(on) Rescue.pick(heal().key, on) end, nil, function() return db.heal end)
@@ -1356,11 +1610,14 @@ local function buildRescue(page)
 			end
 			page.healKeys[i] = key
 		end
-		y = y - 62 - 5 * 25 - 8
+		y = y - 62 - most * 25 - 4
 	end
 	page.faint = settingCheck(page, 0, y, "rescueFaint", L("Gerek yokken de soluk dursunlar", "Faint while there is no need, not unseen"),
 		L("Kapalıyken düğmeler gerekene kadar hiç görünmez. Oyun savaşta düğme ekletmediği için savaşta yerlerinde yine dururlar. Üstteki \"yalnız canın azken\" kutusu açıkken can düğmelerinin yerine tıklaman canın az değilse oyun dünyasına gider, heal düğmelerininki de dost hedefin ya da focus'un yoksa. Dost hedefin varken heal düğmelerinin, her zaman da mana düğmelerinin yeri tıklamayı alır (Evocation iki tıklama ister): sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy.",
 			"Off: the buttons are not seen until they are needed. The game lets no button come in a fight, so in one they are in their place all the same. With the box \"only while it is low\" above on, a click where the health buttons are goes to the game world while your health is not low, and one where the heals are while you have no friendly target or focus either. With one the heals' place takes the click, the mana buttons' always does (Evocation wants two): if you click there often, put them elsewhere in Edit Mode."))
+	page.cure = settingCheck(page, 320, y, "cure", L("Zehir ve kanama düğmesi", "Poison and bleeding button"),
+		L("Üzerinde zehir, kanama, hastalık ya da lanet varken onu kaldıran şeyin düğmesi çıkar ve parlar: sınıfının büyüsü (Purify, Cure Poison, Remove Curse gibi), yoksa First Aid'in Anti-Venom'u, turnikesi, lapası, ırkının özelliği ya da bir potion. Tıkla: kullanılır. Sana olmayan ya da işe yaramayan eşya atlanır. Turnike ve lapa savaşta kullanılamadığı için onların düğmesi savaştan sonra çıkar. Savaşta düğme görünmezken de yerinde durur: oraya tıklama onu kullanabilir. Yeri ve boyutu: Alt basılıyken sürükle ya da oyunun Düzen Modu.",
+			"While you have a poison, a bleeding, a disease or a curse on you, the button of what takes it off shows and glows: a spell of your class (Purify, Cure Poison, Remove Curse and so on), else First Aid's Anti-Venom, tourniquet or poultice, your race's ability or a potion. A click uses it. An item you cannot use, or that does not help, is passed over. The tourniquets and poultices cannot be used in a fight: their button comes after it. In a fight the button is in its place while unseen too: a click there may use it. Its place and size: drag it with Alt held, or the game's Edit Mode."))
 	hint(page, 4, y - 30, PAGE_W - 8, L("Yerleri: eksik buff düğmelerinin üstü. Oyunun Düzen Modu'nda ayrı kutuları var: yerini, boyutunu, sıra ya da sütun olmasını seç.",
 		"Their place: over the buttons of your missing buffs. In the game's Edit Mode they have a box of their own: its place, size, a row or a column."))
 end

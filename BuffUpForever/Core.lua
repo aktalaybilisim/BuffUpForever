@@ -242,6 +242,26 @@ function Core.count(id)
 	return ask((C_Item and C_Item.GetItemCount) or GetItemCount, id) or 0
 end
 
+function Core.minLevel(id)
+	local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+	return type(min) == "number" and min or 0
+end
+-- What the game refused you to use: [item > slot (the weapon it was for; 0: none)] = your level and that weapon then. It is
+-- passed over until one of them is another.
+local turnedDown = {}
+local function standing(slot) return tostring(ask(UnitLevel, "player")) .. "/" .. tostring(slot and ask(GetInventoryItemID, "player", slot)) end
+local function wasRefused(id, slot) return turnedDown[id .. ">" .. (slot or 0)] == standing(slot) end
+-- The level an item wants while yours is too low for it; 0: the game refused it. nil: you can use it.
+function Core.levelFor(id)
+	local level = ask(UnitLevel, "player")
+	local min = type(level) == "number" and Core.minLevel(id) or 0
+	if min > 0 and min > level then return min end
+	return wasRefused(id) and 0 or nil
+end
+function Core.levelWord(min)
+	return min > 0 and L("Seviye ", "Level ") .. min or L("Kullanılmaz", "Not usable")
+end
+
 -- the name and ID of an item's Use: spell
 function Core.itemSpell(id)
 	return ask((C_Item and C_Item.GetItemSpell) or GetItemSpell, id)
@@ -357,8 +377,9 @@ function Core.drinks(id)
 	return Core.sits(id) and kinds[id][5]
 end
 
--- Does it go on the weapon you hold in this slot? on: "staff", "dagger"... (nil or another word: on any)
-local SUBCLASS = { staff = { [10] = true }, dagger = { [15] = true }, sword = { [7] = true, [8] = true }, axe = { [0] = true, [1] = true },
+-- Does it go on the weapon you hold in this slot? on: "staff", "dagger"... (nil or another word: on any; the game's tables)
+local SUBCLASS = { sharp = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true }, blunt = { [4] = true, [5] = true, [10] = true, [13] = true },
+	staff = { [10] = true }, dagger = { [15] = true }, sword = { [7] = true, [8] = true }, axe = { [0] = true, [1] = true },
 	mace = { [4] = true, [5] = true }, polearm = { [6] = true } }
 local function goesOn(on, slot)
 	local set = on and SUBCLASS[on]
@@ -367,6 +388,20 @@ local function goesOn(on, slot)
 	local of = held and ask(function() return (select(7, ((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant)(held))) end)
 	return type(of) ~= "number" or set[of] == true
 end
+
+-- Has an oil, a stone... of your list no weapon of yours to go on? (A Weightstone with a sword in hand; or the game refused it.)
+function Core.noWeaponFor(it)
+	if it.kind ~= "weapon" then return false end
+	local _, _, on = Core.itemKind(it.id)
+	for hand = 1, 2 do
+		local slot = hand == 1 and 16 or 17
+		if (it.hand == nil or it.hand == hand) and ask(GetInventoryItemID, "player", slot) and (hand == 1 or Core.offHandWeapon())
+			and goesOn(on, slot) and not wasRefused(it.id, slot) then return false end
+	end
+	return true
+end
+-- Is it passed over now?
+function Core.unfit(it) return Core.levelFor(it.id) ~= nil or Core.noWeaponFor(it) end
 
 -- Each item in your bags once
 local function eachBagItem(fn)
@@ -408,8 +443,7 @@ local function edible(id)
 	local text = Core.itemText(id)
 	sitting[use] = not drinks and "food" or (text or ""):find("%f[%a]eating%f[%A]") and "both" or "drink"
 	if kind ~= "food" and kind then return false, late or not text end
-	local _, _, _, _, min = ask((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
-	local out = { id = id, spell = spell, min = type(min) == "number" and min or 0, conjured = (text or ""):find(CONJURED, 1, true) ~= nil }
+	local out = { id = id, spell = spell, min = Core.minLevel(id), conjured = (text or ""):find(CONJURED, 1, true) ~= nil }
 	if kind == "food" then
 		out.food, out.rank = true, Parser.foodRank(text, ns.FOOD_STATS, ns.FOOD_WEIGHTS[Core.playerClass()])
 	end
@@ -438,9 +472,9 @@ end
 -- The food to offer when your list has none in the bags: the one you ate last, else the best there for your class (of
 -- two as good the higher level one) that you are high enough for. nil: none.
 function Core.bagFood()
-	local level, best = ask(UnitLevel, "player"), nil
+	local best
 	for _, f in ipairs(bagFoods()) do
-		if type(level) ~= "number" or f.min <= level then
+		if not Core.levelFor(f.id) then
 			if f.id == db.lastFood then return f.id end
 			if (f.rank > 0 or not Core.english()) and (not best or f.rank > best.rank or (f.rank == best.rank and f.min > best.min)) then best = f end
 		end
@@ -450,14 +484,14 @@ end
 
 -- The one that gives the most back, of two as good the conjured one. nil: none you can eat or drink.
 local function bestOf(list)
-	local level, best = ask(UnitLevel, "player"), nil
+	local best
 	local function better(a, b)
 		if a.gives ~= b.gives then return a.gives > b.gives end
 		if a.min ~= b.min then return a.min > b.min end
 		return a.conjured and not b.conjured
 	end
 	for _, w in ipairs(list) do
-		if (type(level) ~= "number" or w.min <= level) and (not best or better(w, best)) then best = w end
+		if not Core.levelFor(w.id) and (not best or better(w, best)) then best = w end
 	end
 	return best and best.id
 end
@@ -709,13 +743,14 @@ local function coating(hand, imbues)
 	return false
 end
 
--- The item above entry i of your list that goes to the same place: i waits until that one is not in your bags
+-- The item above entry i of your list that goes to the same place: i waits until that one is not in your bags. (One you
+-- cannot use now keeps nothing waiting.)
 function Core.spareOf(i)
 	local it = db.items[i]
-	if not it or it.kind ~= "weapon" then return nil end
+	if not it or it.kind ~= "weapon" or Core.unfit(it) then return nil end
 	for k = 1, i - 1 do
 		local o = db.items[k]
-		if o.kind == "weapon" and (o.hand == nil or it.hand == nil or o.hand == it.hand) and placeOf(1, imbuesOf(o.id)) == placeOf(1, imbuesOf(it.id)) then
+		if o.kind == "weapon" and not Core.unfit(o) and (o.hand == nil or it.hand == nil or o.hand == it.hand) and placeOf(1, imbuesOf(o.id)) == placeOf(1, imbuesOf(it.id)) then
 			return o.id
 		end
 	end
@@ -1476,6 +1511,17 @@ local function prune()
 	end)
 end
 
+-- The best rank of def you know that lands on a member. nil: none does (they are of too low a level).
+local function rankOn(def, m)
+	local top = Core.topIndex(def.ranks)
+	return top and (m.me and top or Parser.rankFor(def.levels, top, levelOf(m)))
+end
+-- Could you give a member that blessing: you know it, it lands on them, and nobody has given it yet?
+local function free(m, kind)
+	local bl = ns.BLESSINGS[kind]
+	return not (kind == "salvation" and m.tank) and Core.knowsSpell(bl.spell) and rankOn(bl, m) and Core.find(m, blessingNames(kind)) == nil
+end
+
 -- A paladin's blessing for a member: the one of the plan you share, else the one set for their class, else (auto)
 -- the first of what the class wants (ns.BLESS_ORDER) that you know. One another paladin already gave them is left out:
 -- auto takes the next one. nil: none.
@@ -1483,31 +1529,36 @@ function Core.blessingFor(m)
 	local class = m.class or ""
 	local v = chosen(class) or "auto"
 	if v == "none" then return nil end
-	local function free(kind)
-		return not (kind == "salvation" and m.tank) and Core.knowsSpell(ns.BLESSINGS[kind].spell) and Core.find(m, blessingNames(kind)) == nil
-	end
 	local plan = Core.blessPlan(class)
 	local yours = plan and plan[Core.group()[1].key]
 	local kind = yours
 	for _ = 1, 8 do -- yours is on them from someone you share with: you give theirs (that one too: the next one's)
 		if not kind then break end
-		if free(kind) then return kind end
+		if free(m, kind) then return kind end
 		local e = Core.find(m, blessingNames(kind))
 		kind = e and e.by and plan[e.by] or nil
 	end
 	if plan and yours ~= v or v == "salvation" and m.tank then v = "auto" end
-	if v ~= "auto" and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) then return free(v) and v or nil end
+	if v ~= "auto" and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) then return free(m, v) and v or nil end
 	for _, kind in ipairs(ns.BLESS_ORDER[class] or ns.BLESS_ORDER.other) do
-		if not othersGive(plan, kind) and free(kind) then return kind end
+		if not othersGive(plan, kind) and free(m, kind) then return kind end
 	end
 	return nil
 end
 
--- One of yours is on a member: the blessing to offer, and whether now (else as it ends). The same one again, and the one of
--- the plan now only when whoever gives yours by the plan does not give that one in its place: a low level paladin who knows
--- nothing but Might, one who keeps to what PallyPower says. And when you were assigned another one since you cast it (e).
--- Not in a fight: nothing is missing.
+-- One of yours is about to end, and you share with nobody: what comes after it. What is set for the class, on auto Kings
+-- (you gave Might before you learned it), and the same one again where that cannot be given.
+local function renewed(m, kind)
+	local v = chosen(m.class)
+	if not v or not Core.knowsSpell(ns.BLESSINGS[v].spell) then v = "kings" end
+	return v ~= kind and free(m, v) and v or kind
+end
+-- One of yours is on a member: the blessing to offer (nil: none, as you set for the class), and whether now (else as it
+-- ends). With a plan the same one again, and the one of the plan now only when whoever gives yours by the plan does not give
+-- that one in its place: a low level paladin who knows nothing but Might, one who keeps to what PallyPower says. And when you
+-- were assigned another one since you cast it (e). Not in a fight: nothing is missing.
 local function nextBlessing(m, kind, e, hidden)
+	if chosen(m.class) == "none" then return nil, false end
 	if not kind or hidden or InCombatLockdown() then return kind, false end
 	if kind == "salvation" and m.tank then -- (the greater one lands on the whole class)
 		local other = Core.blessingFor(m)
@@ -1517,14 +1568,14 @@ local function nextBlessing(m, kind, e, hidden)
 	if chosen(m.class) ~= set then set = nil end
 	local yours = set
 	if plan then yours = plan[me] end
-	if not yours or yours == kind or Core.find(m, blessingNames(yours)) then return kind, false end
+	if not yours or yours == kind or Core.find(m, blessingNames(yours)) then return plan and kind or renewed(m, kind), false end
 	local at = pally.at[m.class]
 	if yours == set and at and type(e.exp) == "number" and type(e.dur) == "number" and e.exp > 0 and e.exp - e.dur < at then return yours, true end
 	for key, k in pairs(plan or {}) do
 		local s = k == kind and key ~= me and shareOf(key)
 		if s and (s.fixed or (s.rank[yours] or 0) == 0) then return yours, true end
 	end
-	return kind, false
+	return plan and kind or renewed(m, kind), false
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -1550,8 +1601,7 @@ local function entryFor(b, def, m, e, hidden)
 	local now = GetTime()
 	local en = { m = m, sub = m.sub, class = m.class, left = e and left or nil, exp = e and e.exp or nil }
 	if def.ranks and def.levels then
-		local top = Core.topIndex(def.ranks)
-		local i = top and (m.me and top or Parser.rankFor(def.levels, top, levelOf(m)))
+		local i = rankOn(def, m)
 		if not i then return nil end -- (none of the ranks lands on them)
 		en.cast, en.rank = Core.rankName(def.ranks, i), def.ranks[i]
 		local camp = def.camp and ns.CAMP[def.camp]
@@ -1623,7 +1673,7 @@ end
 local function single(need, en)
 	return { key = need.key, b = need.b, spell = en.group or need.spell, name = en.name, names = need.names, cast = en.cast, on = en.on,
 		rank = en.rank, unit = en.m.unit, left = en.left, exp = en.exp, group = en.group, reagent = en.reagent, far = en.far, party = true,
-		blessing = need.blessing, entries = need.entries }
+		blessing = need.blessing, was = en.was, entries = need.entries }
 end
 Core.single = single
 
@@ -1633,10 +1683,11 @@ local function blessingNeeds(b, members, hidden, out)
 	for _, m in ipairs(members) do
 		local e, known = Core.find(m, all, true)
 		if answers(b, m, e, known, hidden) then
-			local kind
-			if e then -- one of yours about to end: the same one again
+			local kind, was
+			if e then -- one of yours
 				for k in pairs(ns.BLESSINGS) do if e.name and blessingNames(k)[e.name] then kind = k end end
 				local now
+				was = kind
 				kind, now = nextBlessing(m, kind, e, hidden)
 				if now then e = nil end
 			else
@@ -1644,6 +1695,7 @@ local function blessingNeeds(b, members, hidden, out)
 			end
 			local en = kind and entryFor(b, ns.BLESSINGS[kind], m, e, hidden)
 			if en then
+				if e and was ~= kind then en.was = ns.BLESSINGS[was].short end -- (another one than what is about to end)
 				if not kinds[kind] then
 					kinds[kind] = {}
 					order[#order + 1] = kind
@@ -1816,7 +1868,8 @@ local function seat(list, me, short)
 	return order, true
 end
 
--- The food, elixirs and weapon oils you track: the ones in your bags whose buff is missing. Food also by itself
+-- The food, elixirs and weapon oils you track: the ones in your bags whose buff is missing. One you cannot use now (your
+-- level, your weapon) is passed over, the next on your list comes in its place. Food also by itself
 -- (db.autoFood): when none on your list is in the bags, the best one there.
 local function itemNeeds(me, hidden, out, short)
 	if (#db.items == 0 and not db.autoFood and not db.water and not db.meal) or not Core.itemsHere() then return end
@@ -1844,7 +1897,7 @@ local function itemNeeds(me, hidden, out, short)
 	for _, it in ipairs(db.items) do
 		local kind, _, on, late = Core.itemKind(it.id)
 		if kind then it.kind = kind end -- (one saved before its kind could be told: a food or a scroll as an elixir)
-		if not late and Core.count(it.id) > 0 then
+		if not late and Core.count(it.id) > 0 and not Core.levelFor(it.id) then
 			if it.kind == "weapon" then
 				for hand = 1, 2 do -- (the first of your list that is in the bags and goes on that weapon, for each place)
 					local wants = it.hand == nil or it.hand == hand
@@ -1853,7 +1906,7 @@ local function itemNeeds(me, hidden, out, short)
 					local busy = coating(hand, imbuesOf(it.id)) -- (first: it may learn which place the item takes)
 					local imbues = imbuesOf(it.id)
 					local place = placeOf(hand, imbues)
-					if wants and there and not hands[place] and goesOn(on, hand == 1 and 16 or 17) then
+					if wants and there and not hands[place] and goesOn(on, hand == 1 and 16 or 17) and not wasRefused(it.id, hand == 1 and 16 or 17) then
 						hands[place] = true
 						local left, known = enchantLeft(hand, imbues)
 						if known and not busy and (not left or soon(left, 1800)) then add(it, left, hand == 1 and 16 or 17, imbues) end
@@ -2030,11 +2083,13 @@ end
 
 local sent = {}  -- [cast] = { to = the name of its target ("": none, nil: the game hides it), time }
 local lastTry    -- the last thing one of our buttons was asked to cast: { key, name, member, time }
+local usedItem   -- the item one of our buttons was last asked to use: { id, slot, time }
 local tasting    -- an item you track was just used: which new buff comes of it
 
 -- A button of ours was pressed for a need on a unit
 function Core.tried(need, unit)
 	if not need or need.item then
+		usedItem = need and { id = need.item, slot = need.slot, time = GetTime() } or nil
 		if need and need.slot then aimed = { id = need.item, hand = need.slot == 17 and 2 or 1, time = GetTime() } end
 		if need and need.sit then
 			seated((need.with or (need.drink and need.kind == "food")) and "both" or need.drink and "drink" or "food", 1.5)
@@ -2051,6 +2106,11 @@ local REFUSED = { "SPELL_FAILED_AURA_BOUNCED", "SPELL_FAILED_LOWLEVEL", "SPELL_F
 local NO_ROOM = { "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "SPELL_FAILED_TOO_MANY_OF_ITEM" } -- (the bags are full; the one you may have is in the bank)
 local NO_SIGHT = { "SPELL_FAILED_LINE_OF_SIGHT", "SPELL_FAILED_OUT_OF_RANGE", "ERR_SPELL_OUT_OF_RANGE" }
 local PET_DEAD = { "ERR_PET_SPELL_DEAD", "PETTAME_DEAD" }
+-- An item you cannot use: your level (WoW Forever says the second one), class, race or skill; not for the weapon you hold
+local NOT_YOU = { "ERR_CANT_EQUIP_LEVEL_I", "ERR_SCALING_STAT_ITEM_LEVEL_TOO_LOW", "ITEM_WRONG_CLASS", "ITEM_WRONG_RACE", "ERR_CANT_EQUIP_SKILL",
+	"ERR_PROFICIENCY_NEEDED" }
+local NOT_THIS = { "ERR_INVALID_ITEM_TARGET", "SPELL_FAILED_EQUIPPED_ITEM_CLASS", "SPELL_FAILED_EQUIPPED_ITEM_CLASS_MAINHAND",
+	"SPELL_FAILED_EQUIPPED_ITEM_CLASS_OFFHAND" }
 local function oneOf(list, msg)
 	for _, k in ipairs(list) do if _G[k] == msg then return true end end
 	return false
@@ -2058,9 +2118,21 @@ end
 
 -- The game refused the cast: a stronger one is on them already, they are too low for it, you have no pet to call. That
 -- one is not offered again for a while. A dead pet you called: Revive Pet is offered in its place. Someone behind a wall:
--- the key and the raid's buttons go on with the next one.
+-- the key and the raid's buttons go on with the next one. An item you cannot use: passed over from then on.
 local function onError(_, msg)
-	if secret(msg) or type(msg) ~= "string" or not lastTry or GetTime() - lastTry.time > 3 then return end
+	if secret(msg) or type(msg) ~= "string" then return end
+	if usedItem and GetTime() - usedItem.time < 1.5 then
+		local function said(list) for _, k in ipairs(list) do if Parser.says(_G[k], msg) then return true end end end
+		local slot = said(NOT_THIS) and usedItem.slot or nil
+		if slot or said(NOT_YOU) then
+			turnedDown[usedItem.id .. ">" .. (slot or 0)] = standing(slot)
+			Core.log("refused: item " .. usedItem.id .. " (" .. msg .. ")")
+			usedItem = nil
+			ns.Buttons.queue()
+			return
+		end
+	end
+	if not lastTry or GetTime() - lastTry.time > 3 then return end
 	if lastTry.key == "pet" and oneOf(PET_DEAD, msg) and petDead <= GetTime() then
 		petDead = GetTime() + 600
 		lastTry = nil
@@ -2208,6 +2280,13 @@ function Core.addItem(id)
 	end
 	if #db.items >= ns.MAX_ITEMS then return false, L("Liste dolu (" .. ns.MAX_ITEMS .. ").", "The list is full (" .. ns.MAX_ITEMS .. ").") end
 	if not Core.itemSpell(id) then return false, L("Bu kullanılan bir eşya değil.", "That is not an item you use.") end
+	local min = Core.levelFor(id)
+	if min then
+		local name = Core.itemInfo(id) or "?"
+		return false, min > 0 and L(name .. " seviye " .. min .. " istiyor; o seviyeye gelince ekleyebilirsin.",
+			name .. " needs level " .. min .. ": you can add it once you are there.")
+			or L("Oyun " .. name .. " kullanmana izin vermiyor.", "The game does not let you use " .. name .. ".")
+	end
 	local kind = Core.itemKind(id)
 	if not kind and not Core.english() and ask(function()
 		return (select(6, ((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant)(id)))
@@ -2233,12 +2312,12 @@ function Core.removeItem(id)
 	end
 end
 
--- The food, elixirs and oils in your bags that you do not track yet
+-- The food, elixirs and oils in your bags that you can use and do not track yet
 function Core.itemsToAdd(max)
 	local out, had = {}, {}
 	for _, it in ipairs(db.items) do had[it.id] = true end
 	eachBagItem(function(id)
-		if not had[id] and #out < max and Core.itemKind(id) then out[#out + 1] = id end
+		if not had[id] and #out < max and Core.itemKind(id) and not Core.unfit({ id = id, kind = Core.itemKind(id) }) then out[#out + 1] = id end
 	end)
 	return out
 end
@@ -2301,6 +2380,10 @@ local function start()
 		db[old] = nil
 	end
 	if db.align == nil then ns.Buttons.recentre(db) end
+	for _, bar in ipairs({ "group", "rescue", "trinket", "trinket2", "cure" }) do -- (0.2.3 and before: as yours; one skin for all)
+		if bar ~= "group" and db[bar .. "Size"] == nil then db[bar .. "Size"] = db.scale end
+		if db[bar .. "Skin"] == nil then db[bar .. "Skin"] = db.skin end
+	end
 	copyDefaults(db, ns.DEFAULTS)
 	ns.db = db
 	for _, b in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do -- (both ticked, from before they took each other's place)
@@ -2353,7 +2436,10 @@ local function start()
 		end
 		queue()
 	end)
-	on("UNIT_LEVEL", function() queue() end)
+	on("UNIT_LEVEL", function()
+		queue()
+		ns.Window.bagsChanged() -- (an item may be yours to use now)
+	end)
 	on("UNIT_PET", function(unit)
 		if secret(unit) or unit ~= "player" then return end
 		petDead = 0
@@ -2497,8 +2583,12 @@ function Core.mine()
 			e = (id and s.id[id]) or (spell and s.name[spell]) or (db.itemAura[it.id] and s.name[db.itemAura[it.id]]) or nil
 			if e and e.exp ~= 0 and e.exp <= now then e = nil end
 		end
-		local hid = kind ~= "weapon" and not known
-		row("items", icon, name and (n > 0 and name .. " (" .. n .. ")" or name), e, not e and (hid and "?" or n > 0 and NONE or bags(0)) or nil, nil, n, hid)
+		local min = not e and Core.levelFor(it.id) or nil
+		local wrong = not e and not min and n > 0 and Core.noWeaponFor(it)
+		local hid = kind ~= "weapon" and not known and not min
+		row("items", icon, name and (n > 0 and name .. " (" .. n .. ")" or name), e,
+			not e and (min and Core.levelWord(min) or wrong and L("silaha uymaz", "wrong weapon") or hid and "?" or n > 0 and NONE or bags(0)) or nil,
+			min ~= nil or wrong, n, hid)
 	end
 	if not foods and (fed or db.autoFood) then
 		row("items", fed and fed.icon or Core.spellIcon(ns.WELL_FED_SPELL), fed and fed.name or Core.wellFedName(), fed, not fed and MISSING or nil, nil, nil, not known)
@@ -2574,7 +2664,8 @@ function Core.reportLines()
 	end
 	for _, it in ipairs(db.items) do
 		local kind, _, on, late = Core.itemKind(it.id)
-		add("* " .. tostring(Core.itemInfo(it.id)) .. " x" .. Core.count(it.id) .. " · " .. (late and "..." or tostring(kind)) .. (imbuesOf(it.id) and " imbue" or "")
+		local min = Core.levelFor(it.id)
+		add("* " .. tostring(Core.itemInfo(it.id)) .. " x" .. Core.count(it.id) .. " · " .. (min and Core.levelWord(min) .. " · " or Core.noWeaponFor(it) and L("silaha uymaz · ", "wrong weapon · ") or "") .. (late and "..." or tostring(kind)) .. (imbuesOf(it.id) and " imbue" or "")
 			.. (on and " " .. on or "") .. " · " .. tostring((Core.itemSpell(it.id))) .. (db.itemAura[it.id] and " > " .. db.itemAura[it.id] or ""))
 	end
 	for hand = 1, 2 do

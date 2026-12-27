@@ -29,7 +29,7 @@ PAGE = (28.2 * K, 120.3 * K)  # the page's top left corner in the screenshot
 PAGE_SIZE = (566, 380)  # Window.lua: W - 44, H - 120
 TABS_Y = 74  # the cards start here: under the title
 # How big each font is in units, and how far down from the top of its line the letters stand (from the screenshots)
-FONT = {"GameFontNormal": (12.35, 10.3), "GameFontHighlight": (12.35, 10.3), "GameFontNormalSmall": (10.3, 8.6), "GameFontHighlightSmall": (10.3, 8.6)}
+FONT = {"NumberFontNormalSmall": (11.3, 9.6), "GameFontNormal": (12.35, 10.3), "GameFontHighlight": (12.35, 10.3), "GameFontNormalSmall": (10.3, 8.6), "GameFontHighlightSmall": (10.3, 8.6)}
 COLOR = {"GameFontNormal": (255, 209, 0), "GameFontNormalSmall": (255, 209, 0)}
 LAYER = {"BACKGROUND": 0, "BORDER": 1, "ARTWORK": 2, "OVERLAY": 3}  # (HIGHLIGHT: only under the mouse)
 
@@ -126,7 +126,7 @@ class Window:
         self.draw(regions[0])
 
     def font(self, r):
-        return ImageFont.truetype(os.path.join(SRC, "_name.ttf"), FONT[r["font"]][0] * UNIT)
+        return ImageFont.truetype(os.path.join(SRC, "_number.ttf" if r["font"].startswith("Number") else "_name.ttf"), FONT[r["font"]][0] * UNIT)
 
     def lines(self, r):
         """The text as it stands on the screen: cut to its width, or wrapped"""
@@ -209,6 +209,8 @@ class Window:
             if r.get("coord"):
                 l, rr, t, b = r["coord"]
                 im = im.crop((round(l * im.width), round(t * im.height), round(rr * im.width), round(b * im.height)))
+            if r["tex"].endswith("CheckButtonHilight"):  # (the game adds its light to what is under it: black adds nothing)
+                im.putalpha(im.convert("L"))
             self.picture(im, rect, r.get("tint"), r.get("grey"))
 
     def words(self, r):

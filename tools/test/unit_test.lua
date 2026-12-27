@@ -158,6 +158,17 @@ local long = {}
 for i = 1, 20 do long[i] = "A Spell With A Long Name " .. i end
 case(#P.fightPresses("Ice Barrier", long)[2] <= 255, true, "no longer than a macro may be")
 case(P.fightPresses("Ice Barrier", long)[2]:sub(-6), ", null", "and it still ends")
+case(table.concat(P.fightTurns({ "Blessing of Might", "Righteous Fury" }), " | "),
+	"/castsequence [@player] reset=combat Blessing of Might, null | /castsequence [@player] reset=combat Righteous Fury, null", "no Ice Barrier: a press for each, one refused holds up no other")
+case(table.concat(P.fightTurns({ "Mark of the Wild" }, "form:0"), " | "), "/castsequence [@player,form:0] reset=combat Mark of the Wild, null", "a druid's: in no form only")
+case(#P.fightTurns({}), 0, "nothing missing")
+case(select(2, P.itemKind("use: increase the damage of a blunt weapon by 2 for 30 minutes.")), "blunt", "a weightstone")
+case(select(2, P.itemKind("use: increase sharp weapon damage by 2 for 30 minutes.")), "sharp", "a sharpening stone")
+case(select(2, P.itemKind("use: while applied to target weapon it restores 5 mana to the caster every 5 seconds. lasts for 30 minutes.")), nil, "an oil goes on any")
+case(P.says("You must reach level %d to use that item.", "You must reach level 20 to use that item."), true, "a text of the game with a number in it")
+case(P.says("Must have a %1$s equipped", "Must have a Two-Handed Mace (any) equipped"), true, "with a word in it")
+case(P.says("You must reach level %d to use that item.", "You must reach level 20 to use that item. Now."), false, "not one that goes on")
+case(P.says(nil, "x"), false, "a text this client does not have")
 case(P.sits("use: restores 1392 health over 30 sec. must remain seated while eating."), true, "you sit down for food")
 case(P.sits("use: restores 1392 health over 30 sec. if you spend at least 10 sec eating, you will become well fed"), true, "also where the text only speaks of eating")
 case(P.sits("use: restores 2934 mana over 30 sec. must remain seated while drinking."), true, "and for a drink")

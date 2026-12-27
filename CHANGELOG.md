@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.2.4
+
+- **Your own abilities among the rescue buttons, for every class.** The Rescue tab shows what can save you: a paladin's Divine
+  Shield, a rogue's Evasion, a warrior's Shield Wall and so on, and your race's own. A click makes one a button, up to four, and
+  any other spell can be dragged there from your spellbook. Until you choose, a paladin, a rogue, a warrior, a hunter, a priest
+  and a druid have their first one there. The key for your health leaves them alone, unless you tick the box beside them.
+- **A mark of its own for each button of your health.** "Separate marks" on the Rescue tab opens a list: the potion can show
+  under 35%, Divine Shield only under 15%, and one you leave alone goes by the mark for all. The key uses what has the higher
+  mark first. A button with a mark over 35% takes clicks at any health; the others still wait until it is low.
+- **A button for what takes a poison, a bleeding, a disease or a curse off you.** While you have one on you, what
+  takes it off shows and glows: a spell of your class (Purify, Cleanse, Cure Poison, Cure Disease, Remove Curse and so on), or
+  else First Aid's Anti-Venoms, tourniquets and poultices, your race's ability, a potion. An item you cannot use, or that did
+  not help, is passed over. In a fight it shows for a poison, a disease and a curse; the tourniquets and poultices cannot be
+  used in one, so those come after it. A box on the Rescue tab turns it off.
+- **Items you cannot use no longer hold up the rest.** An item your level is too low for is not taken on your list. One that
+  is on it already is passed over until you are there, and the next one comes in its place. The same goes for a stone that
+  does not go on your weapon (a Weightstone with a sword in hand) until you wear one it goes on. Your list shows such an item
+  grey, with the reason in its tooltip. If the game refuses an item for a reason the addon could not know, it is passed over
+  too, until your level or your weapon is another.
+- **Kings follows Might.** When a blessing of yours is about to end, what your settings say comes next: Kings for a class on
+  auto once you know it, or the one you chose, or none. Before, the same one was offered again until it had run out. Someone too
+  low in level for Kings is offered the next blessing.
+- **The list layout has a new look.** No box around the words any more: each buff has its whole name, and under it what there is
+  to say. For your group's that is who it is for, in their class colors, the one your click casts it on first, and how many
+  more. How many miss it stands on the icon. Someone out of reach turns the icon and the words grey, and no longer the whole
+  row faint.
+- **The icons beside your party's frames are bigger**, as high as the frame's own bars. The box for them on the Look tab now
+  says what it does: "Party: an icon beside each member". Untick it for one button for each buff, as in a raid.
+- **Every bar has its own size, place and skin.** Your buffs, your group's, the rescue buttons, each trinket and the cures:
+  change one and the others stay as they are. Before, the last ones had the size of your buffs' buttons until you gave
+  them their own, the rescue buttons went along with those, and one skin was for all. Nothing looks different with the
+  update. In Edit Mode click a box for its own Size and Skin. On the Look tab you choose whose skin it is, or all of them at
+  once. A trinket shows its skin with Frame set to None.
+- **An X beside each key** in the window takes the key off again. A right click on the key still does the same. A
+  button without a key says "Not bound", no longer "-", which is a key too.
+- **The one key works in a fight for every class.** It casts each buff of yours that was missing as the fight began, once.
+  Before, it did so only for a mage with Ice Barrier.
+- **The one key asks once whether it uses your items too**, at the first press with only items left. It is the box on the
+  Items tab.
+
 ## 0.2.3
 
 - **Mages: Ice Barrier comes first.** Once it is gone, the one key casts it before any other buff of yours (Dampen Magic,

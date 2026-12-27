@@ -123,18 +123,23 @@ end
 
 spell("Greater Heal", { 2060, 10963, 10964, 10965, 25314 }, { heal = true })
 spell("Heal", { 2054, 2055, 6063, 6064 }, { heal = true })
+spell("Power Word: Shield", { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 }, { heal = true })
+spell("Fade", { 586, 9578, 9579, 9592, 10941, 10942 }, { heal = true })
+spell("Psychic Scream", { 8122, 8124, 10888, 10890 }, { heal = true })
 spell("Renew", { 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 }, { heal = true })
 
-do -- the Rescue tab of a healer: two trinkets worn, three of the five heals chosen, each with a key
+do -- the Rescue tab of a healer: two trinkets worn, two abilities added, three of the five heals chosen, each with a key
 	local all = { unpack(KNOWN) }
 	for _, h in ipairs({ { 2061, 9472, 9473, 9474, 10915, 10916, 10917 }, { 2050, 2052, 2053 }, { 2054, 2055, 6063, 6064 }, { 2060, 10963, 10964, 10965, 25314 },
-		{ 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 } }) do
+		{ 139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 }, { 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 },
+		{ 586, 9578, 9579, 9592, 10941, 10942 }, { 8122, 8124, 10888, 10890 }, { 7744 } }) do
 		for _, id in ipairs(h) do all[#all + 1] = id end
 	end
 	local ns, G = newGame({ class = "PRIEST", known = all, bags = BAGS, saved = LANG,
 		before = function(g) g.equipped = { [13] = 18820, [14] = 19024, [16] = 100 } end })
 	ns.Rescue.pick("greater", true)
 	ns.Rescue.pick("renew", true)
+	ns.Rescue.pickSaver(8122, true)
 	G.bindings = { F1 = ns.RESCUE_COMMAND, F2 = ns.healCommand(1), F3 = ns.healCommand(2), F4 = ns.healCommand(3) }
 	dump("rescue", open(ns, 6))
 	clean("rescue")
@@ -157,7 +162,7 @@ spell("Food", { 18230 }, { dur = 30, scope = "self" })
 spell("Sharpen Blade V", { 16138 }, { imbue = true })
 
 do -- a rogue's items: a poison for each hand
-	local ns = newGame({ class = "ROGUE", known = { 1752 }, saved = { lang = "en", chars = {} }, bags = { { 13928, 12 }, { 13452, 4 }, { 8928, 18 }, { 3775, 9 }, { 10309, 3 }, { 12404, 5 } } })
+	local ns = newGame({ class = "ROGUE", before = function(g) g.equipped[16], g.equipped[17] = 101, 101 end, known = { 1752 }, saved = { lang = "en", chars = {} }, bags = { { 13928, 12 }, { 13452, 4 }, { 8928, 18 }, { 3775, 9 }, { 10309, 3 }, { 12404, 5 } } })
 	for _, id in ipairs({ 13928, 13452, 8928, 3775 }) do ns.Core.addItem(id) end
 	for _, it in ipairs(ns.db.items) do it.hand = it.id == 8928 and 1 or it.id == 3775 and 2 or nil end
 	dump("items", open(ns, 2))

@@ -243,18 +243,18 @@ C["06_raid"] = card("40 players,<br>one button", "It counts who misses the buff.
     + at(478, 336, '<div class=row style="gap:26px">%s<div><div style="font-size:33px;text-shadow:0 2px 4px #000">Power Word: Fortitude</div><div class=lab style="margin-top:6px;color:#ff8a70;font-size:28px">7 missing</div></div></div>' % icon("fortitude", 128, KEY + "<u>7</u>")), note=NOTE)
 
 # ---- 07: a shaman's buttons in the four layouts
-SMALL = [("windfury", "Windfury Weapon", "3:48"), ("food", "Food", "missing"), ("water", "Water", "mana not full")]
-ALL4 = ["lightning"] + [k for k, _, _ in SMALL]
-line = lambda k, n, s, c: ('<div class="row plate" style="width:330px;height:38px;gap:9px;padding:0 12px 0 5px">%s<span class=name style="font-size:16px;color:%s;flex:1;text-align:left">%s</span>'
-                           '<span class=name style="font-size:15px;color:#ffd98a">%s</span></div>' % (icon(k, 30), c, n, s))
+SMALL = [("windfury", "Windfury Weapon", "3:48", "#ff9933"), ("food", "Grilled Squid", "", ""), ("water", "Morning Glory Dew", "mana not full", "#ffd98a")]
+ALL4 = ["lightning"] + [s[0] for s in SMALL]
+line = lambda k, n, s, c, gold="#fff": ('<div class=row style="width:300px;height:50px;gap:15px;background:linear-gradient(90deg,#0000 25px,#000a 25px,#0000)">%s<div class=name style="text-align:left;text-shadow:1px 2px 0 #000">'
+                                        '<div style="font-size:21px;color:%s">%s</div>%s</div></div>' % (icon(k, 50), gold, n, s and '<div style="font-size:17px;margin-top:3px;color:%s">%s</div>' % (c, s)))
 look = lambda x, w, title, text, inner: at(x, 176, '<div style="height:246px;display:grid;place-items:center">%s</div><div class="lab gold" style="font-size:29px;margin-top:14px">%s</div><div class=lab style="font-size:22px">%s</div>'
                                            % (inner, title, text), "width:%dpx;text-align:center" % w)
 C["07_layouts"] = card("Four layouts", "One for your buffs, one for your group's.", kind="top", note=NOTE, art=
     look(62, 260, "Row", "Over your action bars", '<div class=row style="gap:8px">%s</div>' % "".join(icon(k, 58, KEY if i == 0 else "") for i, k in enumerate(ALL4)))
     + look(326, 150, "Column", "At your side", '<div style="display:grid;gap:7px">%s</div>' % "".join(icon(k, 55, KEY if i == 0 else "") for i, k in enumerate(ALL4)))
     + look(476, 240, "Next first", "The next one big", '<div style="text-align:center"><div class=name style="font-size:21px;margin-bottom:9px;text-shadow:1px 2px 0 #000">Lightning Shield</div>%s<div class=row style="gap:7px;margin-top:9px;justify-content:center">%s</div></div>'
-           % (icon("lightning", 106, KEY), "".join(icon(k, 45) for k, _, _ in SMALL)))
-    + look(722, 336, "List", "Names, and what is wrong", '<div style="display:grid;gap:8px">%s</div>' % (line("lightning", "Lightning Shield", "missing", "#ffd24a") + "".join(line(k, n, s, "#fff") for k, n, s in SMALL))))
+           % (icon("lightning", 106, KEY), "".join(icon(k, 45) for k in ALL4[1:])))
+    + look(738, 320, "List", "Names, and who or how long", '<div style="display:grid;gap:8px">%s</div>' % (line("lightning", "Lightning Shield", "", "", "#ffd100") + "".join(line(*s) for s in SMALL))))
 
 # ---- 08
 C["08_skins"] = card("Two skins", "Both are the game's own look, from 50% to 150% in size.", "", kind="top", art="".join(
