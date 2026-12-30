@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.2.4. Her şey oyunun içinde çalışır.
+Sürüm 0.2.5. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -47,22 +47,23 @@ Sürüm 0.2.4. Her şey oyunun içinde çalışır.
 
 ### Savaşta: can ve mana azalınca
 
-- **Canın %20'nin altındayken**: çantandaki en iyi Healthstone ve healing potion, yanlarında sınıfının kendi heal'i çıkar.
-  Birine tıkla ya da hepsi için tek tuş kullan: her basışta bir eşya, yanında heal'in. Ice Block'u olan mage'de hazır
-  potion ya da Healthstone kalmayınca o çıkar; tuş onu eşyalardan sonraki basışta atar.
+- **Canın %20'nin altındayken**: işine yarayanlar sırayla çıkar. Önce çantandaki en iyi healing potion, sonra Healthstone,
+  sonra bekleme süreli özelliklerin, en son paladin'de Lay on Hands, mage'de Ice Block. Kullandığın gider, sıradaki gelir;
+  sınıfının kendi heal'i yanlarında durur. Tıkla ya da hepsi için tek tuş kullan: aynı sırayla gider, her eşyayla birlikte
+  heal'ini de atar. Lay on Hands tuşta yoktur.
 - **Her düğmeye ayrı sınır**: Acil sekmesindeki "Ayrı sınırlar" düğmesi listesini açar. Örneğin potion %35'in, Divine Shield
   ise ancak %15'in altında çıkar; dokunmadığın düğme ortak sınıra uyar. Acil can tuşu canını okuyamaz: önce sınırı yüksek
   olanı kullanır, ötekileri sonraki basışlarda.
-- **Yanlarında kendi özelliklerin**, her sınıf için: Acil sekmesinde tıklayarak en çok dört tane seçersin. Paladin'in Divine
+- **Potion'lardan sonra kendi özelliklerin**, her sınıf için: Acil sekmesinde tıklayarak en çok dört tane seçersin. Paladin'in Divine
   Shield'i, rogue'un Evasion'ı, warrior'ın Shield Wall'u, hunter'ın Feign Death'i, ırkının özelliği ya da büyü kitabından
   oraya sürüklediğin başka bir büyü. Hedefin kim olursa olsun sana atılır; Hammer of Justice gibileri hedefine gider.
   Warrior başka duruştaysa iki kez basar: ilk basış duruşa geçirir. Sen seçene kadar paladin, rogue, warrior, hunter,
-  priest ve druid'de biri hazır gelir. Yanlarındaki kutuyu işaretlersen acil can tuşu da onları heal'inden önce atar.
+  priest ve druid'de biri hazır gelir. Yanlarındaki kutuyu işaretlersen acil can tuşu da onları eşyalardan sonra atar.
 - **Trinket'lerin**: takılı olup kullanılabilen her birinin kendi düğmesi olur, hep ya da yalnız savaşta görünür. Tek tıklamayla
   kullanılır, etkisi sürdükçe çevresi parlar. Her birinin çevresinde oyunun ekstra düğme çerçevelerinden biri durur, her
-  girişte başka biri. İkisi birbirinden ayrıdır: her birini Alt basılıyken sürükle ya da yerini, boyutunu ve hep aynı kalacak
-  çerçevesini (ya da hiçbirini) oyunun Düzen Modu'nda seç. Sağ tıklayınca menüsü açılır: her zaman göster, savaşta
-  göster ya da gizle (gizlediğin Acil sekmesinden geri gelir). Acil can tuşu onlara dokunmaz; o sekmede işaretlersen onları
+  girişte başka biri. İkisi birbirinden ayrıdır: her birini Alt basılıyken sürükle ya da yerini ve boyutunu oyunun Düzen
+  Modu'nda seç. Hep aynı kalacak çerçevesini (ya da hiçbirini) orada veya ayarların Görünüm sekmesinde seçersin. Sağ
+  tıklayınca menüsü açılır: her zaman göster, savaşta göster ya da gizle (gizlediğin Acil sekmesinden geri gelir). Acil can tuşu onlara dokunmaz; o sekmede işaretlersen onları
   potion'dan sonraki basışlarda kullanır.
 - **Zehir, kanama, hastalık, lanet**: üzerinde biri varken onu kaldıran şey düğme olarak çıkar ve geçene kadar parlar. Önce
   sınıfının büyüsü (Purify, Cleanse, Cure Poison, Cure Disease, Remove Curse gibi), sonra First Aid'in Anti-Venom'ları,
@@ -94,7 +95,7 @@ Sürüm 0.2.4. Her şey oyunun içinde çalışır.
 
 - **Partininkiler**: herkesin kendi parti çerçevesinin yanında küçük simgeler. Tıkla, o kişiye atılır. Menzil dışındaysa
   soluk görünür. Düşük seviyeli oyuncuya tutacak en yüksek rütbe atılır. Duvar arkasında kalan biri ötekileri bekletmez:
-  tuş sıradakine geçer.
+  tuş sıradakine geçer. Düzen Modu'nda istediğin yere sürükle: her üyeninki kendi çerçevesine göre aynı yere gider.
 - **Raid'inkiler**: her buff için tek düğme, üstünde kaç kişide eksik olduğu. Her tıklama menzildeki sıradakine gider;
   isimler ipucunda yazar. İstersen partin de böyle gösterilir.
 - **Grup buff'ları**: üç ya da daha fazla kişide eksikse ve reagent'ı çantandaysa yerine Arcane Brilliance, Prayer of
@@ -141,10 +142,11 @@ Sürüm 0.2.4. Her şey oyunun içinde çalışır.
 
 - **Dizilişler**, seninkiler ve grubunkiler için ayrı ayrı: sıra; sütun; her buff'ın adını, altında da kalan süresini,
   grubunda kimde eksik olduğunu ya da şu an neden atılamadığını yazan liste; ya da sıradaki büyük ve adıyla, kalanlar altında küçük.
+  Bu ad gizlenebilir, seninkilerde ve grubunkilerde ayrı ayrı.
 - **Skinler**: oyunun çanta düğmelerinin bronz çerçevesi ya da oyunun kendi Cooldown Manager'ının görünümü. Bütün barlara
   birden ya da her bara ayrı seçilir.
 - **Boyut ve yer**: %50 ile %150 arası; Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır. Senin buff'ların, grubunkiler,
-  acil düğmeler, her trinket ve zehir düğmeleri ayrı ayrıdır: birini değiştirince ötekiler olduğu gibi kalır. Her dizilişin
+  parti çerçevelerinin yanındaki simgeler, acil düğmeler, her trinket ve zehir düğmeleri ayrı ayrıdır: birini değiştirince ötekiler olduğu gibi kalır. Her dizilişin
   ve her Düzen Modu düzeninin yeri de ayrıdır.
 - **Mıknatıs**: Düzen Modu'nda düğmeler ızgaraya, ekranın ortasına ve yanlarındaki barlara oturur; oyunun kırmızı çizgisi
   nereye oturacağını gösterir.
@@ -212,7 +214,8 @@ taşınır, boyutlanır ve dizilişleri değişir. Diziliş, skin, boyut ve yer 
   geçer: can düğmeleri tıklamayı yalnız canın azken alır (bunu kapatmadıysan ve sınırın %35'ten yüksek değilse), heal
   düğmeleri bir de dost hedefin ya da focus'un varken, onun canı ne olursa olsun. İkisi de yokken sana heal en erken
   %35'te görünür. Mana düğmeleri her tıklamayı alır, çünkü oyunda düşük mananın belirtisi yok (Evocation iki tıklama
-  ister): sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy. İstersen soluk dursunlar, yerlerini görürsün.
+  ister): sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy. İstersen sıradaki savaş boyunca dursun:
+  canın ne olursa olsun tıklanır, gerekince çevresi parlar. Sırası gelmeyenin boş yerine sol tıklama bir şey yapmaz.
 - Manan azken tuş kendiliğinden düşük rank'a geçemez: oyun, atılamayan bir büyüden sonra ikincisini denemez. Shift, Ctrl ve
   düşük rank düğmeleri bunun için.
 - WoW Forever kimsenin canını ve manasını eklentilere söylemez. Acil düğmeleri senin sınırında oyunun kendisi gösterir;

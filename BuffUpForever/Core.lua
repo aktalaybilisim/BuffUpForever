@@ -2384,6 +2384,7 @@ local function start()
 		if bar ~= "group" and db[bar .. "Size"] == nil then db[bar .. "Size"] = db.scale end
 		if db[bar .. "Skin"] == nil then db[bar .. "Skin"] = db.skin end
 	end
+	if db.partySkin == nil then db.partySkin = db.groupSkin end -- (0.2.4 and before: the group's)
 	copyDefaults(db, ns.DEFAULTS)
 	ns.db = db
 	for _, b in ipairs(ns.CLASS_BUFFS[Core.playerClass()] or {}) do -- (both ticked, from before they took each other's place)
@@ -2487,11 +2488,15 @@ local function start()
 		Core.forgetAuras()
 		queue()
 	end)
-	on("PLAYER_REGEN_DISABLED", function() ns.Buttons.fightStarts() end) -- the last moment a button may change
+	on("PLAYER_REGEN_DISABLED", function()
+		ns.Buttons.fightStarts() -- the last moment a button may change
+		C_Timer.After(0, ns.Window.refresh) -- (what is not to be chosen in a fight: greyed once it has begun)
+	end)
 	on("PLAYER_REGEN_ENABLED", function()
 		for k, s in pairs(sent) do if GetTime() - s.time > 10 then sent[k] = nil end end -- (casts that never went off)
 		Core.forgetAuras()
 		ns.Buttons.fightEnds()
+		ns.Window.refresh()
 	end)
 	on("UPDATE_BINDINGS", function() ns.Buttons.keyChanged() end)
 	-- The game's popup "... has been blocked" does not say what was called: /bu log does, and from where.

@@ -1,8 +1,10 @@
 local ADDON, ns = ...
 
--- The rescue buttons, in a fight. With your health low: the best Healthstone and healing potion of your bags and your class's
--- own heal (a mage's Ice Block only once none of those is ready), with the abilities you added (a paladin's Divine Shield). A mage's mana low: the best mana gem; gone: Evocation. A healer's heals for the target, else the focus, else you,
--- with a lower rank when there is too little mana for the highest.
+-- The rescue buttons, in a fight. With your health low, one after the other (the line): the best healing potion of your bags,
+-- then the best Healthstone, then what has a cooldown (your class's own, and the abilities you added), and last a paladin's Lay
+-- on Hands or a mage's Ice Block. What is used, or cannot be used now, goes, and the next one comes. Beside that line your
+-- class's own heal. A mage's mana low: the best mana gem; gone: Evocation. A healer's heals for the target, else the focus,
+-- else you, with a lower rank when there is too little mana for the highest.
 -- Apart from those, on the screen at all times: the trinkets you wear that have a Use: (ns.Trinkets, below); and what takes a
 -- poison or a bleeding off you, while you have one (ns.Cures, below).
 --
@@ -28,7 +30,7 @@ local NOTHING = "/stopmacro" -- a press that does nothing
 local TIERS = 3      -- ranks of a heal that are buttons: the highest, then two for little mana
 local MAX_HEALS = 4  -- a healer's buttons
 local EMPTY = 0.05   -- a mage's mana is gone: what Evocation waits for
-local FAINT, DIM = 0.25, 0.35 -- shown while there is no need (a setting); on cooldown
+local FAINT, DIM = 0.25, 0.35 -- a cure's button: where nothing tells whether it is needed; on cooldown
 local OTHERS = "[@target,help,nodead][@focus,help,nodead][@player]"
 local FLASH = 35     -- the game's own low health warning: at this share of your health
 local AGAIN = 2      -- Evocation's button: so many seconds for the second click, once the pointer has left it
@@ -141,14 +143,6 @@ local function trinkets()
 	return out
 end
 
--- Is one of these items in your bags and off cooldown?
-local function ready(needs)
-	for _, need in ipairs(needs) do
-		if Core.count(need.item) > 0 and not cooling(need.item, need.key == "potion") then return true end
-	end
-	return false
-end
-
 -- The heals a healer knows: { key, ranks, name }
 function Rescue.heals()
 	local out = {}
@@ -189,7 +183,7 @@ function Rescue.savers()
 		local top = (Core.knowsSpell(id) or (e.pet and yes(ask(IsSpellKnown, id, true)))) and (Core.topIndex(e.ranks) or e.pet and 1)
 		if not top then return end
 		seen[name] = true
-		out[#out + 1] = { id = id, spell = e.ranks[top], name = name, on = e.on, harm = e.harm, stance = e.stance, when = e.when, dropped = e.dropped }
+		out[#out + 1] = { id = id, spell = e.ranks[top], name = name, on = e.on, harm = e.harm, stance = e.stance, when = e.when, shield = e.shield, given = e.given, dropped = e.dropped }
 	end
 	for _, e in ipairs(ns.SAVERS[Core.playerClass()] or {}) do add(e) end
 	for _, e in ipairs(ns.RACE_SAVERS) do add(e) end
@@ -238,10 +232,28 @@ function Rescue.dropSaver(id)
 	if Rescue.saverPlace(id) then return true end
 	return Rescue.pickSaver(id, true)
 end
--- Is a spell on a cooldown of its own? (Not known, or hidden by the game: no.)
+-- Is a spell on a cooldown of its own? Where the game hides it (WoW Forever, in a fight), it still tells whether one runs, be
+-- it only the global one: with what was seen before, or your own cast of it since, that is enough.
+local cast = {} -- [spell] = when its cooldown was seen, or you cast it
 local function resting(id)
-	local start, dur, hidden = Core.spellCooldown(id)
-	return not hidden and type(start) == "number" and type(dur) == "number" and dur > 2 and start + dur > GetTime() + 0.5
+	local start, dur, hidden, active = Core.spellCooldown(id)
+	if hidden then
+		if active == false and cast[id] and GetTime() - cast[id] > 1 then cast[id] = nil end
+		return cast[id] ~= nil
+	end
+	local on = type(start) == "number" and type(dur) == "number" and dur > 2 and start + dur > GetTime() + 0.5
+	cast[id] = on and GetTime() or nil
+	return on
+end
+-- Can the spell be cast now? Not in Shadowform, for one, or with too little mana.
+local function castable(c) return ask(C_Spell and C_Spell.IsSpellUsable or IsUsableSpell, c.spell) ~= false end
+
+-- Can this one be used now? barred: until when Forbearance lets you cast no shield.
+local barred = 0
+local function ready(need)
+	if need.item then return Core.count(need.item) > 0 and not cooling(need.item, need.key == "potion") end
+	if resting(need.spell) or Core.noPower(need) then return false end
+	return not need.shield or (barred <= GetTime() and castable(need))
 end
 -- What a press does. One at your target goes there; any other on you, whoever your target is. A warrior in another stance
 -- takes the right one first: the game lets a macro cast one thing with each press.
@@ -269,7 +281,11 @@ local function set(b, macro, shift, ctrl)
 end
 
 -- (what the game may say of this cast is not about the last buff)
-local function passed() Core.tried(nil) end
+local clicked = 0 -- when you last pressed one of ours
+local function passed()
+	clicked = GetTime()
+	Core.tried(nil)
+end
 
 -- Is the key for a command pressed together with this one anyway (SHIFT, CTRL, ALT)? Then that cannot mean something else.
 local function holds(command, modifier)
@@ -277,6 +293,13 @@ local function holds(command, modifier)
 		if type(key) == "string" and key:find(modifier .. "-", 1, true) then return true end
 	end
 	return false
+end
+
+-- The restricted code of kit.inTurn on a button, once
+local function inTurn(b)
+	if b.turns then return end
+	b.turns = true
+	kit.inTurn(b)
 end
 
 -- A key's button: its presses go in turn
@@ -287,7 +310,7 @@ local function keyButton(name)
 		b:RegisterForClicks("AnyUp")
 		b:SetScript("PreClick", passed)
 		b:Hide()
-		kit.inTurn(b)
+		inTurn(b)
 		keys[name] = b
 	end
 	return keys[name]
@@ -295,7 +318,8 @@ end
 -- Under how much of your health a button for it shows (%): its own mark, else the one for all
 local function healthMark(need) return tonumber(need.mark and db.rescueMarks[need.mark]) or tonumber(db.rescueAt) or 20 end
 local function plan()
-	local out = { health = {}, mana = {}, heal = {}, healthKey = {}, manaKey = {} }
+	-- (stays: they are there all through the fight. As it was when they were laid out: what takes clicks cannot change in a fight)
+	local out = { health = {}, mana = {}, heal = {}, healthKey = {}, manaKey = {}, stays = db.rescueFaint and true or false }
 	local function add(row, need)
 		out[row][#out[row] + 1] = need
 		return need
@@ -311,62 +335,57 @@ local function plan()
 		return group
 	end
 	if db.rescue then
-		local items, casts, drinks = {}, {}, {}
-		-- on the key: what shows sooner goes first, the rest in the order they come here
-		local function onKey(need)
-			local at = #casts + 1
-			while at > 1 and healthMark(casts[at - 1]) < healthMark(need) do at = at - 1 end
-			table.insert(casts, at, need)
+		-- the line (stage: 1 what you drink, 2 what has a cooldown, 3 the last), and the key's presses in the same order: what
+		-- cannot be used as the fight starts after the rest, else what shows sooner first
+		local steps, own, late, heal = {}, {}, {}, nil
+		local function step(need, apart)
+			local free, mark, at = need.worn ~= nil or ready(need), healthMark(need), #steps + 1
+			while at > 1 and (free and not steps[at - 1].free or free == steps[at - 1].free and steps[at - 1].mark < mark) do at = at - 1 end
+			if not apart then table.insert(steps, at, { need = need, macro = need.macro, item = need.item ~= nil, free = free, mark = mark }) end
 		end
-		for _, e in ipairs({ { "stone", bestStone() }, { "potion", bestPotion() } }) do
-			if e[2] then
-				local need = add("health", { key = e[1], item = e[2], at = "health", mark = e[1], macro = "/use item:" .. e[2] })
-				local first = items[1] -- (what is ready first)
-				local sooner = first and (cooling(first.item, first.key == "potion") or healthMark(need) > healthMark(first) and not cooling(need.item, need.key == "potion"))
-				table.insert(items, sooner and 1 or #items + 1, need)
-			end
+		for _, e in ipairs({ { "potion", bestPotion() }, { "stone", bestStone() } }) do
+			if e[2] then step(add("health", { key = e[1], item = e[2], at = "health", mark = e[1], stage = 1, macro = "/use item:" .. e[2] })) end
 		end
-		for i, need in ipairs(items) do items[i], drinks[i] = need.macro, need end
 		-- your trinkets, if you chose so; not one that is still on cooldown (a press for nothing)
-		for _, need in ipairs(db.trinketKey and trinkets() or {}) do
-			if not cooling(need.item, false, need.worn) then items[#items + 1] = need.macro end
-		end
-		-- the abilities you added, in your order; on the key before your heal, but not one that is still on cooldown
-		local savers = Rescue.savers()
-		for _, id in ipairs(chosen(savers)) do
-			for _, s in ipairs(savers) do
-				if s.id == id then
-					local need = add("health", { key = "own", spell = s.spell, at = "health", mark = "spell" .. s.id, apart = not db.saverKey, macro = saverMacro(s) })
-					if db.saverKey and not resting(s.spell) then onKey(need) end
-				end
-			end
-		end
+		for _, need in ipairs(db.trinketKey and trinkets() or {}) do step(need, cooling(need.item, false, need.worn)) end
 		local bear
 		for _, h in ipairs(ns.SELF_HEALS[Core.playerClass()] or {}) do
 			local top = Core.knowsSpell(h.ranks[1]) and Core.topIndex(h.ranks)
 			local name = top and Core.spellName(h.ranks[1])
 			if name and h.form then
 				bear = { spell = h.ranks[top], form = h.form, cast = "[form:" .. h.form .. "] " .. name .. "; " }
-			elseif name and h.also then
-				local need = add("health", { key = "also", spell = h.ranks[top], at = "health", mark = "spell" .. h.ranks[1], after = h.last and drinks, apart = h.alone, macro = "/cast [@player] " .. name })
-				if h.last then -- (a press of its own, after the items')
-					table.insert(items, ready(drinks) and #items + 1 or 1, need.macro)
-				elseif not h.alone then
-					onKey(need)
-				end
-			elseif name then
-				local on = h.at == "harm" and "[harm,nodead]" or bear and "[noform:" .. bear.form .. ",@player]" or "[@player]"
-				local group = ranks("health", h, on, { at = "health", mark = "spell" .. h.ranks[1] })
-				if bear then
-					group.bear = bear
-					group[1].macro = "/cast " .. bear.cast .. "[@player] " .. Core.rankName(h.ranks, group.tiers[1])
-				end
-				onKey(group[1])
+			elseif name and h.mana then
+				heal = h
 				break
+			elseif name then
+				local list = h.last and late or own
+				list[#list + 1] = { key = "also", spell = h.ranks[top], at = "health", mark = "spell" .. h.ranks[1], stage = h.last and 3 or 2, apart = h.alone,
+					macro = "/cast " .. (h.at == "harm" and "[harm,nodead] " or "[@player] ") .. name }
+				if not h.also then break end
 			end
 		end
-		for i, need in ipairs(casts) do casts[i] = need.macro end
-		out.healthKey = Parser.presses(items, casts)
+		for _, need in ipairs(own) do step(add("health", need)) end
+		-- the abilities you added, in your order; not one on the key that is still on cooldown
+		local savers = Rescue.savers()
+		for _, id in ipairs(chosen(savers)) do
+			for _, s in ipairs(savers) do
+				if s.id == id then
+					step(add("health", { key = "own", spell = s.spell, at = "health", mark = "spell" .. s.id, stage = 2, shield = s.shield, given = s.given,
+						apart = not db.saverKey, macro = saverMacro(s) }), not db.saverKey or resting(s.spell))
+				end
+			end
+		end
+		for _, need in ipairs(late) do step(add("health", need), need.apart) end
+		if heal then
+			local group = ranks("health", heal, bear and "[noform:" .. bear.form .. ",@player]" or "[@player]", { at = "health", mark = "spell" .. heal.ranks[1] })
+			if bear then
+				group.bear = bear
+				group[1].macro = "/cast " .. bear.cast .. "[@player] " .. Core.rankName(heal.ranks, group.tiers[1])
+			end
+			heal = group
+		end
+		for i, s in ipairs(steps) do s.need.step = i end
+		out.healthKey = Parser.presses(steps, heal and heal[1].macro)
 	end
 	if db.manaRescue and Rescue.isMage() then
 		local gem = bestGem()
@@ -396,6 +415,8 @@ local function plan()
 				local group = ranks("heal", { key = h.key, ranks = h.ranks, mana = true }, OTHERS, { at = "heal", col = n })
 				-- its key with Shift or Ctrl: the lower ranks
 				group[1].shift, group[1].ctrl = group[2] and group[2].macro, group[3] and group[3].macro
+				-- your own heal is the same spell: one button is enough while this one goes to you (detail)
+				for _, need in ipairs(out.health) do if need.group and need.group.ids[1] == group.ids[1] then need.twin = group[1] end end
 			end
 		end
 		out.heals = n
@@ -463,20 +484,43 @@ local function markOf(need, unit)
 	return "mana", (tonumber(db.manaAt) or 10) / 100
 end
 
+-- Seen while needed; or, if you chose so, all the time, and it glows while needed
 local function fade()
 	if not now then return end
-	local dead, rest = yes(ask(UnitIsDeadOrGhost, "player")), db.rescueFaint and FAINT or 0
+	local dead = yes(ask(UnitIsDeadOrGhost, "player"))
 	local unit = now.heal[1] and healed()
 	for _, row in pairs(rows) do
 		for _, c in ipairs(row) do
-			local a = 1
-			if not kit.editing() then
+			local a, lit = 1, 0
+			if dead and not kit.editing() then
+				a = 0
+			elseif not kit.editing() then
 				local what, mark = markOf(c.need, unit)
-				if dead then a = 0 elseif c.need.after and ready(c.need.after) then a = rest else a = Rescue.solid(c.need.at == "heal" and unit or "player", what, mark, rest) end
+				a = Rescue.solid(c.need.at == "heal" and unit or "player", what, mark, 0)
+				if now.stays then a, lit = 1, a end
 			end
 			if not pcall(c.host.SetAlpha, c.host, a) then c.host:SetAlpha(1) end
+			if c.b.glow and not pcall(c.b.glow.SetAlpha, c.b.glow, lit) then c.b.glow:SetAlpha(0) end
 		end
 	end
+end
+
+-- The line: which of its buttons have their turn: { [need] = true }. One waits while something before it can still be used, but
+-- not for what would show later than itself (its mark is lower). Of what you drink one at a time, then all that have a
+-- cooldown; what is last waits for your shields, not for a Hammer of Justice.
+local function turns()
+	local free, out = {}, {}
+	for _, need in ipairs(now.health) do free[need] = need.stage ~= nil and ready(need) end
+	for i, need in ipairs(now.health) do
+		local mark, go = healthMark(need), free[need]
+		for k, n in ipairs(go and now.health or {}) do
+			local first = n.stage == 1 and need.stage > 1 or n.shield and need.stage == 3
+			local other = healthMark(n)
+			if free[n] and (first and other >= mark or n.stage == 1 and need.stage == 1 and (other > mark or other == mark and k < i)) then go = false end
+		end
+		out[need] = go or nil
+	end
+	return out
 end
 
 -- Which of a heal's ranks shows: the highest you have the mana for (second: for none of them, the first stays, paler)
@@ -491,7 +535,9 @@ local function detail()
 	if not now then return end
 	local unit = now.heal[1] and healed()
 	local name = unit and ask(UnitName, unit)
-	for _, row in pairs(rows) do
+	local you = unit == "player" or unit and yes(ask(UnitIsUnit, unit, "player"))
+	local turn, named = turns(), false
+	for where, row in pairs(rows) do
 		for _, c in ipairs(row) do
 			local need, b = c.need, c.b
 			local a, weak, number = 1, false, ""
@@ -499,13 +545,21 @@ local function detail()
 			if need.item then
 				local n = Core.count(need.item)
 				number = n > 1 and tostring(n) or ""
-				if n == 0 then a = 0 elseif cooling(need.item, need.key == "potion") then a = DIM end
+			end
+			if need.stage then
+				if not turn[need] then a = 0 end
+			elseif need.item then
+				if not ready(need) then a = 0 end
 			elseif need.group then
 				local at, none = rankNow(need.group)
 				if at ~= need.rank then a = 0 end
 				weak = none
 				if need.rank > 1 then number = "R" .. need.group.tiers[need.rank] end
-				if need.rank == 1 and need.group.bear and ask(GetShapeshiftForm) == need.group.bear.form then spell = need.group.bear.spell end
+				if need.rank == 1 and need.group.bear and ask(GetShapeshiftForm) == need.group.bear.form then
+					spell = need.group.bear.spell
+				elseif need.twin and you and (now.stays or select(2, markOf(need.twin, unit)) >= select(2, markOf(need))) then
+					a = 0
+				end
 			else
 				weak = Core.noPower(need)
 			end
@@ -518,8 +572,15 @@ local function detail()
 				need.shown = face
 				b.icon:SetTexture(need.item and select(4, Core.itemInfo(need.item)) or Core.spellIcon(spell) or kit.question)
 			end
-			b.icon:SetDesaturated(weak or a == DIM)
+			-- the key's name goes along with what the key uses next (the row is in the line's order, your own heal after it)
+			if where == "health" and not need.apart and (need.rank or 1) == 1 then
+				local on = not named and (kit.editing() or need.stage == nil or turn[need] ~= nil)
+				named = named or on
+				b.key:SetText(on and Rescue.keyName or "")
+			end
+			b.icon:SetDesaturated(weak)
 			b:SetAlpha(kit.editing() and 1 or a == 1 and weak and kit.weak or a)
+			c.lid:SetShown(a == 0 and kit.fighting() and not kit.editing() and ask(b.IsMouseClickEnabled or b.IsMouseEnabled, b) ~= false)
 			b.count:SetText(number)
 			kit.cooldown(b)
 		end
@@ -550,6 +611,15 @@ local function cellOf(name, bar)
 		if c.b.SetPassThroughButtons then pcall(c.b.SetPassThroughButtons, c.b, "RightButton", "MiddleButton", "Button4", "Button5") end
 		if c.b.SetPropagateMouseMotion then pcall(c.b.SetPropagateMouseMotion, c.b, true) end -- (what is under it still knows the pointer)
 		c.b:SetScript("PreClick", passed)
+		-- One that waits for its turn is not seen, yet takes clicks where the others do, and nothing may change that in a fight.
+		-- This may come and go: it lies over such a one, and a click there does nothing, rather than cast what nobody sees.
+		c.lid = CreateFrame("Frame", nil, c.host)
+		c.lid:SetAllPoints(c.b)
+		c.lid:SetFrameLevel((c.b:GetFrameLevel() or 1) + 10)
+		c.lid:EnableMouse(true)
+		if c.lid.SetMouseMotionEnabled then c.lid:SetMouseMotionEnabled(false) end
+		if c.lid.SetPassThroughButtons then pcall(c.lid.SetPassThroughButtons, c.lid, "RightButton", "MiddleButton", "Button4", "Button5") end
+		c.lid:Hide()
 		cells[name] = c
 	end
 	return c
@@ -577,25 +647,39 @@ function Rescue.arrange()
 	return step, under, down
 end
 
--- Your health's, your mana's, the heals
+-- Your health's, your mana's, the heals. The line for your health stands after all the others: its places empty one by one, and
+-- would else be a gap between those that stay.
 local watched, twice, gate -- (below)
 local NAMES = { health = "BuffUpForeverRescueButton", mana = "BuffUpForeverManaButton", heal = "BuffUpForeverHeal" }
 local function put()
 	local bar, cols, lines, taken = Rescue.bar, 0, 1, {}
+	for _, part in ipairs({ { "health" }, { "mana" }, { "heal" }, { "health", true } }) do
+		for _, need in ipairs(now[part[1]]) do
+			if (need.stage ~= nil) == (part[2] == true) then
+				if (need.rank or 1) == 1 then cols = cols + 1 end
+				need.place = cols
+			end
+		end
+	end
+	Rescue.keyName = keyOf(ns.RESCUE_COMMAND)
 	for _, row in ipairs({ "health", "mana", "heal" }) do
 		rows[row] = {}
 		local first -- the first button of what the row's key uses: it has the key's name (apart: the key leaves it out)
 		for i, need in ipairs(now[row]) do
 			if not first and not need.apart then first = i end
 			local rank = need.rank or 1
-			if rank == 1 then cols = cols + 1 end
 			lines = math.max(lines, rank)
 			local c = cellOf(need.col and NAMES.heal .. need.col .. (rank > 1 and "R" .. rank or "") or NAMES[row] .. i, bar)
 			taken[c], rows[row][i] = true, c
-			c.need, c.b.need, c.col, c.line = need, need, cols, rank
-			local command = need.col and rank == 1 and ns.healCommand(need.col) or row ~= "heal" and i == first and (row == "mana" and ns.MANA_COMMAND or ns.RESCUE_COMMAND)
+			c.need, c.b.need, c.col, c.line = need, need, need.place, rank
+			local command = need.col and rank == 1 and ns.healCommand(need.col) or row == "mana" and i == first and ns.MANA_COMMAND -- (your health's: detail)
 			set(c.b, need.macro, need.shift and not holds(command, "SHIFT") and need.shift, need.ctrl and not holds(command, "CTRL") and need.ctrl)
-			if row == "health" then watched(c.b, need.held) end
+			if row == "health" then
+				inTurn(c.b)
+				SecureHandlerSetFrameRef(c.b, "key", keyButton("BuffUpForeverRescue"))
+				c.b:SetAttribute("step", need.step)
+				watched(c.b, need.held)
+			end
 			if row == "mana" then twice(c.b, need.key == "evocation") end
 			c.b:EnableMouse(kit.fighting() or not kit.editing()) -- (in Edit Mode a click on one would use it)
 			if c.b.SetMouseMotionEnabled then c.b:SetMouseMotionEnabled(false) end -- (after that one, which turns both on)
@@ -603,6 +687,8 @@ local function put()
 			kit.dress(c.b, kit.size, ns.Buttons.skinNow("rescue"))
 			c.b.label:SetText("")
 			c.b.key:SetText(command and keyOf(command) or "")
+			if now.stays and not c.b.glow then kit.newGlow(c.b) end
+			kit.glow(c.b, now.stays and kit.fighting() or false)
 			c.b:Show()
 		end
 	end
@@ -611,6 +697,7 @@ local function put()
 			c.need, c.b.need = nil, nil
 			set(c.b, nil)
 			c.b:Hide()
+			c.lid:Hide()
 		end
 	end
 	gate()
@@ -643,7 +730,7 @@ function Rescue.marks()
 	end
 	local list, held = plan().health, {}
 	for _, need in ipairs(list) do if need.item then held[need.key] = need.item end end
-	for _, e in ipairs({ { "stone", 5512, "Healthstone" }, { "potion", 929, "Healing Potion" } }) do
+	for _, e in ipairs({ { "potion", 929, "Healing Potion" }, { "stone", 5512, "Healthstone" } }) do
 		local id = held[e[1]]
 		one(e[1], id and Core.itemInfo(id) or e[3], ask(C_Item and C_Item.GetItemIconByID or GetItemIcon, id or e[2]))
 	end
@@ -664,7 +751,8 @@ function Rescue.touch() dirty = true end
 --
 -- The same frame keeps the buttons nobody sees out of the mouse's way (gate): that code may turn a button's mouse on and off in
 -- a fight too. The health's take clicks while the warning shows, the heals' also while your target or focus is someone to heal
--- (how that one is the game tells nobody), all of them with Alt held.
+-- (how that one is the game tells nobody), all of them with Alt held. Not those that are there all through the fight (now.stays):
+-- what one sees takes a click at any time. The key, which one may press unseeing, keeps to your health then too.
 local GATE = [[
 	local state = self:GetAttribute("state-mouse")
 	for i = 1, self:GetAttribute("count") or 0 do
@@ -682,13 +770,13 @@ local function watches()
 	local top, any = nil, false
 	for _, need in ipairs(there and db.rescue and now.health or {}) do
 		local mark = healthMark(need)
-		need.held = mark <= FLASH
+		need.held = mark <= FLASH and not now.stays
 		any = any or need.held
 		if not need.apart then top = math.max(top or 0, mark) end
 	end
 	local key = there and db.rescue and (top or healthMark({})) <= FLASH
 	local health = any or key
-	local heals = there and db.heal and Rescue.isHealer()
+	local heals = there and db.heal and Rescue.isHealer() and not now.stays
 	local on = health or heals
 	if on and not probe then
 		local ok, p = pcall(function()
@@ -746,7 +834,7 @@ function watched(b, held) -- (out of a fight; b: the key, or one of the buttons)
 	if held and not b.watched then
 		b.watched = true
 		if b ~= keys.BuffUpForeverRescue then -- (the key has both)
-			kit.inTurn(b)
+			inTurn(b)
 			b:HookScript("PostClick", refused)
 		end
 		SecureHandlerSetFrameRef(b, "low", probe)
@@ -768,7 +856,7 @@ function twice(b, on)
 		b.armed:SetAllPoints(b)
 		b.armed:EnableMouse(false)
 		SecureHandlerSetFrameRef(b, "armed", b.armed)
-		kit.inTurn(b)
+		inTurn(b)
 		b:HookScript("PreClick", function() b.was = b.armed:IsShown() end)
 		b:HookScript("PostClick", again)
 	end
@@ -827,9 +915,27 @@ function Trinkets.frames()
 	for _, f in ipairs(ns.TRINKET_FRAMES) do if not f.new or Core.isForever() then out[#out + 1] = f end end
 	return out
 end
+-- What can be chosen around one, Random and None first; and what is said about the choice. The same in Edit Mode and in
+-- the addon's window.
+function Trinkets.choices()
+	local out = { { text = T(L("Rastgele", "Random")), value = "random" }, { text = T(L("Yok", "None")), value = "none" } }
+	for _, f in ipairs(Trinkets.frames()) do out[#out + 1] = { text = T(L(f.name[1], f.name[2])), value = f.key } end
+	return out
+end
+Trinkets.ABOUT = L("Oyunun kendi ekstra düğme çerçeveleri. Rastgele: her girişte ve her trinket için başka biri. Yeniden seçersen yenisi gelir.",
+	"The frames of the game's own extra button. Random: another one with each login and for each trinket. Choose it again for a new one.")
 function Trinkets.setFrame(key, frame) -- key: its bar's
 	db[key .. "Frame"], picks[key] = frame, {}
 	ns.Buttons.layout()
+	ns.Window.refresh() -- (chosen there or in Edit Mode: both show it, and whether a skin can be chosen)
+	local lem = ns.LibEditMode
+	if lem and lem.RefreshFrameSettings then
+		C_Timer.After(0, function()
+			for _, bar in ipairs(Trinkets.bars) do
+				if bar.barKey == key then pcall(lem.RefreshFrameSettings, lem, bar) end
+			end
+		end)
+	end
 end
 -- Which one goes around each: [its bar's key] = the file; nil: none. A random one is never the other one's.
 local function framesOf()
@@ -1082,8 +1188,6 @@ local function curing(c)
 	if type(c) == "number" then return cooling(c, false, nil, ns.CURE_POTIONS[c] and "potion" or "aid") end
 	return resting(c.spell) or c.cooldown ~= nil and select(3, Core.spellCooldown(c.spell)) == true and (used[c.spell] or 0) > GetTime()
 end
--- Can the spell be cast now? Not in Shadowform, for one, or with too little mana.
-local function castable(c) return ask(C_Spell and C_Spell.IsSpellUsable or IsUsableSpell, c.spell) ~= false end
 local function nameOf(need) return need.item and Core.itemInfo(need.item) or need.spell and Core.spellName(need.spell) or nil end
 
 -- What to use for a kind, an item or a spell of ns.CURES: the first one you have and can use; one on cooldown, or a spell you
@@ -1440,6 +1544,13 @@ function Rescue.build(settings, tools)
 			Trinkets.noted(id)
 			Cures.noted(id)
 			if begun and (id == ns.EVOCATION or now and now.sequence and select(2, Core.itemSpell(now.sequence)) == id) then onward = true end
+			local name, wait = Core.spellName(id), ask(GetSpellBaseCooldown, id)
+			for _, need in ipairs(name and now and now.health or {}) do
+				if need.spell and Core.spellName(need.spell) == name then
+					if type(wait) ~= "number" or wait > 2000 then cast[need.spell] = GetTime() end
+					if need.shield and (not need.given or GetTime() - clicked < 1.5) then barred = GetTime() + ns.FORBEARANCE end -- (given: by our button it is on you)
+				end
+			end
 			for _, row in pairs(rows) do
 				for _, c in ipairs(row) do
 					if c.need.item and select(2, Core.itemSpell(c.need.item)) == id then used[c.need.key == "potion" and "potion" or "stone"] = GetTime() + 120 end

@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.2.4. Everything runs inside the game.
+Version 0.2.5. Everything runs inside the game.
 
 ## Features
 
@@ -50,22 +50,23 @@ Version 0.2.4. Everything runs inside the game.
 
 ### In a fight: health and mana low
 
-- **Your health under 20%**: the best Healthstone and healing potion in your bags show, and your class's own heal beside
-  them. Click one, or use one key for all: an item with each press, and your heal with it. A mage with Ice Block sees that
-  once no potion or Healthstone is ready; the key casts it with the press after the items.
+- **Your health under 20%**: what helps shows, one after the other. First the best healing potion in your bags, then the
+  Healthstone, then what has a cooldown, and last a paladin's Lay on Hands or a mage's Ice Block. What you used goes and
+  the next one comes; your class's own heal stands beside them. Click them, or use one key for all: it goes in the same
+  order, and casts your heal with each item. Lay on Hands is not on the key.
 - **A mark for each button**: "Separate marks" on the Rescue tab opens a list of them. The potion can show under 35% and
   Divine Shield only under 15%, for example; one you leave alone goes by the mark for all. The key for your health cannot
   read your health: it uses what has the higher mark first, the rest with the next presses.
-- **Your own abilities beside them**, for every class: up to four, chosen with a click on the Rescue tab. A paladin's Divine
+- **Your own abilities after the potions**, for every class: up to four, chosen with a click on the Rescue tab. A paladin's Divine
   Shield, a rogue's Evasion, a warrior's Shield Wall, a hunter's Feign Death, your race's own, or any other spell you drag
   there from your spellbook. They are cast on you, whoever your target is; one like Hammer of Justice goes at your target. A
   warrior in another stance presses twice: the first press takes the stance. Until you choose, a paladin, a rogue, a
   warrior, a hunter, a priest and a druid have one there already. Tick the box beside them and the key for your health casts
-  them too, before your heal.
+  them too, after the potion and the Healthstone.
 - **Your trinkets**: each one you wear that can be used has a button of its own on the screen, always or in a fight only. One
   click uses it, and it glows for as long as its effect lasts. Around each is one of the frames of the game's extra button,
-  another one with each login. The two are apart: drag each with Alt held, or choose its place, its size, and one frame for
-  good or none in the game's Edit Mode. Right click one for its menu: always shown, shown in a fight, or hidden (the Rescue
+  another one with each login. The two are apart: drag each with Alt held, or choose its place and size in the game's Edit
+  Mode. One frame for good, or none, is chosen there or on the Look tab of the settings. Right click one for its menu: always shown, shown in a fight, or hidden (the Rescue
   tab brings it back). The key for your health leaves them alone, unless you tick on that tab that it uses them after the potion.
 - **Poison, bleeding, disease, curse**: while you have one on you, what takes it off shows as a button and glows until it is
   gone. A spell of your class comes first (Purify, Cleanse, Cure Poison, Cure Disease, Remove Curse and so on), then First
@@ -99,7 +100,8 @@ Version 0.2.4. Everything runs inside the game.
 
 - **Your party's**: small icons beside each one's own party frame. Click one and it is cast on that player. Faded while
   out of reach. A low level player gets the highest rank that lands on them. Someone behind a wall does not hold up the
-  others: the key goes on with the next one.
+  others: the key goes on with the next one. In Edit Mode drag them where you like: every member's go to the same place by
+  that one's frame.
 - **A raid's**: one button for each buff, with how many players miss it. Each click goes to the next one within reach;
   the tooltip has their names. Your party can be shown this way too.
 - **Group versions**: when three or more miss a buff and its reagent is in your bags, Arcane Brilliance, Prayer of
@@ -148,10 +150,11 @@ Version 0.2.4. Everything runs inside the game.
 
 - **Layouts**, one for yours and one for the group's: a row; a column; a list with each buff's name and under it the time
   left, who in your group misses it, or why it cannot be cast now; or the next one big with its name and the rest small under it.
+  That name can be hidden, for yours and the group's apart.
 - **Skins**: the bronze frame of the game's bag buttons, or the look of the game's own Cooldown Manager. For all bars at
   once, or another one for each.
-- **Size and place**: 50% to 150%, moved with Alt + drag or in the game's Edit Mode. Your buffs, the group's, the rescue
-  buttons, each trinket and the cures are bars of their own: a change of one leaves the others alone. Each layout has a
+- **Size and place**: 50% to 150%, moved with Alt + drag or in the game's Edit Mode. Your buffs, the group's, the icons beside
+  the party frames, the rescue buttons, each trinket and the cures are bars of their own: a change of one leaves the others alone. Each layout has a
   place of its own, and so does each Edit Mode layout.
 - **Magnets**: in Edit Mode the buttons land on the grid, the middle of the screen and the bars beside them, with the
   game's red line.
@@ -219,7 +222,8 @@ resized and given another layout in the game's Edit Mode. Layout, skin, size and
   turned that off, or your mark is above 35%), the heal buttons also while you have a friendly target or focus, at any
   health of theirs. With neither, a heal for you shows under 35% at the soonest. The mana buttons take every click, as
   the game has no sign for low mana (Evocation wants two): if you click there often, put them elsewhere in Edit Mode.
-  You can have them faint instead, to see where they are.
+  You can have the next one there all through the fight instead: it takes your click at any health and glows while you
+  need it. A left click on the empty place of one that waits for its turn does nothing.
 - A key cannot choose a lower rank by itself when your mana is low: the game tries no second spell after one that failed.
   That is what Shift, Ctrl and the buttons of the lower ranks are for.
 - On WoW Forever addons are not told how much health or mana anyone has. The game itself shows the rescue buttons at your

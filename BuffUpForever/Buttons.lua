@@ -24,6 +24,7 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local mine, group  -- the two bars
 local rows = {}    -- [1..4]: the icons beside party1..party4's frame
+local Beside = {}  -- where those are; Beside.bar: their box, to move them by
 local nextButton   -- what the one key presses
 local queued, due = false, 0 -- a new look is on its way; when it comes
 local editMode     -- the game's Edit Mode is open
@@ -96,7 +97,7 @@ function Buttons.skins()
 	if atlasExists(COOL.mask) and atlasExists(COOL.over) then out[2] = { "cooldown", "Cooldown" } end
 	return out
 end
-local SKIN = { mine = "skin", group = "groupSkin", rescue = "rescueSkin", trinket = "trinketSkin", trinket2 = "trinket2Skin", cure = "cureSkin" }
+local SKIN = { mine = "skin", group = "groupSkin", party = "partySkin", rescue = "rescueSkin", trinket = "trinketSkin", trinket2 = "trinket2Skin", cure = "cureSkin" }
 function Buttons.skinNow(key) -- key: a bar's; each has its own
 	local has = Buttons.skins()[2]
 	return has and db[SKIN[key]] == has[1] and has[1] or "game"
@@ -140,6 +141,13 @@ local function masked(b, tex, on)
 	b.cut[tex] = on
 end
 
+-- With PWui Forever: the game's art around an icon follows the player's theme (once for each texture). Never the icon, what
+-- lights up under the mouse, a glow, a list's shade or a trinket's ornament (mostly light: dimmed it is a dirty smear, and
+-- its color says it is ready).
+local function follow(tex)
+	if PWui and PWui.Dark then pcall(PWui.Dark, tex, "bars") end
+end
+
 -- The textures of a button; b.box is the square its icon fills
 local function regions(b)
 	b.cut = {}
@@ -150,6 +158,8 @@ local function regions(b)
 	b.hl = b:CreateTexture(nil, "HIGHLIGHT")
 	b.hl:SetBlendMode("ADD")
 	b.hl:SetAllPoints(b.icon)
+	follow(b.bg)
+	follow(b.frame)
 end
 
 -- Puts a skin on them, the icon `size` px. Nothing a fight protects: it may change in one. (b.skin: only once all of it is on;
@@ -291,7 +301,7 @@ local function shape(b, kind, side)
 	b.label:SetJustifyH(kind == "column" and "LEFT" or "CENTER")
 	b.label:SetWidth(kind == "column" and 70 or SIZE + GAP)
 	if kind == "column" then b.label:SetPoint("LEFT", b, "RIGHT", 5, 0) else b.label:SetPoint("TOP", b, "BOTTOM", 0, -1) end
-	-- its name, and in a list what is wrong with it
+	-- its name (the big one's can be turned off: put), and in a list what is wrong with it
 	b.name:SetShown(words)
 	b.state:SetShown(list)
 	b.name:ClearAllPoints()
@@ -360,7 +370,7 @@ local function makeIcon(name)
 	b:RegisterForClicks("AnyUp", "AnyDown")
 	b.box, b.plain = b, true
 	regions(b)
-	dress(b, PS, Buttons.skinNow("group"))
+	dress(b, PS, Buttons.skinNow("party"))
 	b.small = fontString(b, NumberFontNormalSmall or NumberFontNormal, "CENTER") -- the minutes a buff about to end still lasts
 	b.small:SetPoint("BOTTOM", b, "BOTTOM", 0, 0)
 	b:SetAttribute("shift-type2", "")
@@ -376,7 +386,8 @@ local ATTRS = { "*type1", "*spell1", "*item1", "*macrotext1", "*unit1", "*target
 
 -- A key whose presses each have a macro of their own, in turn: the game's own code for that runs in a fight too, where an
 -- addon may change nothing. inTurn: once for a button; setPresses: its macros (out of a fight), from the first one on.
--- "lowonly": no press while its frame "low" is not on the screen (Rescue.lua, watches), but with Alt held ("alt").
+-- "lowonly": no press while its frame "low" is not on the screen (Rescue.lua, watches), but with Alt held ("alt"). "step": this
+-- button does what that press of the button "key" does: when it is the key's next one, the key goes on to the one after it.
 local TURN = [[
 	if self:GetAttribute("lowonly") then
 		local low = self:GetFrameRef("low")
@@ -391,6 +402,9 @@ local TURN = [[
 		end
 		return false
 	end
+	local key, step = self:GetFrameRef("key"), self:GetAttribute("step")
+	local all = key and step and not down and key:GetAttribute("presses") or 0
+	if all > 0 and (key:GetAttribute("press") or 0) % all + 1 == step then key:SetAttribute("press", step) end
 	local most = self:GetAttribute("presses") or 0
 	if most < 2 then return end
 	local n = (self:GetAttribute("press") or 0) % most + 1
@@ -826,7 +840,7 @@ local FIRST = {
 	trinket = { "BOTTOM", 248, 310 }, trinket2 = { "BOTTOM", 412, 310 }, -- (beside your row, side by side)
 	cure = { "BOTTOM", -248, 310 }, -- (on its other side)
 }
-local SCALE = { mine = "scale", group = "groupScale", rescue = "rescueSize", trinket = "trinketSize", trinket2 = "trinket2Size", cure = "cureSize" }
+local SCALE = { mine = "scale", group = "groupScale", party = "partySize", rescue = "rescueSize", trinket = "trinketSize", trinket2 = "trinket2Size", cure = "cureSize" }
 local LAYOUT = { mine = "layout", group = "groupLayout", rescue = "rescueWay" } -- (a trinket's bar has one button: no layout,
 local ALIGN = { mine = "align", group = "groupAlign", rescue = "rescueSide" } -- no side)
 local WHEN = { mine = "when", group = "groupWhen", trinket = "trinketWhen", trinket2 = "trinket2When" } -- (the rescue buttons have their own rule: their tab)
@@ -850,6 +864,17 @@ end
 -- The rescue buttons' side: until you choose one, or change yours, as your buffs' buttons
 local function rescueSide()
 	return db.rescueSide or Buttons.layoutOf("mine") == "list" and "left" or Buttons.alignOf("mine") or "center"
+end
+
+-- "Next first": is the big one's name seen at it? A list's always are. (A fight does not stop it: only text comes or goes.)
+local NAMES = { mine = "names", group = "groupNames" }
+function Buttons.named(key) return db[NAMES[key]] ~= false end
+function Buttons.setNamed(key, on)
+	db[NAMES[key]] = on and true or false
+	for _, b in ipairs(barOf(key).buttons) do
+		if b.kind == "big" then b.name:SetShown(Buttons.named(key)) end
+	end
+	Buttons.queue() -- (what stands over the name comes closer)
 end
 
 -- Where a bar's buttons are in its box, and from where a row grows: "left", "center" or "right". A column, a list and a
@@ -892,16 +917,18 @@ local function actionScale()
 	return 1
 end
 
--- A bar's size as a share of the game's action bar buttons: 50% to 150% in steps of 5%
+-- A bar's size as a share of the game's action bar buttons: 50% to 150% in steps of 5%. Your party's icons: as a share of
+-- the size that fits their frames.
+local function whole(key) return key == "party" and 1 or actionScale() end
 function Buttons.share(key)
-	return math.floor(scaleOf(key) / actionScale() * 20 + 0.5) / 20
+	return math.floor(scaleOf(key) / whole(key) * 20 + 0.5) / 20
 end
 
 function Buttons.setShare(key, share)
 	if locked() then return end
 	if BUFFS[key] then apart() end
 	share = math.max(0.5, math.min(1.5, math.floor((tonumber(share) or 1) * 20 + 0.5) / 20))
-	db[SCALE[key]] = share * actionScale()
+	db[SCALE[key]] = share * whole(key)
 	Buttons.place()
 	Buttons.layout()
 end
@@ -980,6 +1007,7 @@ end
 -- Where a bar is now goes into its place, hung by the side its buttons start from: it grows away from that. p: its place
 -- where the game does not tell its box.
 local function keep(bar, p, layout, box)
+	if bar.barKey == "party" then return Beside.keep(Beside.where(), layout) end
 	box = box or ns.Snap.box(bar)
 	if box then
 		local w, h = UIParent:GetSize()
@@ -1059,6 +1087,7 @@ function Buttons.place()
 	for _, bar in ipairs(ns.Trinkets and ns.Trinkets.bars or {}) do placeBar(bar) end
 	if ns.Cures and ns.Cures.bar then placeBar(ns.Cures.bar) end
 	placeRescue(true)
+	Beside.again()
 end
 
 function Buttons.resetPlaces()
@@ -1114,6 +1143,7 @@ end
 -- Moving leaves nothing on the screen: hold Alt and a cover over the bar takes the mouse. In the game's Edit Mode the
 -- game's own box moves it (LibEditMode); without that the cover does it there, tinted and named. Never in a fight.
 local covers = {}
+local function said(name) return T(type(name) == "function" and name() or name) end -- (a bar's name)
 
 local function stopMove(bar)
 	if not bar.moving then return end
@@ -1132,6 +1162,7 @@ function Buttons.updateCovers()
 		local own = editMode and not c.bar.lem
 		local on = c.bar.moving or (not (editMode and c.bar.lem) and not locked() and (editMode or (IsAltKeyDown() and not db.locked)))
 		c.tint:SetShown(own and true or false)
+		c.name:SetText(said(c.said))
 		c.name:SetShown(own and true or false)
 		c:SetShown(on and true or false)
 	end
@@ -1139,7 +1170,7 @@ end
 
 local function buildCover(bar, name)
 	local c = CreateFrame("Button", nil, bar)
-	c.bar = bar
+	c.bar, c.said = bar, name
 	c:SetAllPoints(bar)
 	c:SetFrameLevel((bar:GetFrameLevel() or 1) + 50)
 	c:RegisterForDrag("LeftButton")
@@ -1161,10 +1192,10 @@ local function buildCover(bar, name)
 	if not setAtlas(c.tint, "editmode-actionbar-highlight-nineslice-center") then c.tint:SetColorTexture(0.25, 0.55, 1, 0.3) end
 	c.name = fontString(c, GameFontHighlightSmall, "CENTER")
 	c.name:SetPoint("CENTER", c, "CENTER", 0, 0)
-	c.name:SetText(T(name))
+	c.name:SetText(said(name))
 	c:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(T(name), 1, 0.82, 0)
+		GameTooltip:AddLine(said(name), 1, 0.82, 0)
 		line(L("Sürükle: taşı", "Drag to move"))
 		GameTooltip:Show()
 	end)
@@ -1183,8 +1214,10 @@ local function addToEditMode(bar, name)
 	if not (lem and lem.AddFrame and lem.SettingType and EditModeManagerFrame) then return end
 	local key = bar.barKey
 	local trinket = db[key .. "Frame"] ~= nil
-	local point, x, y = firstPlace(key, scaleOf(key))
-	bar.lemDefault = { point = point, x = x, y = y }
+	if key ~= "party" then -- (theirs is by a member's frame: Beside.arrange)
+		local point, x, y = firstPlace(key, scaleOf(key))
+		bar.lemDefault = { point = point, x = x, y = y }
+	end
 	local ways = {}
 	for i, way in ipairs(Buttons.LAYOUTS) do
 		if BUFFS[key] or i <= 2 then ways[i] = { text = T(Buttons.layoutName(way)), value = way } end
@@ -1200,15 +1233,21 @@ local function addToEditMode(bar, name)
 		lem:AddFrame(bar, function(_, layout, point, x, y)
 			if type(point) ~= "string" then return end
 			local k, d = bar:GetScale() or 1, bar.lemDefault
-			if key == "rescue" and point == d.point and math.abs(x - d.x) < 0.5 and math.abs(y - d.y) < 0.5 then -- (Reset Position: over yours)
+			if (key == "rescue" or key == "party") and point == d.point and math.abs(x - d.x) < 0.5 and math.abs(y - d.y) < 0.5 then -- (Reset Position: over yours, by their frames)
 				setPos(key, nil, layout)
 				db.places[key] = nil
+				if key == "party" then return Beside.keep(nil) end
 				return placeRescue(true)
 			end
 			keep(bar, { point, point, (x or 0) * k, (y or 0) * k }, layout)
-		end, bar.lemDefault, T(name))
+		end, bar.lemDefault, said(name))
 		bar.lem = true
+		if type(name) == "function" then lem.frameSelections[bar].system.GetSystemName = function() return said(name) end end
 		ns.Snap.attach(lem, bar)
+		if key == "party" then -- (they may stand on the party frame: over its box)
+			local sel = lem.frameSelections[bar]
+			sel:SetFrameLevel((sel:GetFrameLevel() or 1000) + 5)
+		end
 		if BUFFS[key] then lem.frameSelections[bar]:HookScript("OnDragStart", function() apart() end) end
 		local settings = { {
 			kind = lem.SettingType.Dropdown,
@@ -1252,8 +1291,9 @@ local function addToEditMode(bar, name)
 		}, {
 			kind = lem.SettingType.Slider,
 			name = T(L("Boyut", "Size")),
-			desc = T(L("Oyunun aksiyon barı düğmelerine göre", "As a share of the game's action bar buttons")),
-			default = math.floor(1 / actionScale() * 20 + 0.5) * 5,
+			desc = T(key == "party" and L("Parti çerçevesine sığan boyuta göre", "As a share of the size that fits the party frame")
+				or L("Oyunun aksiyon barı düğmelerine göre", "As a share of the game's action bar buttons")),
+			default = math.floor(1 / whole(key) * 20 + 0.5) * 5,
 			minValue = 50,
 			maxValue = 150,
 			valueStep = 5,
@@ -1266,7 +1306,7 @@ local function addToEditMode(bar, name)
 			disabled = locked,
 		} }
 		if not WHEN[key] then table.remove(settings, 3) end
-		if trinket or key == "cure" then -- (one button, or as many as you have ailments: no layout, no side)
+		if trinket or key == "cure" or key == "party" then -- (one button, or as many as are missing: no layout, no side)
 			table.remove(settings, 1)
 			table.remove(settings, 1)
 		end
@@ -1274,15 +1314,10 @@ local function addToEditMode(bar, name)
 			table.insert(settings, 2, {
 				kind = lem.SettingType.Dropdown,
 				name = T(L("Çerçeve", "Frame")),
-				desc = T(L("Oyunun kendi ekstra düğme çerçeveleri. Rastgele: her girişte ve her trinket için başka biri. Yeniden seçersen yenisi gelir.",
-					"The frames of the game's own extra button. Random: another one with each login and for each trinket. Choose it again for a new one.")),
+				desc = T(ns.Trinkets.ABOUT),
 				default = "random",
 				height = 400,
-				values = function()
-					local out = { { text = T(L("Rastgele", "Random")), value = "random" }, { text = T(L("Yok", "None")), value = "none" } }
-					for _, f in ipairs(ns.Trinkets.frames()) do out[#out + 1] = { text = T(L(f.name[1], f.name[2])), value = f.key } end
-					return out
-				end,
+				values = function() return ns.Trinkets.choices() end,
 				get = function() return db[key .. "Frame"] end,
 				set = function(_, v) ns.Trinkets.setFrame(key, v) end,
 				disabled = locked,
@@ -1300,6 +1335,38 @@ local function addToEditMode(bar, name)
 				set = function(_, v)
 					db.shownWhen = v
 					Buttons.queue()
+				end,
+				disabled = locked,
+			})
+		end
+		if NAMES[key] then
+			table.insert(settings, 3, {
+				kind = lem.SettingType.Checkbox,
+				name = T(L("Adını göster", "Show its name")),
+				desc = T(L("Büyük düğmenin adı. Kapalıysa yalnız simgesi durur; adını üstüne gelince okursun.",
+					"The name at the big button. Off: only its icon; point at it to read the name.")),
+				default = true,
+				get = function() return Buttons.named(key) end,
+				set = function(_, v)
+					Buttons.setNamed(key, v)
+					ns.Window.refresh()
+				end,
+				hidden = function() return Buttons.layoutOf(key) ~= "next" end,
+				disabled = locked,
+			})
+		end
+		if key == "group" or key == "party" then
+			table.insert(settings, 1, {
+				kind = lem.SettingType.Checkbox,
+				name = T(L("Partide herkesin yanında", "Party: beside each member")),
+				desc = T(L("Açıkken partinde her üyenin eksiği kendi çerçevesinin yanında çıkar; o simgelerin kendi kutusu var, bu bar raid içindir. Kapalıyken partide de bu bar kullanılır: her buff için tek düğme.",
+					"On: in a party what each member misses shows beside that one's frame; those icons have a box of their own, and this bar is for a raid. Off: this bar in a party too, one button for each buff.")),
+				default = true,
+				get = function() return not db.partyOnBar end,
+				set = function(_, v)
+					db.partyOnBar = not v
+					Buttons.layout()
+					ns.Window.refresh()
 				end,
 				disabled = locked,
 			})
@@ -1325,7 +1392,7 @@ local function addToEditMode(bar, name)
 		lem:AddFrameSettings(bar, settings)
 		lem:AddFrameSettingsButtons(bar, { {
 			text = T(L("Buff Up Forever ayarları", "Buff Up Forever settings")),
-			click = function() ns.Window.toggle(BUFFS[key] and 4 or 6) end,
+			click = function() ns.Window.toggle((BUFFS[key] or key == "party") and 4 or 6) end,
 		} })
 	end)
 	if not ok then Core.report("Edit Mode", err) end
@@ -1609,7 +1676,7 @@ local function placeShown(way, list)
 	if way == "next" then
 		local other = n > 0 and at ~= 1
 		if other and side == "center" then -- (over its name)
-			place(EDGE + x0 + (two and (BIG + PAIR) / 2 or 0), -EDGE + BIG + 20)
+			place(EDGE + x0 + (two and (BIG + PAIR) / 2 or 0), -EDGE + BIG + (Buttons.named("mine") and 20 or GAP))
 			if two then two:SetPoint("RIGHT", one, "LEFT", -PAIR, 0) end
 			beside.with, beside.step, beside.middle = BIG + PAIR, BIG + PAIR, two and -PAIR / 2 or BIG / 2
 			return seatShown()
@@ -1732,7 +1799,7 @@ end
 -- Where Rescue.lua's bar comes until you move it: over yours, over the group's too where that is in its way; no room there:
 -- under yours. Its point and offsets, in its own units; last: is it over? nil: the game does not say where yours is.
 local function overMine(bar)
-	local function name(key) return Buttons.layoutOf(key) == "next" and Buttons.alignOf(key) == "center" and 18 or 0 end -- (over the big one)
+	local function name(key) return Buttons.layoutOf(key) == "next" and Buttons.alignOf(key) == "center" and Buttons.named(key) and 18 or 0 end -- (over the big one)
 	local box, other = ns.Snap.box(mine), group:IsShown() and ns.Snap.box(group)
 	if not box then return nil end
 	local over, under = name("mine"), 0
@@ -1785,16 +1852,46 @@ function placeRescue(again)
 	if not ok then Core.report("Rescue", err) end -- (your buffs' buttons go on without it)
 end
 
+-- Is one of the big icons on the screen, or may one be?
+local function bigUp()
+	if not (shown and db.mine and Core.wanted(shown.b) and Core.buffSpell(shown.b) and nowIs(db.shownWhen)) then return false end
+	local now = GetTime()
+	for i in ipairs(shown.spots) do if now < (shown.ends[i] or 0) then return true end end
+	return editMode and true or false
+end
+
+-- The buttons after the first `sure`, on a line of their own under the box and under the big icons, which stand where
+-- they would.
+local function under(bar, way, side, sure, n)
+	local y = math.min((shown.top or 0) - BIG, -bar:GetHeight()) - GAP
+	local middle = way == "next" and EDGE + bigAt(side) + BIG / 2 or bar:GetWidth() / 2
+	for i = sure + 1, n do
+		local b, k = bar.buttons[i], i - sure - 1
+		b:ClearAllPoints()
+		if way == "column" or way == "list" then
+			b:SetPoint("TOPLEFT", bar, "TOPLEFT", EDGE, y - k * (b.size + GAP))
+		else
+			b:SetPoint("TOPLEFT", bar, "TOPLEFT", middle - ((n - sure) * (b.size + GAP) - GAP) / 2 + k * (b.size + GAP), y)
+		end
+	end
+end
+
 -- The needs on a bar's buttons, in its layout; none, or not the time to show them: hidden. Out of combat.
 local function put(bar, list)
 	local way, side = Buttons.layoutOf(bar.barKey), Buttons.alignOf(bar.barKey)
 	bar.list = list -- (all of it: what a fight starts from)
 	if not editMode and not nowIs(db[WHEN[bar.barKey]]) then list = {} end
+	-- A food or a water only the game knows the need of (guess) comes last and is as a rule unseen: what is seen must not
+	-- stand aside for it. The box and the big icons are placed by the others (the first `sure`).
+	local sure = #list
+	while sure > 0 and list[sure].guess do sure = sure - 1 end
+	local seen = {}
+	for i = 1, sure do seen[i] = list[i] end
 	local keeps = bar == mine and keepsPlace(way, list)
 	if bar == mine and shown then shown.keeps = keeps end
-	local aside = bar == mine and way == "next" and side ~= "center" and Core.isForever() and (keeps or pairOver(way, list))
+	local aside = bar == mine and way == "next" and side ~= "center" and Core.isForever() and (keeps or pairOver(way, seen))
 		and (side == "right" and -1 or 1) * room() or 0
-	local all = math.min(#list, #bar.buttons) + (keeps and 1 or 0)
+	local all = math.min(sure > 0 and sure or #list, #bar.buttons) + (keeps and 1 or 0)
 	local n = 0
 	for i, b in ipairs(bar.buttons) do
 		local need = list[i]
@@ -1815,6 +1912,7 @@ local function put(bar, list)
 			b.label:SetText(T(label))
 			b.label:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
 			b.name:SetText(T((need.title or need.cast or need.name or "?") .. (b.kind == "big" and label ~= "" and " |cff66ff66" .. label .. "|r" or "")))
+			if b.kind == "big" then b.name:SetShown(Buttons.named(bar.barKey)) end
 			showKey(b, "")
 			b.who, b.others = nil, nil
 			if way == "list" then b.who, b.others = whoOf(b, need) end
@@ -1827,7 +1925,10 @@ local function put(bar, list)
 			b:Hide()
 		end
 	end
-	local cells = math.max(n, 1)
+	if bar == mine then placeShown(way, seen) end
+	sure = math.min(sure, n)
+	local low = bar == mine and not keeps and n > sure and bigUp() -- (those that may be unseen: under the big icons)
+	local cells = math.max(sure > 0 and sure or low and 1 or n, 1)
 	if way == "column" then
 		bar:SetSize(EDGE * 2 + SIZE, EDGE * 2 + cells * (SIZE + GAP) - GAP)
 	elseif way == "list" then
@@ -1837,8 +1938,8 @@ local function put(bar, list)
 	else
 		bar:SetSize(EDGE * 2 + cells * (SIZE + GAP) - GAP, EDGE * 2 + SIZE + NAME_H)
 	end
-	if bar == mine then placeShown(way, list) end
-	ghosts(bar, way, side, editMode and n == 0)
+	if low then under(bar, way, side, sure, n) end
+	ghosts(bar, way, side, editMode and sure == 0)
 	if n > 0 or (editMode and (bar.lem or bar.cover)) then
 		bar:Show()
 	else
@@ -1848,18 +1949,18 @@ local function put(bar, list)
 	placeRescue()
 end
 
--- A bar's skin (key; nil: that of all of them), on its buttons now (a fight does not stop it: only textures change). Your
--- party's icons beside their frames have the group's, the shield's big ones yours.
+-- A bar's skin (key; nil: that of all of them), on its buttons now (a fight does not stop it: only textures change). The
+-- shield's big icons have yours.
 function Buttons.setSkin(name, key)
 	for bar, k in pairs(SKIN) do if key == nil or key == bar then db[k] = name end end
 	if not mine then return end
-	for _, bar in ipairs({ mine, group }) do
+	for _, bar in ipairs({ mine, group, Beside.bar }) do
 		local now = Buttons.skinNow(bar.barKey)
 		for _, b in ipairs(bar.buttons) do dress(b, b.size, now) end
 		for _, b in ipairs(bar.ghosts or {}) do dress(b, b.size, now) end
 	end
 	for _, row in ipairs(rows) do
-		for _, b in ipairs(row) do dress(b, b.size, Buttons.skinNow("group")) end
+		for _, b in ipairs(row) do dress(b, b.size, Buttons.skinNow("party")) end
 	end
 	dressShown()
 	if ns.Rescue then ns.Rescue.redress() end
@@ -1895,12 +1996,19 @@ local function isFrameOf(f, unit)
 	return ok and yes == true
 end
 
--- The game's frame of a party member now on the screen (its party frame, or the raid-style one). nil: none (hidden, or
--- another addon's frames): that one's missing buffs go on the group's buttons.
+-- The frame of a party member now on the screen: the game's raid-style one, PWui Forever's, or the game's party frame.
+-- nil: none (hidden, or another addon's frames): that one's missing buffs go on the group's buttons. Also returns
+-- whether it is raid-style, and whether it is PWui's.
 function Buttons.frameOf(unit)
 	for i = 1, 5 do
 		local f = _G[FRAMES[i]]
 		if f and isFrameOf(f, unit) then return f, true end
+	end
+	-- PWui's stand where the game's party frame is, which is still "shown" then, only see-through: so before that one.
+	-- (Shown only while in use: not with PWui's setting off, with raid-style frames or in a raid.)
+	for i = 1, 4 do
+		local f = _G["PWuiForeverParty" .. i]
+		if f and isFrameOf(f, unit) then return f, false, true end
 	end
 	if type(PartyFrame) == "table" then
 		for i = 1, 4 do
@@ -1929,33 +2037,201 @@ local function sideBySide(f)
 	return ok and yes == true
 end
 
--- Out of combat. frames: [unit] = { frame, raid-style }; needs: [unit] = its needs
-local function layoutParty(frames, needs)
+-- PWui Forever's party frame has more beside it than the game's: a member's debuffs, on the side with more room, and a
+-- stone that reaches 7 units past the frames. Ours go on that side too, past the stone, in the room under the debuffs:
+-- the lower 25 units of the frame's height, so they reach no other member's row. (In that frame's units: PWui's Party.lua.)
+local PWUI_OUT, PWUI_TALL = 9, 25
+
+local function pwuiRight() -- which side PWui has the debuffs on, by its own rule
+	local ok, right = pcall(function()
+		local x, middle = PartyFrame:GetCenter(), UIParent:GetCenter()
+		if not (x and middle) then return true end
+		return x * (PartyFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()) <= middle
+	end)
+	return not ok or right
+end
+
+-- Where the icons by a member's frame are: their size, what is between two, the first one's anchor (as SetPoint takes it) and
+-- which way the others go on from it (1: to the right). at: { frame, raid-style, PWui's }. A place you gave them is the same
+-- by each member's frame: { the side of theirs that is held, -, x, y } from the frame's side there; first: without it.
+function Beside.spot(at, first)
+	local f, compact, pwui = at[1], at[2], at[3]
+	local size, gap, dx = PS, 4, 5
+	if compact then
+		size, gap, dx = PSMALL, 2, 3
+	elseif pwui then
+		local scale = f:GetEffectiveScale() / UIParent:GetEffectiveScale() -- its frame's units in our icons'
+		size, gap, dx = math.min(PS, math.floor(PWUI_TALL * scale)), 3, PWUI_OUT * scale
+	end
+	size = math.floor(size * scaleOf("party") + 0.5)
+	local p = not first and (Beside.now or posOf("party"))
+	if type(p) == "table" then
+		local right = p[1] == "LEFT"
+		return size, gap, right and "LEFT" or "RIGHT", right and "RIGHT" or "LEFT", tonumber(p[3]) or 0, tonumber(p[4]) or 0, right and 1 or -1
+	end
+	if compact and sideBySide(f) then return size, gap, "TOPLEFT", "BOTTOMLEFT", 0, -2, 1 end
+	local away = f.NotPresentIcon -- (WoW Forever's phase or summon icon, right of the frame)
+	if type(away) == "table" and away.IsShown and away:IsShown() then dx = dx + 28 end
+	if not pwui then return size, gap, "LEFT", "RIGHT", dx, 0, 1 end
+	if pwuiRight() then return size, gap, "BOTTOMLEFT", "BOTTOMRIGHT", dx, 0, 1 end
+	return size, gap, "BOTTOMRIGHT", "BOTTOMLEFT", -dx, 0, -1
+end
+
+-- Puts them there, one after another. Returns their size.
+function Beside.seat(list, at)
+	local size, gap, point, to, x, y, way = Beside.spot(at)
+	for i, b in ipairs(list) do
+		b:ClearAllPoints()
+		b:SetPoint(point, at[1], to, x + way * (i - 1) * (size + gap), y)
+	end
+	return size
+end
+
+-- In Edit Mode: by member, the frames on the screen, the game's examples too for who is not there
+function Beside.examples(frames)
+	local out, had, rest = {}, {}, {}
+	for k = 1, 4 do
+		out[k] = frames["party" .. k]
+		if out[k] then had[out[k][1]] = true end
+	end
+	local function look(frame, compact, pwui) -- (one kind only: under PWui's the game's are "shown" too)
+		local any = false
+		for i = 1, 4 do
+			local ok, f = pcall(function()
+				local f = frame(i)
+				return type(f) == "table" and f:IsVisible() and f or nil
+			end)
+			if ok and f then
+				any = true
+				if not had[f] then rest[#rest + 1] = { f, compact, pwui } end
+			end
+		end
+		return any
+	end
+	local _ = look(function(i) return _G["CompactPartyFrameMember" .. (i + 1)] end, true)
+		or look(function(i) return _G["PWuiForeverParty" .. i] end, false, true)
+		or look(function(i) return PartyFrame["MemberFrame" .. i] end, false)
+	for k = 1, 4 do out[k] = out[k] or table.remove(rest, 1) end
+	return out
+end
+
+-- Their box: over those of the first member who has some; in Edit Mode of the first there is, with an example by each
+-- frame that has none. While you drag it, it is left alone and they follow it.
+function Beside.arrange(frames, needs)
+	local bar = Beside.bar
+	if not bar or Beside.live then return end
+	local pic -- (nil: you track no buff for others)
+	for _, b in ipairs(editMode and Core.classBuffs() or {}) do
+		if b.party and Core.wanted(b) then pic = pic or Core.spellIcon(b.spell or b.family and b.family[1] or b.blessing and 19740) or QUESTION end
+	end
+	local edit = pic and db.party and not db.partyOnBar and not Core.inRaid()
+	local all, at, n = edit and Beside.examples(frames) or {}, nil, 0
+	for k = 1, 4 do
+		local f, list = frames["party" .. k] or all[k], needs["party" .. k]
+		local some = f and list and #list or 0
+		if f and not at and (edit or some > 0) then at, n = f, math.max(1, some) end
+		if some > 0 then all[k] = nil end
+	end
+	local g = bar.ghosts
+	if edit and not g then
+		g = CreateFrame("Frame", nil, bar)
+		g:SetAllPoints(bar)
+		g:SetAlpha(0.75)
+		for k = 1, 4 do g[k] = Buttons.sample(g, PS, Buttons.skinNow("party"), pic) end
+		bar.ghosts = g
+	end
+	for k, b in ipairs(g or {}) do
+		if all[k] then
+			local size = Beside.seat({ b }, all[k])
+			b:SetSize(size, size)
+			dress(b, size, Buttons.skinNow("party"))
+		end
+		b:SetShown(all[k] ~= nil)
+	end
+	if g then g:SetShown(edit and true or false) end
+	Beside.examplesNow = all
+	bar.at = at
+	if not at then return bar:Hide() end
+	local function box(first)
+		local size, gap, point, to, x, y = Beside.spot(at, first)
+		bar:SetSize(n * (size + gap) - gap, size)
+		bar:ClearAllPoints()
+		bar:SetPoint(point, at[1], to, x, y)
+		local b = ns.Snap.box(bar)
+		if b then return ns.Snap.anchor(b, UIParent:GetSize()) end
+	end
+	local d = bar.lemDefault -- (Edit Mode's Reset Position)
+	local point, x, y = box(true)
+	if point then d.point, d.x, d.y = point, x, y end
+	point, x, y = box()
+	if point then -- (as Edit Mode has the others, for its X and Y)
+		bar:ClearAllPoints()
+		bar:SetPoint(point, UIParent, point, x, y)
+	end
+	bar:Show()
+end
+
+-- Where the box is now, as a place by its member's frame: right of the frame's middle its left side is held and they go on to
+-- the right, else the other way round. nil: the game does not say.
+function Beside.where()
+	local bar = Beside.bar
+	local box, f = ns.Snap.box(bar), bar.at and ns.Snap.box(bar.at[1])
+	if not (box and f) then return nil end
+	local right = box.l + box.r >= f.l + f.r
+	local side = right and "LEFT" or "RIGHT"
+	return { side, side, right and box.l - f.r or box.r - f.l, (box.b + box.t - f.b - f.t) / 2 }
+end
+
+function Beside.again() -- (nothing new to look up: only their place)
+	if Beside.last and not locked() then Beside.layout(Beside.last[1], Beside.last[2]) end
+end
+
+-- The drag is over: p is their place (nil: as it was)
+function Beside.keep(p, layout)
+	if p then setPos("party", p, layout) end
+	Beside.live, Beside.now = nil, nil
+	Beside.again()
+end
+
+-- Their box (at the build). It tells itself that it is on the mouse, in Edit Mode and with Alt held.
+function Beside.build(bar)
+	Beside.bar = bar
+	bar.lemDefault = { point = "CENTER", x = 0, y = 0 }
+	bar:SetScript("OnUpdate", Beside.follow)
+	hooksecurefunc(bar, "StartMoving", function() Beside.live = true end)
+	hooksecurefunc(bar, "StopMovingOrSizing", function() -- (its new place comes at once: keep; not if a fight or Esc ended it)
+		C_Timer.After(0, function() if Beside.live then Beside.keep(nil) end end)
+	end)
+end
+function Beside.follow()
+	if not Beside.live or locked() then return end
+	Beside.now = Beside.where()
+	local g = Beside.bar.ghosts
+	for k, row in ipairs(rows) do
+		local real, example = Beside.last and Beside.last[1]["party" .. k], Beside.examplesNow and Beside.examplesNow[k]
+		if real and row[1].need then Beside.seat(row, real) end
+		if example and g then Beside.seat({ g[k] }, example) end
+	end
+end
+
+-- Out of combat. frames: [unit] = { frame, raid-style, PWui's }; needs: [unit] = its needs
+function Beside.layout(frames, needs)
+	Beside.last = { frames, needs }
 	for k = 1, 4 do
 		local unit, row = "party" .. k, rows[k]
 		local at, list = frames[unit], needs[unit] or {}
 		local f = at and at[1]
-		local under = f and at[2] and #list > 0 and sideBySide(f)
-		local size, gap, dx = PS, 4, 5
-		if at and at[2] then size, gap, dx = PSMALL, 2, 3 end
-		local away = f and f.NotPresentIcon -- (WoW Forever's phase or summon icon, right of the frame)
-		if type(away) == "table" and away.IsShown and away:IsShown() then dx = dx + 28 end
+		local size = f and list[1] and Beside.seat(row, at)
 		for i, b in ipairs(row) do
-			local need = f and list[i] or nil
+			local need = size and list[i] or nil
 			b.need, b.unit, b.cast = need, need and unit or nil, nil
 			assign(b, need)
 			if need then
 				b:SetSize(size, size)
-				dress(b, size, Buttons.skinNow("group"))
+				dress(b, size, Buttons.skinNow("party"))
 				b.icon:SetTexture(Core.spellIcon(need.spell) or QUESTION)
 				shade(b, need)
 				b.small:SetText(need.exp and Parser.fmtTime(need.exp - GetTime()):gsub(":%d+$", "m") or "")
-				b:ClearAllPoints()
-				if under then
-					b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", (i - 1) * (size + gap), -2)
-				else
-					b:SetPoint("LEFT", f, "RIGHT", dx + (i - 1) * (size + gap), 0)
-				end
 				local strata, level = f:GetFrameStrata(), f:GetFrameLevel()
 				if type(strata) == "string" then b:SetFrameStrata(strata) end
 				b:SetFrameLevel((type(level) == "number" and level or 0) + 10)
@@ -1966,6 +2242,7 @@ local function layoutParty(frames, needs)
 			end
 		end
 	end
+	Beside.arrange(frames, needs)
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -2102,8 +2379,8 @@ function Buttons.layout()
 		for k = 1, 4 do
 			local unit = "party" .. k
 			if Core.memberOf(unit) then
-				local f, compact = Buttons.frameOf(unit)
-				if f then frames[unit], byUnit[unit] = { f, compact }, {} end
+				local f, compact, pwui = Buttons.frameOf(unit)
+				if f then frames[unit], byUnit[unit] = { f, compact, pwui }, {} end
 			end
 		end
 	end
@@ -2127,7 +2404,7 @@ function Buttons.layout()
 	end
 	bar = nextFirst("group", bar, casts)
 	putGroup(bar)
-	layoutParty(frames, byUnit)
+	Beside.layout(frames, byUnit)
 	setNext(n)
 	if n then -- the key's name on the button it presses next
 		local label = keyLabel()
@@ -2381,8 +2658,12 @@ function Buttons.build(settings)
 			wire(rows[k][i], partyTip)
 		end
 	end
-	local names = { mine = L("Buff Up Forever", "Buff Up Forever"), group = L("Buff Up Forever · Grup", "Buff Up Forever · Group") }
-	for _, bar in ipairs({ mine, group }) do
+	local party = emptyBar("party", "BuffUpForeverPartyBar")
+	Beside.build(party)
+	Buttons.party = party
+	local names = { mine = "Buff Up Forever", party = L("Buff Up Forever · Parti simgeleri", "Buff Up Forever · Party icons"),
+		group = function() return db.partyOnBar and L("Buff Up Forever · Grup", "Buff Up Forever · Group") or "Buff Up Forever · Raid" end } -- (what it is for)
+	for _, bar in ipairs({ mine, group, party }) do
 		buildCover(bar, names[bar.barKey])
 		addToEditMode(bar, names[bar.barKey])
 	end

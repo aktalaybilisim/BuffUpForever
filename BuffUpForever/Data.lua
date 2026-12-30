@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.4"
+ns.VERSION = "0.2.5"
 
 -- The game's fonts have no ş, ğ, ı, Ş, Ğ, İ: they show as boxes. Every text the addon shows goes through ns.T, which
 -- writes them as s, g, i (ç, ö, ü are in the fonts and stay). ns.realLetters = true (/bu harf) keeps them.
@@ -41,11 +41,15 @@ ns.DEFAULTS = {
 	groupLayout = "row", -- the group's buttons
 	align = "center",   -- your buttons from the "left", in the "center" of their box or from the "right"
 	groupAlign = "center",
+	names = true,       -- "next": the big one's name at it
+	groupNames = true,
 	when = "always",    -- when your buttons show: "always", "combat", "peace" (not in a fight), "group", "instance"
 	groupWhen = "always",
 	shownWhen = "always", -- when the big Ice Barrier and Frigid Power show: "always", "combat", "peace", "never"
 	skin = "game",      -- your buttons: "game" (the bag bar's bronze slot), "cooldown" (the game's Cooldown Manager)
 	groupSkin = "game", -- each of the others has its own (0.2.3 and before: one for all)
+	partySkin = "game", -- your party's icons beside their frames
+	partySize = 1,      -- and their size, as a share of what fits the frame
 	rescueSkin = "game",
 	trinketSkin = "game", -- (seen with no frame around it: trinketFrame)
 	trinket2Skin = "game",
@@ -60,7 +64,7 @@ ns.DEFAULTS = {
 	                    -- your mana is low
 	meal = true,        -- your health under half, out of a fight: the best plain food of the bags, else a buff food
 	keyItems = false,   -- the one key uses your food, elixirs and oils too (asked once, at its first press with only those left: askedItems)
-	rescue = true,      -- in a fight, with your health under rescueAt (%): Healthstone, potion, your class's own heal
+	rescue = true,      -- in a fight, with your health under rescueAt (%): potion, Healthstone, your abilities, your class's own heal
 	rescueAt = 20,
 	rescueMarks = {},   -- a button's own mark instead: stone, potion, spell<its first rank> = %
 	trinketWhen = "always", -- the upper trinket you wear, if it has a Use:, on a bar of its own: one of ns.TRINKET_WHEN
@@ -71,14 +75,14 @@ ns.DEFAULTS = {
 	saverKey = false,   -- the key for your health casts the abilities you added to its buttons too (ns.SAVERS)
 	-- (no default: savers, those abilities, the first rank's ID of each in your order; not set: the first one of your class that is `on`)
 	cure = true,        -- a poison, a bleeding, a disease or a curse on you: your spell or the item of your bags that takes it off (ns.CURES)
-	rescueLow = true,   -- its key and buttons do nothing while your health is fine (Rescue.lua, watches)
+	rescueLow = true,   -- its key does nothing while your health is fine, nor do its buttons, unless rescueFaint (Rescue.lua, watches)
 	manaRescue = true,  -- a mage's mana under manaAt (%): the best mana gem; gone: Evocation
 	manaAt = 10,
 	evoKey = "after",   -- Evocation on the mana key: "after" a gem that went off, "never", "turn" (every second press)
 	heal = true,        -- a healer's heals for the target, else the focus, under healAt (%)
 	healAt = 50,
 	heals = {},         -- [key of ns.HEALS] = true / false: the heals that are buttons (empty: the fastest you know)
-	rescueFaint = false, -- faint while there is no need, not unseen
+	rescueFaint = false, -- there all through the fight, taking clicks, glowing while needed; else seen only then (faint until 0.2.4: its name)
 	-- (no default: rescueSide, rescueWay, the rescue buttons' own; not set: the side of your buffs' buttons, in a row)
 	locked = false,     -- Alt + drag does not move the buttons
 	scale = 1,          -- your buttons' size (1: 36 px); each of the others has its own (0.2.3 and before: yours, until changed)
@@ -374,12 +378,13 @@ ns.MANA_GEMS = { 5514, 5513, 8007, 8008 }
 ns.EVOCATION = 12051
 -- What a class casts on itself with its health low, the first one it knows. at: "player", or "harm" (it takes an enemy
 -- target). form: only in that stance (a druid's bear; the heal after it is for the others). mana: it takes mana, so a lower
--- rank shows when there is too little for the highest. also: a button of its own beside the next one; alone: which the key
--- leaves out (it takes all your mana and an hour to come back).
+-- rank shows when there is too little for the highest; it is always there, the others have a cooldown and wait in the line.
+-- also: the next one is a button too. last: the end of that line; alone: which the key leaves out (it takes all your mana and
+-- an hour to come back).
 ns.SELF_HEALS = {
 	PRIEST = { { ranks = { 13908, 19236, 19238, 19240, 19241, 19242, 19243 }, also = true }, -- Desperate Prayer: free, its own cooldown
 		{ ranks = { 2061, 9472, 9473, 9474, 10915, 10916, 10917 }, mana = true }, { ranks = { 2050, 2052, 2053 }, mana = true } },
-	PALADIN = { { ranks = { 633, 2800, 10310 }, also = true, alone = true }, -- Lay on Hands
+	PALADIN = { { ranks = { 633, 2800, 10310 }, also = true, last = true, alone = true }, -- Lay on Hands
 		{ ranks = { 19750, 19939, 19940, 19941, 19942, 19943 }, mana = true },
 		{ ranks = { 635, 639, 647, 1026, 1042, 3472, 10328, 10329, 25292 }, mana = true } },
 	DRUID = { { ranks = { 22842, 22895, 22896 }, form = 1, also = true }, -- Frenzied Regeneration
@@ -395,7 +400,8 @@ ns.SELF_HEALS = {
 -- tables', of both clients; one you do not know (a talent, another client's) is not offered. Any other spell of yours can be
 -- dropped there. on: a button until you choose. harm: it goes at your target. stance: a warrior's, by its place on the bar.
 -- pet: your pet's. when: the macro's condition. unless: not once you know that spell. new: not on Classic Era, where a fight does
--- not let you cast it.
+-- not let you cast it. shield: a paladin's, after one of which Forbearance (ns.FORBEARANCE seconds) lets you cast none; Lay on
+-- Hands waits for them. given: you may have cast it on someone else.
 ns.SAVERS = {
 	WARRIOR = {
 		{ ranks = { 871 }, stance = 2, on = true }, { ranks = { 2565 }, stance = 2 }, -- Shield Wall, Shield Block
@@ -403,8 +409,9 @@ ns.SAVERS = {
 		{ ranks = { 676 }, stance = 2, harm = true }, { ranks = { 20230 }, stance = 1 }, -- Disarm, Retaliation
 	},
 	PALADIN = {
-		{ ranks = { 642, 1020 }, on = true }, { ranks = { 1311015 }, on = true }, { ranks = { 498, 5573 }, on = true }, -- Divine Shield, Templar's Bulwark (a talent of WoW Forever), Divine Protection
-		{ ranks = { 1022, 5599, 10278 } }, { ranks = { 853, 5588, 5589, 10308 }, harm = true }, -- Blessing of Protection, Hammer of Justice
+		{ ranks = { 642, 1020 }, on = true, shield = true }, { ranks = { 1311015 }, on = true, shield = true }, -- Divine Shield, Templar's Bulwark (a talent of WoW Forever)
+		{ ranks = { 498, 5573 }, on = true, shield = true }, { ranks = { 1022, 5599, 10278 }, shield = true, given = true }, -- Divine Protection, Blessing of Protection
+		{ ranks = { 853, 5588, 5589, 10308 }, harm = true }, -- Hammer of Justice
 		{ ranks = { 20066 }, harm = true }, -- Repentance
 	},
 	HUNTER = {
@@ -444,6 +451,7 @@ ns.RACE_SAVERS = { { ranks = { 20594 } }, { ranks = { 20549 } }, { ranks = { 774
 	{ ranks = { 1299026 } }, { ranks = { 1259718 } } }
 ns.STANCES = { 2457, 71, 2458 } -- a warrior's: Battle, Defensive, Berserker
 ns.MAX_SAVERS = 4
+ns.FORBEARANCE = 60
 
 -- The heals a healer may choose for the target or the focus, the fastest first (that one is ticked until you choose).
 -- key: in db.heals.

@@ -74,8 +74,6 @@ def frame(stamp, name):
 frame("121926_213916", "after_full")
 frame("121926_214036", "after_low")
 crop("121926_214036", (846, 706, 1076, 809), "after_buttons", (1096, 490))
-crop("121926_213916", (886, 881, 1022, 926), "rescue_faint", (1088, 360))
-crop("121926_164700", (886, 662, 1022, 707), "rescue_bright", (1088, 360))
 crop("122226_162134", (1175, 497, 1460, 703), "trinket_menu", (1140, 824))
 
 
@@ -288,31 +286,32 @@ C["12_who"] = card("Who has what", '<span style="color:#5fd35f">Green</span> las
     note=NOTE, art=shot("win_who_group", 62, 172, 580, 302) + shot("win_who", 660, 172, 398, 266)
     + lab("In a group: who misses what", 62, 478, 580) + lab("On your own: all your buffs", 660, 442, 398))
 
-# ---- 13: a priest's rescue buttons: there from the start of the fight, unseen until the health is under 20% (Rescue.lua)
-HITS = [(.8, 24), (1.5, 21), (2.1, 23), (2.7, 17)]
+# ---- 13: a priest's rescue buttons: there from the start of the fight, unseen until the health is under 20%, then one after the
+# other, each in its own place beside the heal (Rescue.lua)
+HITS = [(.8, 24), (1.5, 21), (2.1, 23), (2.7, 17), (5.9, 31)]
 
 
 def rescue(t):
-    low, click, up = 2.8, 4.6, 5.3
-    hp = 100 - sum(h * part(t, a, a + .2) for a, h in HITS) + 43 * part(t, click + .1, up) + 42 * part(t, 6.6, 7.3)
-    need = hp < 20
+    drink, stone = 4.6, 7.6  # the two clicks
+    hp = 100 - sum(h * part(t, a, a + .2) for a, h in HITS) + 30 * part(t, drink + .1, drink + .7) + 30 * part(t, stone + .1, stone + .7) + 56 * part(t, 8.5, 9.1)
+    need, second = hp < 20, t > 5.9
     x = at(CX - 156, 46, member("Priest", hp, 62, 1.3, "You"))
     for a, h in HITS:
         if a <= t < a + .7:
             x += '<div class=num style="left:%dpx;top:%.0fpx;width:120px;font-size:34px;color:#ff5a46;opacity:%.2f">-%d%%</div>' % (CX + 170, 130 - 60 * (t - a), 1 - part(t, a + .4, a + .7), h)
     if need:
-        names, z, gap = ["healthstone", "potion", "prayer", "flashheal"], 84, 12
-        w = 4 * z + 3 * gap
-        x += at(CX - w / 2, 384, '<div class=row style="gap:%dpx">%s</div>' % (gap, "".join(
-            '<span style="opacity:%.2f">%s</span>' % (.35 if n == "potion" and t > click + .1 else 1, icon(n, z, "<i>F1</i>" if i == 0 else "")) for i, n in enumerate(names))))
-    mx, my = path(t, [(0, 1030, 430), (3.3, 1030, 430), (4.3, CX - 48, 428), (5.0, CX - 48, 428), (6.0, 1030, 430)])
-    say = "All is well: nothing to see" if t < 1.5 else "It goes wrong..." if not need and t < click else "Under 20%: there they are" if t < click else "One click, and back to the fight"
+        turn, z, gap = "healthstone" if second else "potion", 84, 12
+        x += at(CX - (4 * z + 3 * gap) / 2, 384, '<div class=row style="gap:%dpx">%s</div>' % (gap, "".join(
+            '<span style="opacity:%d">%s</span>' % (n in ("flashheal", turn), icon(n, z, "<i>F1</i>" if n == turn else "")) for n in ("flashheal", "potion", "healthstone", "prayer"))))
+    mx, my = path(t, [(0, 1030, 430), (3.3, 1030, 430), (4.3, CX - 48, 428), (5.0, CX - 48, 428), (5.8, 1030, 430), (6.5, 1030, 430), (7.3, CX + 48, 428), (8.0, CX + 48, 428), (8.9, 1030, 430)])
+    say = ("All is well: nothing to see" if t < 1.5 else "Under 20%: the potion first" if need and not second else "It goes wrong..." if t < drink
+           else "Hit again: now the Healthstone" if need else "One click, and back to the fight")
     x += lab(say, CX - 230, 184, 460, 28)
-    return card("Health low?<br>There it is", "Your best Healthstone, potion and your class's own heal.", "Click one, or use one key for all. With your health full it spends nothing.",
+    return card("Health low?<br>There it is", "Your best potion first, then your Healthstone, then your abilities.", "Your class's own heal is beside them. One key for all, and with your health full it spends nothing.",
                 scene="dungeon.jpg", light=1.7, art=x + mouse(mx, my, 56), note=NOTE)
 
 
-C["13_rescue"] = Film(rescue, 7.6, 3.4, fps=10)
+C["13_rescue"] = Film(rescue, 9.6, 3.4, fps=10)
 
 # ---- 14: a healer's buttons
 F = lambda k: "<i>%s</i>" % k
@@ -325,11 +324,13 @@ C["14_heals"] = card("Healers: the right heal", "For your friendly target, else 
     '<div style="width:320px;text-align:center"><div class=row style="gap:12px;justify-content:center">%s</div>%s<div class="lab gold" style="font-size:28px;margin-top:16px">%s</div><div class=lab style="margin-top:6px;font-size:23px">%s</div></div>'
     % ("".join(icon(n, 92, e) for n, e in some), under, title, text) for some, under, title, text in HEAL), "width:996px;display:flex;justify-content:space-between"))
 
-# ---- 15: the Rescue tab, a healer's (windows.py), and the author's own buttons in two fights
+# ---- 15: the Rescue tab, a healer's (windows.py), and the order of a priest's buttons
 Image.open(os.path.join(SRC, "win_rescue.png")).crop((0, 0, 1356, 820)).save(os.path.join(SRC, "win_rescue_top.png"))
 C["15_rescue_tab"] = card("You say when", "Each kind on or off, at any mark from 10% to 90%, with a key of its own.", "Healers choose their heals here.",
-    art=shot("win_rescue_top", 500, 34, 530, 334) + shot("rescue_faint", 500, 372, 250, 96) + shot("rescue_bright", 780, 372, 250, 96)
-    + lab("No need: faint, or unseen", 490, 470, 270, 22) + lab("Low mana: the gem lights up", 770, 470, 270, 22), note="The window is a drawn illustration")
+    art=shot("win_rescue_top", 500, 34, 530, 334) + at(500, 380, "".join(
+        '<div style="width:%dpx;text-align:center">%s</div>' % ((130, icon(n, 72, e)) if n else (60, '<span class=gold style="font-size:44px;line-height:72px">&rsaquo;</span>'))
+        for n, e in (("potion", "<i>F1</i>"), ("", ""), ("healthstone", ""), ("", ""), ("prayer", ""))), "width:530px;display:flex;justify-content:center")
+    + lab("One after the other: use one, and the next one comes", 500, 462, 530, 22), note=NOTE)
 
 # ---- 16: after a fight, from the author's screenshots (WoW Forever, the settings as they come but for the key, which uses items too)
 AFTER = [("after_full", "The fight starts", "Nothing to eat or drink shows"), ("after_low", "It is over", "195 mana left, health under half"),

@@ -109,18 +109,17 @@ function Parser.tiers(top, max)
 	return out
 end
 
--- A key's presses in turn: the macro of each. items, casts: macro lines. Only one item with each press, since none is on the
--- global cooldown (both would be used at once), and one cast, since the game tries no other after it, also when it fails. Not
--- a /castsequence: that one waits at an item on cooldown for good.
-function Parser.presses(items, casts)
-	local out = {}
-	for i = 1, math.max(#items, #casts) do
-		local lines = {}
-		for _, list in ipairs({ items, casts }) do
-			if list[1] then lines[#lines + 1] = list[(i - 1) % #list + 1] end
-		end
-		out[i] = table.concat(lines, "\n")
+-- A key's presses in turn: the macro of each. steps: what it uses, { macro =, item = true for one }, each with a press of its
+-- own: two items would both be used at once, since none is on the global cooldown, and after a spell the game tries no other,
+-- also when it failed. heal: the macro line of a spell that goes with each item, else it has the last press. Not a
+-- /castsequence: that one waits at an item on cooldown for good.
+function Parser.presses(steps, heal)
+	local out, with = {}, false
+	for i, s in ipairs(steps) do
+		out[i] = s.macro .. (s.item and heal and "\n" .. heal or "")
+		with = with or s.item
 	end
+	if heal and not with then out[#out + 1] = heal end
 	return out
 end
 

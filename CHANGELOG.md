@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.2.5
+
+- **The rescue buttons come one after the other.** They all stood there at once, up to nine for a paladin. Now the healing potion
+  is first, then the Healthstone, then what has a cooldown (your class's own, and the abilities you added), and a paladin's Lay on
+  Hands or a mage's Ice Block last. What you used, or cannot use now, goes, and the next one comes. After a paladin's shield the
+  others go too, as Forbearance does not let you cast them, and Lay on Hands comes. A button with a higher mark of its own still
+  shows sooner.
+- **None of them is faint any more.** The box "Faint while there is no need" is now "There all through the fight": the one whose
+  turn it is stands there in full, and glows once your health is under its mark. If you had ticked it, it stays ticked.
+- **A button you can see takes your click.** With that box ticked the rescue buttons were on the screen all through the fight,
+  but a click on one did nothing until your health was low, or you had a friendly target. Now it works at any health. The key
+  still waits for low health, unless you turned that off.
+- **No click casts what you cannot see.** The place of a rescue button that waits for its turn, or is on cooldown, looked empty,
+  yet a click there could use it. It does nothing now.
+- **The key for your health goes in the same order**, the potion before the Healthstone and each ability with a press of its own
+  after them. Its name stands on the button it uses next, and a click on that button moves the key on as well.
+- **Your own heal is there once.** While a healer's button for the same heal goes to you anyway, the second one is not shown.
+- **Follows PWui Forever's theme.** With PWui Forever on, the frames and slots of the buttons on the screen and the settings
+  window take its dark, bronze, class or own colour. Icons, glows, warnings, class colours and the trinkets' ornate frames
+  stay as they are. Without PWui nothing changes.
+- **The big button's name can be hidden.** In the "next first" layout untick "Show its name" in the bar's window in Edit Mode,
+  or "The big button's name" on the Look tab: only the icon is left, and its tooltip still has the name. Your buffs' and your
+  group's are apart. What stood over the name (the rescue buttons, a mage's shield) comes closer.
+- **The big shield icons stay in the middle.** A food or water button that only the game can show (it hides your health and
+  mana) is invisible most of the time, but took a place in your row and pushed the icons and your other buttons aside. It
+  takes none now; while the big icons are up it stands under them.
+- **Each trinket's frame in the settings window too.** On the Look tab, for Trinket 1 and Trinket 2 apart: Random, none or
+  one of the game's frames. It was only in Edit Mode.
+- **With PWui Forever's party frames the icons stand beside them.** A member's missing buff lay on PWui's health bar. It is
+  now past the frame, under its debuffs, about their size, on the side where PWui puts them. With the game's own party
+  frames nothing changes.
+- **The icons beside the party frames have a box of their own in Edit Mode.** They could not be picked there, and the group's
+  box, which is for raids, looked like theirs. Now click them and drag: every member's go to the same place by that one's
+  frame, while you drag already, with an example where nobody misses a buff. They have a size and a skin of their own, and Alt +
+  drag moves them too. The group's box is called "Raid" while the party has its icons, and either window can turn them off:
+  then a party's buffs come on the group's bar.
+
 ## 0.2.4
 
 - **Your own abilities among the rescue buttons, for every class.** The Rescue tab shows what can save you: a paladin's Divine

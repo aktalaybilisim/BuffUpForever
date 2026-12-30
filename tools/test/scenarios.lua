@@ -133,6 +133,73 @@ do
 	clean("compact")
 end
 
+print("-- PWui Forever's party frames: the icons beside them, past the stone and under the debuffs")
+do
+	-- As PWui's Party.lua makes them: four of 198 x 71 in a parent at 0.85, their unit an attribute only, the game's party
+	-- frame still there but see-through. No gap between them: the worst case.
+	local ns, G = newGame({ class = "MAGE", known = MAGE, party = { { name = "Ali", class = "PRIEST" }, { name = "Ece", class = "DRUID" } },
+		before = function()
+			local box = newFrame("PWuiForeverParty", UIParent)
+			box:SetScale(0.85)
+			box:SetSize(198, 71 * 4)
+			box:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 100, 800)
+			_G.PWuiForeverParty = box
+			for i = 1, 4 do
+				local f = newFrame("PWuiForeverParty" .. i, box)
+				f:SetSize(198, 71)
+				f:SetAttribute("unit", "party" .. i)
+				f:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -(i - 1) * 71)
+				_G["PWuiForeverParty" .. i] = f
+			end
+			PartyFrame:SetAlpha(0)
+		end })
+	G.geometry = true
+	local S = 0.85
+	local function onScreen(f, extra)
+		local l, b, w, h = f:GetRect()
+		local s, e = f:GetEffectiveScale(), extra or 0
+		return { l * s - e, b * s - e, (l + w) * s + e, (b + h) * s + e }
+	end
+	local function over(a, b) return a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4] end
+	-- Is an icon on anything of PWui's: a member, a member's debuffs (four of 24 px, their borders 29), the stone?
+	local function covers(icon, right)
+		local all
+		for i = 1, 4 do
+			local f = onScreen(_G["PWuiForeverParty" .. i])
+			if over(icon, f) then return "member " .. i end
+			local y = (f[2] + f[4]) / 2 + 5 * S
+			for n = 0, 3 do
+				local from = (6 + n * 30 - 2.5) * S
+				local x = right and f[3] + from or f[1] - from - 29 * S
+				if over(icon, { x, y - 14.5 * S, x + 29 * S, y + 14.5 * S }) then return "member " .. i .. "'s debuff " .. (n + 1) end
+			end
+			all = all and { all[1], f[2], all[3], all[4] } or f
+		end
+		if over(icon, { all[1] - 7 * S, all[2] - 7 * S, all[3] + 7 * S, all[4] + 7 * S }) then return "the stone" end
+		return "nothing"
+	end
+	local b = BuffUpForeverParty1_1
+	expect(party(1) == "Arcane Intellect>party1" and party(2) == "Arcane Intellect>party2" and b._pt[2] == PWuiForeverParty1,
+		"beside PWui's frame, not the game's see-through one")
+	expect(b._pt[1] == "BOTTOMLEFT" and b._pt[3] == "BOTTOMRIGHT" and b._w == 21, "on its right, sized to the frame")
+	for k = 1, 2 do
+		is(covers(onScreen(_G["BuffUpForeverParty" .. k .. "_1"], 1), true), "nothing", "member " .. k .. "'s icon covers nothing of PWui's")
+	end
+	-- in the right half of the screen PWui puts the debuffs on the left: ours go there too
+	UIParent.GetCenter = function() return 960, 540 end
+	PartyFrame.GetCenter = function() return 1700, 540 end
+	wait(1.5)
+	expect(b._pt[1] == "BOTTOMRIGHT" and b._pt[3] == "BOTTOMLEFT", "party on the right of the screen: on the frame's left")
+	is(covers(onScreen(b, 1), false), "nothing", "and nothing of PWui's covered there")
+	-- PWui's party frames switched off: its own are hidden, the game's are seen again
+	PWuiForeverParty:Hide()
+	PartyFrame:SetAlpha(1)
+	wait(1.5)
+	expect(b._pt[2] == PartyFrame.MemberFrame1 and b._pt[1] == "LEFT" and b._pt[3] == "RIGHT" and b._pt[4] == 5 and b._w == 28,
+		"switched off: beside the game's frame, as before")
+	clean("pwui party")
+end
+
 print("-- the group version: 3 or more miss it and its reagent is in the bags")
 do
 	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 23028), party = { { name = "Ali", class = "PRIEST" }, { name = "Ece", class = "DRUID" },
@@ -3640,7 +3707,7 @@ for _, c in ipairs({ -- every class has all of it, on both clients; without mana
 			what .. (dry and "no mana, no water" or "no mana left: the water first"))
 		local names = {}
 		for _, x in ipairs(ns.LibEditMode.frameSettings[bar]) do names[#names + 1] = x.name end
-		expect(#names == (class == "MAGE" and 5 or 4) + (client == "classic" and 0 or 1) and bar.lem, what .. "Edit Mode has the box and its settings")
+		expect(#names == (class == "MAGE" and 6 or 5) + (client == "classic" and 0 or 1) and bar.lem, what .. "Edit Mode has the box and its settings")
 		local at = BuffUpForeverMine1._pt[4]
 		B.setAlign("mine", "left")
 		local left = BuffUpForeverMine1._pt[4]
@@ -4350,11 +4417,25 @@ for _, client in ipairs({ "forever", "classic" }) do
 	hurt("player", 0.21)
 	is(seen("health"), "", "21%: not yet")
 	hurt("player", 0.19)
-	is(seen("health"), "item:19013 | item:13446 2 | Last Stand", "19%: the Healthstone, the best potion, Last Stand, at once")
+	is(seen("health"), "item:13446 2", "19%: the best potion, alone")
+	click(BuffUpForeverRescueButton1)
+	wait(0.5)
+	expect(G.casts[#G.casts] == "item:13446", "it was the best one")
+	is(seen("health"), "item:19013", "drunk: it goes, the Healthstone comes")
 	click(BuffUpForeverRescueButton2)
 	wait(0.5)
-	is(seen("health"), "item:19013 | item:13446~ | Last Stand", "the potion drunk: on cooldown it is faded")
-	expect(G.casts[#G.casts] == "item:13446", "it was the best one")
+	is(seen("health"), "Last Stand", "used too: Last Stand")
+	G.itemCD[13446] = 0
+	wait(0.5)
+	is(seen("health"), "item:13446", "the potion ready again: that one first")
+	G.itemCD[13446] = G.clock + 60
+	click(BuffUpForeverRescueButton3)
+	cools("Last Stand", 480)
+	wait(0.5)
+	is(seen("health"), "", "all used: none of them")
+	cools("Last Stand", 0)
+	wait(2)
+	is(seen("health"), "Last Stand", "its cooldown over")
 	hurt("player", 0.6)
 	is(seen("health"), "", "better: unseen again")
 	fight(false)
@@ -4370,29 +4451,42 @@ do
 	local n = #G.casts
 	click(BuffUpForeverRescue)
 	click(BuffUpForeverRescue)
-	is(castsFrom(n), "item:19013 | Last Stand>player | item:13446 | Last Stand>player", "the Healthstone, then the potion, never both at once")
+	is(castsFrom(n), "item:13446 | item:19013", "the potion, then the Healthstone, never both at once")
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "item:13446 | item:19013 | Last Stand>player", "Last Stand only after those")
 	fight(false)
 	wait(1)
-	-- a Healthstone used with its own button: the key does not wait for it
+	-- the potion used with its own button: the key goes on to the next one, no press is wasted
 	G.itemCD = {}
-	G.bags[2].n = 1
-	fire("BAG_UPDATE_DELAYED")
-	fight(true)
-	click(BuffUpForeverRescueButton1)
-	n = #G.casts
-	click(BuffUpForeverRescue)
-	click(BuffUpForeverRescue)
-	is(castsFrom(n), "Last Stand>player | item:13446 | Last Stand>player", "used by its button: the next press goes on to the potion")
-	fight(false)
-	wait(1)
-	-- the Healthstone still on cooldown as the next fight starts
 	G.bags[1].n, G.bags[2].n = 1, 1
 	fire("BAG_UPDATE_DELAYED")
-	G.itemCD[13446] = 0
+	fight(true)
+	n = #G.casts
+	click(BuffUpForeverRescueButton1)
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "item:13446 | item:19013", "used by its button: the first press goes on to the Healthstone")
+	fight(false)
+	wait(1)
+	-- one that is not the key's next: the key leaves nothing out for it
+	G.itemCD = {}
+	G.bags[1].n, G.bags[2].n = 1, 1
+	fire("BAG_UPDATE_DELAYED")
+	fight(true)
+	n = #G.casts
+	click(BuffUpForeverRescueButton2)
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "item:19013 | item:13446", "the Healthstone out of turn: the key still has the potion")
+	fight(false)
+	wait(1)
+	-- the potion still on cooldown as the next fight starts
+	G.bags[1].n, G.bags[2].n = 1, 1
+	fire("BAG_UPDATE_DELAYED")
+	G.itemCD[19013] = 0
 	fight(true)
 	n = #G.casts
 	click(BuffUpForeverRescue)
-	is(castsFrom(n), "item:13446 | Last Stand>player", "what is ready comes first")
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "item:19013 | Last Stand>player", "what is ready comes first")
 	clean("the key")
 end
 
@@ -4446,7 +4540,7 @@ for _, client in ipairs({ "forever", "classic" }) do
 	hurt("player", 0.6)
 	is(keys(3), "", "three fifths: still nothing")
 	hurt("player", 0.3)
-	is(keys(2), "item:13446 | Ice Block>player", "the game's low health warning is on: the potion first, then Ice Block")
+	is(keys(2), "Ice Block>player | item:13446", "the game's low health warning is on: the potion was used with its button, so Ice Block, then round again")
 	hurt("player", 0.9)
 	is(keys(2), "", "healed in the same fight: nothing again")
 	expect(table.concat(ns.Core.reportLines(), "\n"):find("only while it is low", 1, true), "the report says how the key works")
@@ -4534,7 +4628,7 @@ for _, client in ipairs({ "forever", "classic" }) do
 	is(seen("health"), "item:13446 2", "low: the potion, Ice Block waits")
 	click(BuffUpForeverRescueButton1)
 	wait(0.5)
-	is(seen("health"), "item:13446~ | Ice Block", "the potion on cooldown: Ice Block")
+	is(seen("health"), "Ice Block", "the potion on cooldown: Ice Block")
 	hurt("player", 0.9)
 	is(seen("health"), "", "better: unseen again")
 	fight(false)
@@ -4566,16 +4660,15 @@ for _, client in ipairs({ "forever", "classic" }) do
 	ns.db.rescueFaint = true
 	fight(true)
 	hurt("player", 0.1)
-	local block = ns.Rescue.rows.health[3]
-	expect(block.need.spell == 11958 and block.host._alpha == 0.25, "faint buttons chosen: faint while there is something to drink")
-	click(BuffUpForeverRescueButton2)
-	wait(0.5)
-	expect(block.host._alpha == 0.25, "the potion gone, the Healthstone is still there")
+	is(seen("health"), "item:13446", "all through the fight chosen: the potion alone, Ice Block waits")
 	click(BuffUpForeverRescueButton1)
 	wait(0.5)
-	expect(block.host._alpha == 1, "both gone: bright")
+	is(seen("health"), "item:19013", "the potion gone: the Healthstone")
+	click(BuffUpForeverRescueButton2)
+	wait(0.5)
+	is(seen("health"), "Ice Block", "both gone: Ice Block")
 	ns.Window.toggle(6)
-	clean("Ice Block, faint")
+	clean("Ice Block, all through the fight")
 	ns, G = newGame({ client = client, class = "MAGE", known = MAGE })
 	fight(true)
 	hurt("player", 0.1)
@@ -4984,7 +5077,7 @@ do
 	local ns, G = newGame({ class = "PALADIN", known = { 633, 19750, 635 }, before = function(g) g.bindings["R"] = "CLICK BuffUpForeverRescue:LeftButton" end })
 	fight(true)
 	hurt("player", 0.1)
-	is(seen("health"), "Lay on Hands | Flash of Light", "no potion: Lay on Hands is the first")
+	is(seen("health") .. " + " .. seen("heal"), "Lay on Hands + Flash of Light", "no potion: Lay on Hands, and Flash of Light on you once, not twice")
 	expect(BuffUpForeverRescueButton1.key._text == "" and BuffUpForeverRescueButton2.key._text == "R", "which the key never casts: its name is on Flash of Light")
 	clean("the key's name")
 end
@@ -5150,16 +5243,20 @@ for _, client in ipairs({ "forever", "classic" }) do
 	hurt("player", 0.1)
 	fight(true)
 	wait(0.5)
-	is(seen("health"), "item:13446 5 | Divine Protection | Lay on Hands | Flash of Light", "until you choose: the first one of your class that you know")
+	is(seen("health"), "item:13446 5", "the potion first")
 	local n = #G.casts
 	click(BuffUpForeverRescue)
 	click(BuffUpForeverRescue)
-	is(castsFrom(n), "item:13446 | Flash of Light>player | Flash of Light>player", "the key leaves it out at first")
+	is(castsFrom(n), "item:13446 | Flash of Light>player | Flash of Light>player", "the key leaves your abilities out at first")
+	wait(0.5)
+	is(seen("health"), "Divine Protection", "the potion drunk, until you choose: the first one of your class that you know")
 	n = #G.casts
 	G.target = "party2" -- (a friend)
 	click(BuffUpForeverRescueButton2)
 	is(castsFrom(n), "Divine Protection>player", "its button casts it on you, whoever your target is")
 	G.target = nil
+	wait(0.5)
+	is(seen("health"), "Lay on Hands", "the shield used: Lay on Hands, last of all")
 	fight(false)
 	wait(1)
 
@@ -5199,9 +5296,13 @@ for _, client in ipairs({ "forever", "classic" }) do
 	wait(1)
 
 	G.itemCD = {}
+	wait(60) -- (Forbearance)
 	fight(true)
 	wait(0.5)
-	is(seen("health"), "item:13446 4 | Divine Protection | Hammer of Justice | Blessing of Protection | Smite | Lay on Hands | Flash of Light", "in a fight: in your order")
+	is(seen("health"), "item:13446 4", "in a fight: the potion")
+	G.itemCD[13446] = G.clock + 120
+	wait(0.5)
+	is(seen("health"), "Divine Protection | Hammer of Justice | Blessing of Protection | Smite", "on cooldown: your abilities, in your order, Lay on Hands waits")
 	n = #G.casts
 	click(BuffUpForeverRescueButton3)
 	is(castsFrom(n), "", "the Hammer with no enemy targeted: not on you")
@@ -5209,6 +5310,18 @@ for _, client in ipairs({ "forever", "classic" }) do
 	click(BuffUpForeverRescueButton3)
 	click(BuffUpForeverRescueButton5)
 	is(castsFrom(n), "Hammer of Justice>party1 | Smite>party1", "at your target, one you dropped too")
+	-- Forbearance: after one shield the game lets you cast none of the others for a minute
+	click(BuffUpForeverRescueButton4)
+	is(castsFrom(n + 2), "Blessing of Protection>player", "a shield")
+	wait(2)
+	is(seen("health"), "Hammer of Justice | Smite | Lay on Hands", "the other shield goes with it, Lay on Hands comes; the Hammer does not hold it up")
+	wait(60)
+	is(seen("health"), "Divine Protection | Hammer of Justice | Blessing of Protection | Smite", "a minute later: the shields again")
+	-- from your action bars, on someone else: no Forbearance on you
+	G.itemCD[13446] = G.clock + 120
+	fire("UNIT_SPELLCAST_SUCCEEDED", "player", "bar", 1022)
+	wait(2)
+	is(seen("health"), "Divine Protection | Hammer of Justice | Blessing of Protection | Smite", "Blessing of Protection from your bars, for someone else: your shields stay")
 	fight(false)
 	wait(1)
 
@@ -5221,17 +5334,19 @@ for _, client in ipairs({ "forever", "classic" }) do
 	fight(true)
 	n = #G.casts
 	for _ = 1, 4 do click(BuffUpForeverRescue) end
-	is(castsFrom(n), "item:13446 | Divine Protection>player | Hammer of Justice>party1 | Blessing of Protection>player | Flash of Light>player", "the key: yours in turn, then your heal")
+	is(castsFrom(n), "item:13446 | Flash of Light>player | Divine Protection>player | Hammer of Justice>party1 | Blessing of Protection>player", "the key: the potion with your heal, then yours in turn")
 	fight(false)
-	wait(1)
+	wait(61)
 	G.cdOf, G.cdStart, G.cdDur = "Divine Protection", G.clock, 300
 	G.itemCD = {}
 	ns.Rescue.touch()
 	fight(true)
 	n = #G.casts
 	click(BuffUpForeverRescue)
-	expect(castsFrom(n):find("Hammer of Justice>party1$"), "one still on cooldown as the fight starts: the key passes it over")
-	expect(seen("health"):find("Divine Protection", 1, true), "its button is there all the same")
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "item:13446 | Flash of Light>player | Hammer of Justice>party1", "one still on cooldown as the fight starts: the key passes it over")
+	wait(1.5)
+	is(seen("health"), "Hammer of Justice | Blessing of Protection", "nor is its button there")
 	fight(false)
 	wait(1)
 	G.cdOf, G.cdStart, G.cdDur = nil, nil, nil
@@ -5256,6 +5371,133 @@ for _, client in ipairs({ "forever", "classic" }) do
 	ns.Window.refresh()
 	expect(not page.savers[1].on:IsShown() and page.savers[1].icon._grey, "with the rescue buttons off: grey")
 	clean("your abilities")
+end
+
+for _, client in ipairs({ "forever", "classic" }) do
+	print("-- a paladin with four abilities, there all through the fight: what is on the screen (" .. client .. ")")
+	local ns, G = newGame({ client = client, class = "PALADIN", race = "Scourge", known = { 633, 19750, 853, 7744, 498, 1022 }, bags = { { 13446, 3 }, { 19013, 1 } },
+		locale = "enUS", before = function(g)
+			g.units.player.hp = 0.79
+			g.target = "player"
+			g.bindings["ALT-SPACE"] = "CLICK BuffUpForeverRescue:LeftButton"
+		end })
+	ns.db.savers, ns.db.rescueFaint = { 853, 7744, 498, 1022 }, true
+	ns.Rescue.touch()
+	fight(true)
+	local function all() -- all one can see, and what is only pale of it
+		wait(0.5)
+		local pale = {}
+		for _, row in pairs(ns.Rescue.rows) do
+			for _, c in ipairs(row) do if c.host._alpha * c.b._alpha > 0 and c.host._alpha * c.b._alpha < 1 then pale[#pale + 1] = c.b._name end end
+		end
+		is(table.concat(pale, ", "), "", "none is pale")
+		return seen("health") .. " + " .. seen("heal")
+	end
+	local function named()
+		local out = {}
+		for _, c in ipairs(ns.Rescue.rows.health) do if c.b._alpha == 1 and (c.b.key._text or "") ~= "" then out[#out + 1] = c.need.key end end
+		return table.concat(out, ", ")
+	end
+	is(all(), "item:13446 3 + Flash of Light", "79%: the potion alone, of all eight, and the heal")
+	is(named(), "potion", "the key's name on it")
+	-- no gap between those that stay: the heal, then the potion
+	local cells = ns.Rescue.rows
+	expect(cells.health[1].col == cells.heal[#cells.heal].col + 1, "the potion right beside the heal")
+	hurt("player", 0.15)
+	expect(cells.health[1].b.glow._alpha == 1, "low: it glows")
+	click(BuffUpForeverRescue)
+	is(all(), "item:19013 + Flash of Light", "the potion drunk: the Healthstone")
+	is(named(), "stone", "with the key's name")
+	click(BuffUpForeverRescue)
+	is(all(), "Hammer of Justice | Will of the Forsaken | Divine Protection | Blessing of Protection + Flash of Light", "that used: the shields and the others you chose")
+	click(BuffUpForeverRescueButton5)
+	is(G.casts[#G.casts], "Divine Protection>player", "a shield")
+	is(all(), "Hammer of Justice | Will of the Forsaken | Lay on Hands + Flash of Light", "after it: Lay on Hands, the last")
+	fight(false)
+	clean("the line of a paladin")
+end
+
+for _, client in ipairs({ "forever", "classic" }) do
+	print("-- there all through the fight: what one sees takes a click, what one does not see casts nothing (" .. client .. ")")
+	local ns, G = newGame({ client = client, class = "PALADIN", race = "Scourge", known = { 633, 19750, 19939, 853, 7744, 498, 1022 }, bags = { { 13446, 3 }, { 19013, 1 } },
+		locale = "enUS", before = function(g)
+			g.bindings["ALT-SPACE"] = "CLICK BuffUpForeverRescue:LeftButton"
+			g.units.boss = { name = "Boss", foe = true, auras = {} }
+			g.target = "boss"
+		end })
+	ns.db.savers, ns.db.rescueFaint = { 853, 7744, 498, 1022 }, true
+	ns.Rescue.touch()
+	-- a click on each place: { what those seen cast, what the others cast }
+	local function each()
+		wait(0.5)
+		local dead, unseen = {}, {}
+		for _, row in ipairs({ "health", "heal" }) do
+			for _, c in ipairs(ns.Rescue.rows[row]) do
+				local sees = c.host._alpha > 0 and c.b._alpha > 0
+				if sees and (c.b._mouse == false or c.lid:IsVisible()) then dead[#dead + 1] = c.b._name end
+				if not sees then
+					local n = #G.casts
+					if mouse(c.b) or #G.casts > n then unseen[#unseen + 1] = c.b._name end
+				end
+			end
+		end
+		is(table.concat(dead, ", "), "", "none is seen and dead")
+		is(table.concat(unseen, ", "), "", "none is unseen and takes a click")
+	end
+	hurt("player", 1)
+	fight(true)
+	each()
+	local n = #G.casts
+	expect(mouse(BuffUpForeverHeal1), "100%, an enemy as your target: the heal takes a click")
+	is(castsFrom(n), "Flash of Light>player", "and heals you")
+	hurt("player", 0.79)
+	each()
+	n = #G.casts
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "", "79%: the key, pressed unseeing, still spends nothing")
+	expect(mouse(BuffUpForeverRescueButton1), "a click on the potion one sees")
+	is(castsFrom(n), "item:13446", "drinks it")
+	each()
+	n = #G.casts
+	expect(not mouse(BuffUpForeverRescueButton1), "its place, empty now")
+	expect(mouse(BuffUpForeverRescueButton2), "the Healthstone in its turn")
+	is(castsFrom(n), "item:19013", "used, and no more")
+	each()
+	mouse(BuffUpForeverRescueButton5)
+	is(G.casts[#G.casts], "Divine Protection>player", "a shield")
+	each()
+	-- the box changed in a fight: nothing one sees is dead until the next one
+	ns.db.rescueFaint = false
+	each()
+	fight(false)
+	wait(1)
+	G.itemCD = {}
+	ns.Rescue.touch()
+	hurt("player", 0.9)
+	fight(true)
+	ns.db.rescueFaint = true
+	each()
+	hurt("player", 0.1)
+	each()
+	-- nothing left for a button as the fight ends: no lid stays in its place
+	ns.db.savers, G.bags = {}, {}
+	fire("BAG_UPDATE_DELAYED")
+	fight(false)
+	wait(1)
+	fight(true)
+	wait(0.5)
+	local left = {}
+	for i = 1, 8 do
+		local b = _G["BuffUpForeverRescueButton" .. i]
+		for f in pairs(b and not b:IsVisible() and rawget(b, "_hung") or {}) do if rawget(f, "_mouse") == true and f:IsVisible() then left[#left + 1] = b._name end end
+	end
+	is(table.concat(left, ", "), "", "a button gone takes its lid along")
+	EditModeManagerFrame:Show()
+	wait(0.5)
+	for _, c in ipairs(ns.Rescue.rows.health) do expect(not c.lid:IsShown(), "none in Edit Mode") end
+	EditModeManagerFrame:Hide()
+	fight(false)
+	clean("seen, and it takes a click (" .. client .. ")")
 end
 
 print("-- a warrior's stance, a class with nothing else, a druid's bear, a warlock's Voidwalker")
@@ -5369,7 +5611,14 @@ for _, client in ipairs({ "forever", "classic" }) do
 	click(BuffUpForeverHeal1)
 	is(castsFrom(n), "Flash Heal>player", "neither: you")
 	hurt("player", 0.1)
-	is(seen("health"), "item:13446 | Desperate Prayer | Flash Heal", "your own health low: your own heals")
+	is(seen("health") .. " + " .. seen("heal"), "item:13446 + Flash Heal", "your own health low: the potion, and Flash Heal, which goes to you, once")
+	G.bags = {}
+	fire("BAG_UPDATE_DELAYED")
+	wait(0.5)
+	is(seen("health"), "Desperate Prayer", "nothing to drink: Desperate Prayer")
+	G.target = "party1"
+	fire("PLAYER_TARGET_CHANGED")
+	is(seen("health"), "Desperate Prayer | Flash Heal", "the heals go to someone else: Flash Heal on you has its own button")
 	clean("a healer")
 end
 
@@ -5453,9 +5702,10 @@ do
 	local ns, G = newGame({ class = "DRUID", known = { 8936, 8938, 22842 } })
 	fight(true)
 	hurt("player", 0.1)
-	is(seen("health"), "Regrowth", "a druid")
+	is(seen("health") .. seen("heal"), "Regrowth", "a druid: Regrowth, on you, once")
 	G.stance = 1
 	fire("UPDATE_SHAPESHIFT_FORM")
+	is(seen("health"), "Regrowth", "a bear: that button comes back for it")
 	expect(BuffUpForeverRescueButton1.icon._tex == "i22842", "a bear: Frenzied Regeneration's icon")
 	click(BuffUpForeverRescueButton1)
 	is(castsFrom(0), "Frenzied Regeneration>player", "and that is cast, the form is kept")
@@ -5469,7 +5719,7 @@ do
 	ns, G = newGame({ class = "PALADIN", known = { 19750, 19939, 633, 2800 } })
 	fight(true)
 	hurt("player", 0.1)
-	is(seen("health"), "Lay on Hands | Flash of Light", "a paladin: both")
+	is(seen("health") .. " | " .. seen("heal"), "Lay on Hands | Flash of Light", "a paladin: both")
 	click(BuffUpForeverRescue)
 	is(castsFrom(0), "Flash of Light>player", "the key leaves Lay on Hands to its own button")
 	click(BuffUpForeverRescueButton1)
@@ -5692,9 +5942,21 @@ do
 	hurt("player", 1)
 	fight(true)
 	wait(0.5)
-	expect(ns.Rescue.rows.health[1].host._alpha == 0.25, "faint while there is no need")
+	local potion, prayer = ns.Rescue.rows.health[1], ns.Rescue.rows.health[2]
+	expect(potion.host._alpha == 1 and potion.b._alpha == 1 and not potion.b.icon._grey, "all through the fight chosen: the potion is there with no need, not faint")
+	expect(prayer.b._alpha == 0, "that one alone, the next one waits")
+	expect(potion.b.glow:IsShown() and potion.b.glow._alpha == 0, "no glow yet")
 	hurt("player", 0.1)
-	expect(ns.Rescue.rows.health[1].host._alpha == 1, "bright when there is")
+	expect(potion.host._alpha == 1 and potion.b.glow._alpha == 1, "needed: it glows")
+	hurt("player", 0.9)
+	expect(potion.host._alpha == 1 and potion.b.glow._alpha == 0, "better: no more")
+	hurt("player", 0.1)
+	click(potion.b)
+	wait(0.5)
+	expect(potion.b._alpha == 0 and prayer.b._alpha == 1 and prayer.b.glow._alpha == 1, "drunk: Desperate Prayer in its place, glowing")
+	G.itemCD = {}
+	G.bags[1].n = 1
+	fire("BAG_UPDATE_DELAYED")
 	fight(false)
 	wait(1)
 	EditModeManagerFrame:Show()
@@ -5725,7 +5987,7 @@ do
 	wait(1)
 	fight(true)
 	hurt("player", 0.1)
-	is(seen("health"), "item:13446 | Desperate Prayer | Flash Heal", "the next fight has them")
+	is(seen("health") .. " + " .. seen("heal"), "item:13446 + Flash Heal", "the next fight has them")
 	clean("a reload in a fight")
 end
 
@@ -5839,7 +6101,7 @@ do
 	expect(ns.Snap.box(bar).r - ns.Snap.box(bar).l < w * 0.9 and ns.db.scale > 1, "their own size")
 	ns.Buttons.setLayout("rescue", "column")
 	expect(bar:GetHeight() > bar:GetWidth() and mine:GetHeight() < mine:GetWidth(), "a column, yours still a row")
-	expect(ns.Snap.box(BuffUpForeverManaButton1:GetParent()).t < ns.Snap.box(BuffUpForeverRescueButton1:GetParent()).b, "one under another")
+	expect(ns.Snap.box(BuffUpForeverRescueButton1:GetParent()).t < ns.Snap.box(BuffUpForeverManaButton1:GetParent()).b, "one under another, the line for your health last")
 	ns.Buttons.setLayout("rescue", "row")
 	ns.Buttons.setAlign("rescue", "left")
 	expect(saved().rescue[1]:find("LEFT") and ns.db.align == "center", "their own side")
@@ -5861,6 +6123,218 @@ do
 	is(mid(bar), at, "yours go on: they stay there")
 	EditModeManagerFrame:Hide()
 	clean("their own box")
+end
+
+print("-- the icons beside the party frames have a box of their own in Edit Mode: seen where they are, moved, sized, dressed")
+do
+	-- as in the user's picture: PWui's frames, one member there, the other three only Edit Mode's examples
+	local function start(o)
+		o.before = function()
+			local box = newFrame("PWuiForeverParty", UIParent)
+			box:SetScale(0.85)
+			box:SetSize(198, 90 * 4)
+			box:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 100, 800)
+			_G.PWuiForeverParty = box
+			for i = 1, 4 do
+				local f = newFrame("PWuiForeverParty" .. i, box)
+				f:SetSize(198, 71)
+				f:SetAttribute("unit", "party" .. i)
+				f:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -(i - 1) * 90)
+				f._shown = G.units["party" .. i] ~= nil
+				_G["PWuiForeverParty" .. i] = f
+			end
+			PartyFrame:SetAlpha(0)
+			for i = 1, 4 do PartyFrame["MemberFrame" .. i]._shown = true end -- (see-through, and still "shown")
+		end
+		local ns, G = newGame(o)
+		G.geometry, G.snap = true, false
+		G.layouts.activeLayout = 1
+		EventRegistry:TriggerEvent("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts())
+		wait(1.1)
+		return ns, G
+	end
+	local function edit(on)
+		for i = 1, 4 do
+			local f, real = _G["PWuiForeverParty" .. i], G.units["party" .. i] ~= nil
+			f:SetAttribute("unit", (real or not on) and "party" .. i or "player")
+			f:SetShown(on or real)
+		end
+		if on then EditModeManagerFrame:Show() else EditModeManagerFrame:Hide() end
+		wait(1.1)
+	end
+	local function at(ns, f) local b = ns.Snap.box(f) return ("%.1f %.1f %.1f %.1f"):format(b.l, b.r, b.b, b.t) end
+	local function from(ns, icon, k) -- its middle from the middle of that member's frame
+		local a, f = ns.Snap.box(icon), ns.Snap.box(_G["PWuiForeverParty" .. k])
+		return ("%.1f %.1f"):format((a.l + a.r - f.l - f.r) / 2, (a.b + a.t - f.b - f.t) / 2)
+	end
+
+	local ns, G = start({ class = "MAGE", known = MAGE, party = { { name = "Ali", class = "PRIEST" } }, saved = { lang = "en" } })
+	local lem, bar, icon = ns.LibEditMode, BuffUpForeverPartyBar, BuffUpForeverParty1_1
+	local sel = lem.frameSelections[bar]
+	local function saved() return ns.db.places.layouts[lem:GetActiveLayoutName()].party end
+	expect(party(1) == "Arcane Intellect>party1" and not sel:IsVisible() and not bar.ghosts, "out of Edit Mode: the icon, nothing around it")
+	edit(true)
+	expect(bar.lem and sel:IsVisible() and sel._mouse ~= false, "in Edit Mode: a box to click")
+	is(at(ns, bar), at(ns, icon), "right over the icon")
+	is(sel.system:GetSystemName(), "Buff Up Forever · Party icons", "its name")
+	is(lem.frameSelections[ns.Buttons.group].system:GetSystemName(), "Buff Up Forever · Raid", "the group's bar says what it is for")
+	expect(sel:GetFrameLevel() > lem.frameSelections[ns.Buttons.group]:GetFrameLevel(), "over the other boxes")
+	local g = bar.ghosts
+	expect(not g[1]:IsVisible() and g[2]:IsVisible() and g[3]:IsVisible() and g[4]:IsVisible(), "an example by each frame that has none")
+	for k = 2, 4 do is(from(ns, g[k], k), from(ns, icon, 1), "example " .. k .. " where that one's would be") end
+	local names = {}
+	for _, x in ipairs(lem.frameSettings[bar]) do names[#names + 1] = x.name end
+	is(table.concat(names, ", "), "Party: beside each member, Skin, Size", "its settings")
+
+	-- dragged: they go with it, before you let go too
+	local home, groupAt = from(ns, icon, 1), at(ns, ns.Buttons.group)
+	local function drag(x, y, meanwhile)
+		bar:SetMovable(true) -- (the library, at the click)
+		sel._OnDragStart(sel)
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+		bar._OnUpdate(bar, 0.02)
+		is(at(ns, icon), at(ns, bar), "the icon goes with the box")
+		is(from(ns, g[3], 3), from(ns, icon, 1), "the examples too")
+		if meanwhile then meanwhile() end
+		sel._OnDragStop(sel)
+	end
+	drag(330, 700, function()
+		local b = at(ns, bar)
+		wait(2.2)
+		is(at(ns, bar), b, "what goes on meanwhile leaves it on the mouse")
+		is(at(ns, icon), b, "and the icon with it")
+	end)
+	expect(at(ns, bar):find("^330.0 ") and saved() and saved()[1] == "LEFT", "let go: there, and saved for this layout")
+	is(at(ns, icon), at(ns, bar), "the icon in it")
+	is(at(ns, ns.Buttons.group), groupAt, "the group's bar has not moved")
+	local put = from(ns, icon, 1)
+	expect(put ~= home, "another place")
+	edit(false)
+	is(from(ns, icon, 1), put, "Edit Mode closed: it stays there")
+	expect(not g:IsVisible() and not sel:IsVisible(), "nothing but the icon")
+	-- one more comes: the same place by that one's frame
+	G.units.party2 = { name = "Ece", class = "DRUID", level = 60, auras = {} }
+	PWuiForeverParty2:Show()
+	fire("GROUP_ROSTER_UPDATE")
+	wait(2)
+	expect(party(2) == "Arcane Intellect>party2", "the second member's")
+	is(from(ns, BuffUpForeverParty2_1, 2), put, "by that one's frame in the same place")
+	-- PWui's frames elsewhere: they go with the frames
+	PWuiForeverParty:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 900, 700)
+	wait(1.1)
+	is(from(ns, icon, 1), put, "the frames moved: still beside them")
+
+	-- on the frame's left the row grows to the left
+	edit(true)
+	drag(700, 560)
+	expect(saved()[1] == "RIGHT", "on the left of the frame: held by its right side")
+	-- the keys and the numbers of its window
+	local was = ns.Snap.box(icon)
+	lem.internal:MoveParent(sel, 0, 10)
+	local now = ns.Snap.box(icon)
+	is(("%.1f %.1f"):format(now.l - was.l, now.b - was.b), "0.0 10.0", "an arrow key: the icon goes up")
+	-- its own size and skin
+	local function setting(b, name) for _, x in ipairs(lem.frameSettings[b]) do if x.name == name then return x end end end
+	local size, skin = setting(bar, "Size"), setting(bar, "Skin")
+	is(size.get(), 100, "at first the size that fits the frame")
+	local theirs = ns.Buttons.share("group")
+	size.set(nil, 150)
+	wait(1.1)
+	is(icon._w .. " " .. size.get(), "32 150", "bigger")
+	is(ns.Buttons.share("group"), theirs, "the group's bar as it was")
+	is(at(ns, bar), at(ns, icon), "the box as well")
+	size.set(nil, 100)
+	skin.set(nil, "cooldown")
+	expect(icon.skin == "cooldown" and g[3].skin == "cooldown" and ns.db.groupSkin == "game" and ns.db.skin == "game", "its own skin")
+	-- Reset Position, as the library does it
+	local d = lem:GetFrameDefaultPosition(bar)
+	lem.internal:MoveParentToPoint(sel, d.point, d.x, d.y)
+	expect(saved() == nil, "Reset Position: no place of their own")
+	is(from(ns, icon, 1), home, "beside the frame, as at first")
+	is(at(ns, bar), at(ns, icon), "the box with it")
+
+	-- a fight begins in the middle of a drag
+	drag(1200, 500, function()
+		fight(true)
+		is(#G.blocked, 0, "a fight in the middle of a drag: nothing the game blocks")
+		wait(1.1)
+		fight(false)
+		wait(1.1)
+	end)
+	is(at(ns, bar), at(ns, icon), "after it the box and the icon are together")
+
+	-- Esc in the middle of a drag: back to where they were
+	local before = from(ns, icon, 1)
+	bar:SetMovable(true)
+	sel._OnDragStart(sel)
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 300, 300)
+	bar._OnUpdate(bar, 0.02)
+	expect(from(ns, icon, 1) ~= before, "on the mouse")
+	EditModeManagerFrame:Hide()
+	wait(0.1)
+	is(from(ns, icon, 1), before, "Esc in the middle of a drag: where they were")
+	edit(true)
+	is(at(ns, bar), at(ns, icon), "and the box over them")
+
+	-- not beside their frames: on the group's buttons, and the boxes say so
+	local beside = setting(ns.Buttons.group, "Party: beside each member")
+	expect(beside.get() == true, "the group's bar: said there too")
+	beside.set(nil, false)
+	wait(1.1)
+	expect(ns.db.partyOnBar and party(1) == "" and group():find("Arcane Intellect") and not sel:IsVisible() and not g:IsVisible(), "off: on the group's bar, no box for icons that never come")
+	is(lem.frameSelections[ns.Buttons.group].system:GetSystemName(), "Buff Up Forever · Group", "and that is the group's now")
+	setting(bar, "Party: beside each member").set(nil, true)
+	wait(1.1)
+	expect(party(1) ~= "" and sel:IsVisible(), "on again: beside them, with their box")
+	ns.db.party = false
+	wait(1.1)
+	expect(not sel:IsVisible(), "the party's turned off: no box")
+	ns.db.party = true
+	edit(false)
+
+	-- Alt + drag, as every bar
+	G.alt = true
+	fire("MODIFIER_STATE_CHANGED", "LALT", 1)
+	local c = bar.cover
+	expect(c:IsVisible(), "Alt held: the icons can be taken")
+	c._OnDragStart(c)
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 1300, 600)
+	bar._OnUpdate(bar, 0.02)
+	is(at(ns, icon), at(ns, bar), "they come along")
+	c._OnDragStop(c)
+	G.alt = false
+	fire("MODIFIER_STATE_CHANGED", "LALT", 0)
+	wait(1.1)
+	expect(at(ns, icon):find("^1300.0 ") and saved(), "and stay there")
+	-- Look tab, Reset their place
+	ns.Buttons.resetPlaces()
+	is(from(ns, icon, 1), home, "Reset their place: theirs too")
+	clean("the party icons' box")
+
+	-- nothing missing: the examples show where they come
+	ns, G = start({ class = "MAGE", known = MAGE, party = { { name = "Can", class = "WARRIOR" } }, saved = { lang = "en" } })
+	bar = BuffUpForeverPartyBar
+	expect(party(1) == "" and not bar:IsShown(), "no icon: nothing")
+	edit(true)
+	expect(ns.LibEditMode.frameSelections[bar]:IsVisible() and bar.ghosts[1]:IsVisible(), "in Edit Mode: a box and examples")
+	is(at(ns, bar), at(ns, bar.ghosts[1]), "over the first one")
+	edit(false)
+	expect(not bar:IsShown(), "closed: gone")
+	clean("only examples")
+
+	-- a class with no buff for others: no box that means nothing
+	ns, G = start({ class = "WARRIOR", party = { { name = "Can", class = "PRIEST" } }, saved = { lang = "en" } })
+	edit(true)
+	expect(not BuffUpForeverPartyBar:IsShown(), "a warrior: no box for the party's icons")
+	clean("no buff for others")
+
+	-- the skin of who comes from an older version: the group's
+	ns = newGame({ class = "MAGE", known = MAGE, saved = { chars = { ["guid-Me"] = { skin = "game", groupSkin = "cooldown" } } } })
+	expect(ns.db.partySkin == "cooldown" and ns.db.partySize == 1, "from before: the skin they had")
+	clean("party skin")
 end
 
 print("-- six bars, each with its own place and size: a change of one is none of the others")
@@ -5970,7 +6444,7 @@ do
 	local function pick(key) for _, e in ipairs(page.skinOf:entries()) do if e.data == key then return e end end end
 	local names = {}
 	for _, e in ipairs(page.skinOf:entries()) do names[#names + 1] = e.text .. (e.off and " -" or "") .. (e.on and " *" or "") end
-	is(table.concat(names, " | "), "Bütün barlar * | Benimkiler | Grubunkiler | Acil dügmeleri | Trinket 1 | Trinket 2 | Zehir ve kanama", "whose skin")
+	is(table.concat(names, " | "), "Bütün barlar * | Benimkiler | Grubunkiler | Parti simgeleri | Acil dügmeleri | Trinket 1 | Trinket 2 | Zehir ve kanama", "whose skin")
 	expect(page.skin.game.on and not page.skin.cooldown.on, "all have the game's")
 	pick("trinket2").pick()
 	expect(pick("trinket2").on and not pick("all").on and page.skin.game.on, "the second trinket's")
@@ -5983,6 +6457,7 @@ do
 	expect(not page.skin.game.on and not page.skin.cooldown.on, "not all the same: neither is lit")
 	click(page.skin.cooldown)
 	is(look(), "cooldown cooldown cooldown cooldown cooldown cooldown", "all of them")
+	is(ns.db.partySkin, "cooldown", "the party's icons too")
 	expect(page.skin.cooldown.on, "lit")
 	fight(true)
 	pick("rescue").pick()
@@ -6015,6 +6490,92 @@ do
 	is(skins({ skin = "cooldown", groupSkin = "game", align = "center" }), "cooldown game cooldown cooldown cooldown cooldown", "but for what was chosen since")
 	is(skins({}), "game game game game game game", "a new character")
 	clean("their skins of before")
+end
+
+print("-- the big button's name: shown or not, each bar its own")
+do
+	local ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426), party = { { name = "Ali", class = "PRIEST" } },
+		saved = { chars = { ["guid-Me"] = { partyOnBar = true, layout = "next", groupLayout = "next" } } } })
+	local B, lem = ns.Buttons, ns.LibEditMode
+	local one, theirs = BuffUpForeverMine1, BuffUpForeverGroup1
+	wait(1)
+	local function seen() return (one.name:IsShown() and "mine" or "-") .. " " .. (theirs.name:IsShown() and "group" or "-") end
+	expect(one.box._w == 52 and theirs.box._w == 52 and one.name._text ~= "" and theirs.name._text ~= "", "two big ones, each with a name")
+	is(seen(), "mine group", "both seen at first")
+	local function setting(bar)
+		for _, x in ipairs(lem.frameSettings[bar]) do if x.name == "Adini göster" then return x end end
+	end
+	local s = setting(B.mine)
+	expect(s and not s.hidden() and s.get() == true, "in Edit Mode, in the bar's own window")
+	expect(not setting(ns.Rescue.bar), "not for the rescue buttons: they have none")
+	s.set(nil, false)
+	is(seen(), "- group", "yours gone at once, the group's stays")
+	wait(1.1)
+	is(seen(), "- group", "after the next layout too")
+	expect(one:IsShown() and one.need and tip(one):find(one.name._text, 1, true), "the button is there, its tooltip has the name")
+	expect(ns.db.names == false and ns.db.groupNames == true, "saved")
+
+	-- the window: the same, and only where there is a big one
+	ns.Window.toggle(4)
+	local page = ns.Window.frame.pages[4]
+	expect(not page.named.mine:GetChecked() and page.named.group:GetChecked(), "the window says so")
+	page.named.group:SetChecked(false)
+	page.named.group:GetScript("OnClick")(page.named.group)
+	is(seen(), "- -", "the group's off")
+	page.named.mine:SetChecked(true)
+	page.named.mine:GetScript("OnClick")(page.named.mine)
+	is(seen(), "mine -", "yours back")
+	wait(1.1)
+	is(seen(), "mine -", "each its own")
+	fight(true)
+	B.setNamed("mine", false)
+	is(seen(), "- -", "in a fight too: only a text goes")
+	B.setNamed("mine", true)
+	fight(false)
+	wait(1.1)
+
+	-- a list has its names always; a row has none
+	B.setNamed("mine", false)
+	B.setLayout("mine", "list")
+	wait(1)
+	expect(one.name:IsShown() and s.hidden(), "a list: names, and nothing to choose")
+	ns.Window.refresh()
+	expect(page.named.mine._off and not page.named.group._off, "grey in the window")
+	B.setLayout("mine", "row")
+	wait(1)
+	expect(not one.name:IsShown(), "a row: none")
+	B.setLayout("mine", "next")
+	wait(1)
+	is(seen(), "- -", "next first again: still off")
+	clean("the big button's name")
+
+	-- what stands over the name comes closer: the rescue buttons; a shield still on you, with another buff missing
+	ns, G = newGame({ class = "PRIEST", known = plus(HEALER, 1243, 588), bags = { { 13446, 1 } }, saved = { chars = { ["guid-Me"] = { layout = "next" } } } })
+	G.geometry = true
+	changed("player")
+	wait(1.1)
+	local function gap() return ns.Snap.box(ns.Rescue.bar).b - ns.Snap.box(ns.Buttons.mine).t end
+	local before = gap()
+	ns.Buttons.setNamed("mine", false)
+	wait(1.1)
+	is(math.floor(before - gap() + 0.5), 18, "the rescue buttons")
+	clean("over the big button")
+
+	-- (with something else to cast first a shield still on you stands over the big one)
+	ns, G = newGame({ class = "MAGE", known = plus(MAGE, 11426), saved = { chars = { ["guid-Me"] = { layout = "next" } } } })
+	G.geometry = true
+	local function over()
+		wait(1.1)
+		return math.floor(ns.Snap.box(ns.Buttons.shown.spots[1]).b - ns.Snap.box(BuffUpForeverMine1.box).t + 0.5)
+	end
+	give("player", 11426)
+	changed("player")
+	is(over(), 20, "over its name")
+	ns.Buttons.setNamed("mine", false)
+	is(over(), 5, "no name: right over the button")
+	ns.Buttons.setNamed("mine", true)
+	is(over(), 20, "and back")
+	clean("a shield over the big button")
 end
 
 print("-- six bars: Alt + drag, all places reset, and the sizes of 0.2.3")
@@ -6517,15 +7078,36 @@ for _, client in ipairs({ "forever", "classic" }) do
 	end
 	is(at(0.5), "", "half your health: nothing")
 	is(at(0.3), "item:13446 5", "under 35%: the potion alone")
-	is(at(0.18), "item:19013 2 | item:13446 5", "under 20%, the one for all: the Healthstone too")
-	is(at(0.08), "item:19013 2 | item:13446 5 | Divine Shield", "under 10%: Divine Shield")
+	is(at(0.08), "item:13446 5", "under all their marks: still the potion alone, it is first")
 	local n = #G.casts
 	click(BuffUpForeverRescue)
+	wait(0.5)
+	is(seen("health"), "item:19013 2", "drunk: the Healthstone")
+	is(at(0.3), "", "which has the mark for all: not at 30%")
+	is(at(0.18), "item:19013 2", "but under 20%")
 	click(BuffUpForeverRescue)
-	local first = castsFrom(n)
-	expect(first:find("item:13446", 1, true) == 1 and first:find("item:19013", 1, true), "the key: the potion, with the higher mark, before the Healthstone: " .. first)
+	is(at(0.18), "", "used: Divine Shield is next, not at 18%")
+	is(at(0.08), "Divine Shield", "but under its own 10%")
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "item:13446 | item:19013 | Divine Shield>player", "the key: the same order")
+	fight(false)
+	wait(61)
+	-- the Healthstone's mark over the potion's: it is the first then
+	G.itemCD = {}
+	ns.Rescue.setMark("stone", 50)
+	ns.Rescue.touch()
+	fight(true)
+	is(at(0.4), "item:19013", "the Healthstone's mark the highest: that one first")
+	is(at(0.3), "item:19013", "and the potion after it, also under its own")
+	n = #G.casts
+	click(BuffUpForeverRescue)
+	click(BuffUpForeverRescue)
+	is(castsFrom(n), "item:19013 | item:13446", "the key too")
 	fight(false)
 	wait(1)
+	ns.Rescue.setMark("stone", nil)
+	G.bags[2].n = 2
+	fire("BAG_UPDATE_DELAYED")
 
 	-- one over the game's warning (35%): that button takes a click at any health, the others wait
 	G.itemCD = {}
@@ -6534,7 +7116,7 @@ for _, client in ipairs({ "forever", "classic" }) do
 	ns.Rescue.touch()
 	fight(true)
 	wait(0.5)
-	is(seen("health"), "item:13446 4", "a mark of 60%: seen at half your health")
+	is(seen("health"), "item:13446 3", "a mark of 60%: seen at half your health")
 	local held, free
 	for _, c in ipairs(ns.Rescue.rows.health) do if c.need.key == "potion" then free = c.b elseif c.need.key == "stone" then held = c.b end end
 	n = #G.casts
@@ -6542,7 +7124,7 @@ for _, client in ipairs({ "forever", "classic" }) do
 	expect(mouse(free), "the potion's takes it")
 	is(castsFrom(n), "item:13446", "and it is used")
 	click(BuffUpForeverRescue)
-	expect(castsFrom(n) ~= "item:13446", "the key, which uses the potion too, does not wait for the warning")
+	is(castsFrom(n), "item:13446 | item:19013", "the key, which uses the potion too, does not wait for the warning")
 	fight(false)
 	wait(1)
 
@@ -6578,21 +7160,21 @@ do
 		for _, b in ipairs(p.rows) do if b:IsShown() then out[#out + 1] = b.name._text .. ": " .. b._text end end
 		return table.concat(out, " | ")
 	end
-	is(lines(), "Healthstone: ortak: %20 | Major Healing Potion: ortak: %20 | Divine Shield: ortak: %20", "a line for each button, the Healthstone too with none in the bags")
-	click(p.rows[2])
-	expect(ns.db.rescueMarks.potion == 10 and p.rows[2]._text == "%10 altinda", "a click: the first mark")
-	click(p.rows[2])
+	is(lines(), "Major Healing Potion: ortak: %20 | Healthstone: ortak: %20 | Divine Shield: ortak: %20", "a line for each button, in their order, the Healthstone too with none in the bags")
+	click(p.rows[1])
+	expect(ns.db.rescueMarks.potion == 10 and p.rows[1]._text == "%10 altinda", "a click: the first mark")
+	click(p.rows[1])
 	expect(ns.db.rescueMarks.potion == 15 and page.marks._text == "Ayri sinirlar (1)", "the next one, and the button counts it")
-	click(p.rows[2], "RightButton")
-	click(p.rows[2], "RightButton")
-	expect(ns.db.rescueMarks.potion == nil and p.rows[2]._text == "ortak: %20", "right clicks: back to the one for all")
-	click(p.rows[2], "RightButton")
+	click(p.rows[1], "RightButton")
+	click(p.rows[1], "RightButton")
+	expect(ns.db.rescueMarks.potion == nil and p.rows[1]._text == "ortak: %20", "right clicks: back to the one for all")
+	click(p.rows[1], "RightButton")
 	is(ns.db.rescueMarks.potion, 90, "and round")
 	click(page.rescueAt)
-	expect(p.rows[1]._text == "ortak: %25" and ns.db.rescueMarks.potion == 90, "the one for all changes only those without their own")
+	expect(p.rows[2]._text == "ortak: %25" and ns.db.rescueMarks.potion == 90, "the one for all changes only those without their own")
 	ns.Rescue.pickSaver(642, false)
 	ns.Window.refresh()
-	is(lines(), "Healthstone: ortak: %25 | Major Healing Potion: %90 altinda", "an ability taken off: its line goes")
+	is(lines(), "Major Healing Potion: %90 altinda | Healthstone: ortak: %25", "an ability taken off: its line goes")
 	page.rescue._checked = false
 	page.rescue._OnClick(page.rescue)
 	expect(page.marks._off and not p:IsShown(), "the buttons turned off: closed, greyed out")
@@ -6603,4 +7185,196 @@ do
 	ns.Window.frame.select(6)
 	expect(not p:IsShown(), "another tab closes it")
 	clean("the list of marks")
+end
+
+print("-- PWui Forever's theme: our frames and lines follow it; without PWui nothing is different")
+do
+	local t
+	local function theme()
+		t = { on = true, art = {}, windows = {}, told = {} }
+		PWui = {
+			Dark = function(tex, area) t.art[tex] = area tex:SetDesaturated(t.on) return tex end,
+			Color = function(area, r, g, b)
+				if not t.on then return r, g, b end
+				return r / 2, g / 2, b / 2
+			end,
+			OnChange = function(fn) t.told[#t.told + 1] = fn fn() end,
+			Window = function(frame) t.windows[#t.windows + 1] = frame end,
+		}
+		-- as PWui does it: its art is painted again, then the others are told
+		function t.switch(on)
+			t.on = on
+			for tex in pairs(t.art) do tex:SetDesaturated(on) end
+			for _, fn in ipairs(t.told) do fn() end
+		end
+	end
+	local function edge(f) return f._edge and string.format("%.3f %.3f %.3f", f._edge[1], f._edge[2], f._edge[3]) end
+	local function start()
+		return newGame({ class = "PALADIN", known = { 19740, 642 }, bags = { { 13446, 5 } }, before = function(g) g.equipped[13] = 18820 end })
+	end
+
+	theme()
+	local ns, G = start()
+	local b, r, trinket = BuffUpForeverMine1, BuffUpForeverRescueButton1, BuffUpForeverTrinketButton1
+	expect(t.art[b.frame] == "bars" and t.art[b.bg] == "bars" and t.art[r.frame] == "bars", "the frames and slots around the icons follow")
+	expect(not t.art[b.icon] and not t.art[b.hl] and not t.art[b.strip], "not the icon, what lights up under the mouse or a list's shade")
+	-- a trinket's ornament keeps its own colors with a theme on: grey only while its cooldown runs
+	expect(not t.art[trinket.art] and trinket.art:IsShown() and not trinket.art._grey, "a trinket's ornament keeps its own colors")
+	click(trinket)
+	wait(16)
+	expect(trinket.art._grey, "on cooldown: grey")
+	t.switch(false)
+	t.switch(true)
+	expect(trinket.art._grey, "the theme off and on: still grey for the cooldown")
+	wait(130)
+	expect(not trinket.art._grey, "ready again: in color, the theme on")
+
+	-- the window: the game's own pieces at once, our lines with them
+	ns.Window.toggle(4)
+	local page = ns.Window.frame.pages[4]
+	expect(t.windows[1] == BuffUpForeverWindow and #t.windows == 2 and t.windows[2]:GetParent() ~= nil, "PWui dresses the window and what is in it")
+	is(edge(page.skin.game), "1.000 0.820 0.000", "the chosen one stays gold")
+	is(edge(page.skin.cooldown), "0.275 0.225 0.150", "the others' edge follows")
+	t.switch(false)
+	is(edge(page.skin.cooldown), "0.550 0.450 0.300", "turned off while the window is open: as before")
+	t.switch(true)
+	is(edge(page.skin.cooldown), "0.275 0.225 0.150", "and on again")
+	ns.Window.toggle(6)
+	local marks = ns.Window.frame.pages[6]
+	click(marks.marks)
+	is(edge(marks.markList), "0.300 0.300 0.300", "the panel's edge too")
+	t.switch(false)
+	is(edge(marks.markList), "0.600 0.600 0.600", "and back")
+	local header = false
+	for tex, area in pairs(t.art) do header = header or (area == "windows" and tex._tex ~= nil) end
+	expect(header, "the column headers of who has what")
+	local light = false
+	for tex in pairs(t.art) do light = light or tex._blend == "ADD" end
+	expect(not light, "no light or glow is darkened")
+	clean("PWui's theme")
+
+	PWui = nil
+	ns, G = start()
+	expect(not BuffUpForeverTrinketButton1.art._grey, "without PWui: the trinket's frame as before")
+	ns.Window.toggle(4)
+	is(edge(ns.Window.frame.pages[4].skin.cooldown), "0.550 0.450 0.300", "and the window's edges")
+	ns.Window.toggle(6)
+	click(ns.Window.frame.pages[6].marks)
+	is(edge(ns.Window.frame.pages[6].markList), "0.600 0.600 0.600", "the panel's too")
+	clean("without PWui")
+end
+
+print("-- a food only the game knows the need of (unseen) moves nothing that is seen: the big icons stay in the middle")
+do
+	for _, way in ipairs({ "row", "next" }) do
+		local ns, G = newGame({ class = "MAGE", known = { 1459, 168, 7302, 11426, 13031 }, bags = { { 8076, 10 } }, locale = "enUS" })
+		G.geometry = true
+		local B = ns.Buttons
+		ns.db.scale = 0.7875
+		B.setLayout("mine", way)
+		ns.db.places[way == "row" and "mine" or "mineN"] = { "CENTER", "CENTER", 0, -200 }
+		B.place()
+		local function box(f) return ns.Snap.box(f) end
+		local function mid(f) local b = box(f) return (b.l + b.r) / 2 end
+		local function middle(x) return math.abs(x - UIParent:GetWidth() / 2) < 0.5 end
+		local function pair() return (mid(B.shown.spots[1]) + mid(B.shown.spots[2])) / 2 end
+		local function moves(hp)
+			G.units.player.hp = hp
+			fire("UNIT_HEALTH", "player")
+			wait(1)
+		end
+		give("player", 1459)
+		give("player", 7302)
+		give("player", 11426)
+		changed("player")
+		wait(1)
+		moves(0.9)
+		is(mine(), "item:8076", way .. ": your health moves, the food's button is there")
+		is(BuffUpForeverMine1._alpha, 0, "unseen above half")
+		expect(middle(pair()), "the two big icons are in the middle of the screen all the same")
+		expect(box(BuffUpForeverMine1).t <= box(B.shown.spots[1]).b and middle(mid(BuffUpForeverMine1)), "the food is under them, in the middle too")
+		take("player", "Arcane Intellect")
+		changed("player")
+		moves(0.8)
+		is(mine(), "Arcane Intellect>player | item:8076", "a buff is missing: its button, and the unseen food")
+		if way == "row" then expect(middle(mid(BuffUpForeverMine1)), "what is seen is in the middle, not pushed aside by what is not") end
+		expect(box(BuffUpForeverMine2).t <= box(B.shown.spots[1]).b, "the food still under the big icons")
+		give("player", 1459)
+		take("player", "Ice Barrier")
+		changed("player")
+		moves(0.7)
+		is(mine(), "Ice Barrier>player | item:8076", "no big icons on you: the shield's button, and the food")
+		if way == "row" then
+			expect(box(BuffUpForeverMine2).t > box(BuffUpForeverMine1).b, "the food in the line of the buttons again")
+			expect(middle(mid(BuffUpForeverMine1)), "beside what is seen, which stays in the middle")
+		end
+		clean("unseen food, " .. way)
+	end
+end
+
+for _, client in ipairs({ "forever", "classic" }) do
+	print("-- each trinket's frame, chosen in the addon's window too (" .. client .. ")")
+	local ns, G = newGame({ client = client, class = "MAGE", known = MAGE, locale = "enUS",
+		before = function(g) g.equipped[13], g.equipped[14] = 18820, 19024 end })
+	wait(1)
+	local lem, bars, a, b = ns.LibEditMode, ns.Trinkets.bars, BuffUpForeverTrinketButton1, BuffUpForeverTrinketButton2
+	local function setting(i, name)
+		for _, x in ipairs(lem.frameSettings[bars[i]]) do if x.name == name then return x end end
+	end
+	ns.Window.toggle(4)
+	local page = ns.Window.frame.pages[4]
+	local one, two = page.frame.trinket, page.frame.trinket2
+	local function values(list, field)
+		local out = {}
+		for i, e in ipairs(list) do out[i] = e[field] end
+		return table.concat(out, " ")
+	end
+	local function pick(box, key) for _, e in ipairs(box:entries()) do if e.data == key then return e end end end
+	local skins = page.skinOf ~= nil -- (Classic Era has one skin only: no menu of whose it is)
+	expect(skins == (client == "forever"), "a skin to choose where there is more than one")
+	local function skinOff(key) return skins and pick(page.skinOf, key).off and true or false end
+	is(#one:entries(), (client == "forever" and 25 or 18) + 2, "Random, None and this client's frames")
+	is(values(one:entries(), "data"), values(setting(1, "Frame").values(), "value"), "the same list as in Edit Mode")
+	is(values(two:entries(), "text"), values(setting(2, "Frame").values(), "text"), "with the same words")
+	is(one.shown .. ", " .. two.shown, "Random, Random", "at first a random one for each")
+	expect(skinOff("trinket") == skins and skinOff("trinket2") == skins, "with a frame there is no skin to choose")
+
+	pick(one, "soulcage").pick()
+	expect(ns.db.trinketFrame == "soulcage" and ns.db.trinket2Frame == "random" and a.art._tex == 1589183 and b.art._tex ~= 1589183, "one frame, on that trinket alone")
+	expect(pick(one, "soulcage").on and not pick(one, "random").on, "chosen in the menu")
+	is(setting(1, "Frame").get(), "soulcage", "Edit Mode shows it too")
+	pick(two, "gears").pick()
+	expect(b.art._tex == 774879 and a.art._tex == 1589183, "the second trinket's own")
+
+	pick(one, "none").pick()
+	expect(not a.art:IsShown() and a.bg:IsShown() and b.art:IsShown(), "none: as your buffs' buttons, the other one as it was")
+	if skins then
+		expect(not skinOff("trinket") and skinOff("trinket2"), "and its skin can be chosen")
+		pick(page.skinOf, "trinket").pick()
+		click(page.skin.cooldown)
+		is(ns.db.trinketSkin .. " " .. ns.db.trinket2Skin, "cooldown game", "that one's skin")
+	end
+	pick(one, "random").pick()
+	expect(a.art:IsShown() and not a.bg:IsShown() and a.art._tex ~= 774879, "random again: a frame, not the other's")
+	expect(skinOff("trinket") == skins and (not skins or pick(page.skinOf, "all").on), "its skin closes with it, and the skin menu is back on all")
+
+	-- chosen in Edit Mode: the window follows
+	setting(2, "Frame").set(nil, "none")
+	expect(two.shown == "None" and pick(two, "none").on and not skinOff("trinket2"), "the window shows what Edit Mode chose")
+	setting(2, "Frame").set(nil, "light")
+	expect(two.shown == "Holy Light" and b.art._tex == 629198 and skinOff("trinket2") == skins, "also a frame")
+
+	-- in a fight neither is to be chosen
+	fight(true)
+	wait(0.1)
+	expect(one.off and two.off and setting(1, "Frame").disabled(), "greyed out, as in Edit Mode")
+	pick(two, "gears").pick()
+	expect(ns.db.trinket2Frame == "light" and b.art._tex == 629198, "a click in a menu still open changes nothing")
+	fight(false)
+	wait(1)
+	expect(not one.off and not two.off, "after it again")
+	pick(two, "gears").pick()
+	expect(b.art._tex == 774879, "and it takes")
+	ns.Window.frame:Hide()
+	clean("frames in the window, " .. client)
 end

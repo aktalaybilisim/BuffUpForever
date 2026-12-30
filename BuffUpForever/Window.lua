@@ -107,6 +107,12 @@ local function light(b, file)
 	return t
 end
 
+-- With PWui Forever: a plain line of ours (a backdrop's edge) as its theme has it in a window; without it, as it is.
+local function themed(r, g, b)
+	if PWui and PWui.Color then return PWui.Color("windows", r, g, b) end
+	return r, g, b
+end
+
 -- ...and a choice as a picture with its word under it, in the edge of the game's tooltips: gold around the chosen one.
 local TILE_W, TILE_H = 112, 58
 local TOOLTIP = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -131,7 +137,7 @@ local function tile(parent, x, y, word, get, set)
 			b:SetBackdropColor(0.43, 0.34, 0.18, 1)
 			t:SetTextColor(1, 0.91, 0.66)
 		else
-			b:SetBackdropBorderColor(0.55, 0.45, 0.3, 1)
+			b:SetBackdropBorderColor(themed(0.55, 0.45, 0.3))
 			b:SetBackdropColor(0.18, 0.145, 0.1, 1)
 			t:SetTextColor(0.8, 0.75, 0.65)
 		end
@@ -622,6 +628,7 @@ local function columnTab(parent)
 		t:SetTexture(TABS)
 		t:SetTexCoord(l, r, 0, 0.75)
 		if w then t:SetSize(w, 24) end
+		if PWui and PWui.Dark then PWui.Dark(t, "windows") end
 		return t
 	end
 	local left, right, mid = part(0, 0.078125, 5), part(0.90625, 0.96875, 4), part(0.078125, 0.90625)
@@ -1056,7 +1063,7 @@ local function buildLook(page)
 	-- each bar has its own: which one you choose it for ("all": every one), beside the heading
 	heading(page, 4, -156, "Skin")
 	local BARS = { { "all", L("Bütün barlar", "All bars") }, { "mine", L("Benimkiler", "Mine") }, { "group", L("Grubunkiler", "The group's") },
-		{ "rescue", L("Acil düğmeleri", "Rescue buttons") }, { "trinket", "Trinket 1" }, { "trinket2", "Trinket 2" },
+		{ "party", L("Parti simgeleri", "Party icons") }, { "rescue", L("Acil düğmeleri", "Rescue buttons") }, { "trinket", "Trinket 1" }, { "trinket2", "Trinket 2" },
 		{ "cure", L("Zehir ve kanama", "Poison and bleeding") } }
 	local skinOf = "all"
 	local function wears(name)
@@ -1078,7 +1085,7 @@ local function buildLook(page)
 						skinOf = key
 						Window.refresh()
 					end, e[1])
-					if not seen and r and r.SetEnabled then r:SetEnabled(false) end -- (Edit Mode: Frame, None)
+					if not seen and r and r.SetEnabled then r:SetEnabled(false) end -- (its frame, under these: None)
 				end
 			end)
 			function pick.refresh() -- (that trinket got a frame meanwhile)
@@ -1115,20 +1122,70 @@ local function buildLook(page)
 	size(-176, "mine", L("Benimkiler", "Mine"))
 	size(-204, "group", L("Grubunkiler", "The group's"))
 
-	page.beside = check(page, 0, -244, L("Partide herkesin yanında simge", "Party: an icon beside each member"),
+	-- each trinket's frame, in place of a skin: as in Edit Mode, and out of a fight as there
+	page.frame = {}
+	for i, key in ipairs(ns.Trinkets and ns.TRINKET_BARS or {}) do
+		local x = 4 + (i - 1) * 282
+		local t = oneLine(text(page, GameFontHighlight, nil, "LEFT", 124))
+		t:SetPoint("TOPLEFT", page, "TOPLEFT", x, -242)
+		t:SetText(T(L("Trinket " .. i .. " çerçevesi", "Trinket " .. i .. " frame")))
+		local ok, pick = pcall(CreateFrame, "DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+		if ok and pick and pick.SetupMenu then
+			local function now() return db[key .. "Frame"] end
+			pick:SetPoint("TOPLEFT", page, "TOPLEFT", x + 128, -237)
+			pick:SetSize(150, 25)
+			pick:SetupMenu(function(_, root)
+				if root.SetScrollMode then root:SetScrollMode(400) end
+				for _, c in ipairs(ns.Trinkets.choices()) do
+					root:CreateRadio(c.text, function(v) return now() == v end, function(v)
+						if InCombatLockdown() then return end
+						pick.at = v -- (the menu writes it itself)
+						ns.Trinkets.setFrame(key, v)
+					end, c.value)
+				end
+			end)
+			function pick.refresh()
+				pick:SetEnabled(not InCombatLockdown())
+				if pick.at ~= now() then -- (chosen in Edit Mode meanwhile)
+					pick.at = now()
+					if pick.GenerateMenu then pick:GenerateMenu() end
+				end
+			end
+			pick:HookScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:AddLine("Trinket " .. i, 1, 0.82, 0)
+				GameTooltip:AddLine(T(ns.Trinkets.ABOUT), 1, 1, 1, true)
+				GameTooltip:AddLine(T(L("Yok: yukarıdaki görünüm geçerli olur. Savaşta değiştirilemez.", "None: the skin above is seen. Not to be changed in a fight.")), 1, 1, 1, true)
+				GameTooltip:Show()
+			end)
+			pick:HookScript("OnLeave", function() GameTooltip:Hide() end)
+			controls[#controls + 1] = pick
+			page.frame[key] = pick
+		end
+	end
+
+	page.beside = check(page, 0, -266, L("Partide herkesin yanında simge", "Party: an icon beside each member"),
 		function() return not db.partyOnBar end, function(on) db.partyOnBar = not on end,
-		L("Her üyenin parti çerçevesinin yanında, onda eksik olan buff'ın simgesi. Kapalıysa raid'deki gibi: grup düğmelerinde her buff için tek düğme.",
-			"Beside each member's party frame, the icons of your buffs they miss. Off: as in a raid, one of the group's buttons for each buff."))
-	settingCheck(page, 280, -244, "locked", L("Yerlerini kilitle", "Lock their place"),
+		L("Her üyenin parti çerçevesinin yanında, onda eksik olan buff'ın simgesi. Yeri ve boyutu Düzen Modu'ndaki kendi kutusunda. Kapalıysa raid'deki gibi: grup düğmelerinde her buff için tek düğme.",
+			"Beside each member's party frame, the icons of your buffs they miss. Their place and size: their own box in Edit Mode. Off: as in a raid, one of the group's buttons for each buff."))
+	settingCheck(page, 280, -266, "locked", L("Yerlerini kilitle", "Lock their place"),
 		L("Alt + sürükle ile taşınmaz. Oyunun Düzen Modu'nda yine taşınır.", "Alt + drag does not move them. The game's Edit Mode still does."))
-	button(page, 0, -276, 270, L("Yerlerini sıfırla", "Reset their place"), function()
+	page.named = {}
+	for i, e in ipairs({ { "mine", L("Büyük düğmenin adı: benimkiler", "The big button's name: mine") },
+		{ "group", L("Büyük düğmenin adı: grubunkiler", "The big button's name: the group's") } }) do
+		page.named[e[1]] = check(page, (i - 1) * 280, -290, e[2],function() return Buttons.named(e[1]) end, function(on) Buttons.setNamed(e[1], on) end,
+			L("\"Sıradaki\" dizilişinde. Kapalıysa yalnız simgesi durur; adını üstüne gelince okursun.",
+				"In the \"Next first\" layout. Off: only its icon; point at it to read the name."),
+			function() return Buttons.layoutOf(e[1]) == "next" end)
+	end
+	button(page, 0, -320, 270, L("Yerlerini sıfırla", "Reset their place"), function()
 		if InCombatLockdown() then return end
 		Buttons.resetPlaces()
 		Buttons.queue()
 	end)
-	hint(page, 284, -278, PAGE_W - 290, L("Taşımak: Alt + sürükle ya da oyunun Düzen Modu. Hizalama ve diğer barların boyutu da orada.",
+	hint(page, 284, -322, PAGE_W - 290, L("Taşımak: Alt + sürükle ya da oyunun Düzen Modu. Hizalama ve diğer barların boyutu da orada.",
 		"To move them: Alt + drag, or the game's Edit Mode. Alignment and the other bars' size are there too."))
-	local fight = hint(page, 4, -316, PAGE_W - 8, L("Savaştasın: diziliş savaş bitince değişir.", "You are in a fight: the layout changes when it ends."))
+	local fight = hint(page, 4, -354, PAGE_W - 8, L("Savaştasın: diziliş savaş bitince değişir.", "You are in a fight: the layout changes when it ends."))
 	function page.refresh() fight:SetShown(InCombatLockdown() and true or false) end
 end
 
@@ -1304,7 +1361,6 @@ local function buildMarks(page, over)
 	p:SetFrameLevel((page:GetFrameLevel() or 1) + 40)
 	p:SetBackdrop(TOOLTIP)
 	p:SetBackdropColor(0.05, 0.05, 0.05, 1)
-	p:SetBackdropBorderColor(0.6, 0.6, 0.6)
 	local back = p:CreateTexture(nil, "BACKGROUND") -- (nothing of the tab shows through)
 	back:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -4)
 	back:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 4)
@@ -1337,7 +1393,7 @@ local function buildMarks(page, over)
 		end, function() return list[i] and list[i].name or "" end,
 			L("Düğmesi canın bunun altına inince çıkar. \"ortak\": sekmedeki sınır geçerlidir.", "Its button shows when your health is under this. \"for all\": it goes by the mark on the tab."),
 			function()
-				return get() > 35 and db.rescueLow and L("%35'ten yüksek: bu düğme canın ne olursa olsun tıklamayı alır.", "Over 35%: this button takes a click at any health.") or nil
+				return get() > 35 and db.rescueLow and not db.rescueFaint and L("%35'ten yüksek: bu düğme canın ne olursa olsun tıklamayı alır.", "Over 35%: this button takes a click at any health.") or nil
 			end, L("Sol tık: artır, sağ tık: azalt", "Left click: up, right click: down"))
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		b:SetScript("OnClick", function(_, mouse)
@@ -1363,6 +1419,7 @@ local function buildMarks(page, over)
 	p.note = hint(p, 12, 0, 324, L("Tuş canını okuyamaz: basınca önce sınırı yüksek olanı kullanır, sınırı düşük olanı sonraki basışlarda.",
 		"The key cannot read your health: it uses what has the higher mark first, the rest with the next presses."))
 	function p.look() -- (before the rows' own refresh)
+		p:SetBackdropBorderColor(themed(0.6, 0.6, 0.6))
 		list = p:IsShown() and Rescue.marks() or {}
 		local n = math.min(#list, ROWS)
 		p.note:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -34 - n * STEP)
@@ -1391,10 +1448,10 @@ local function buildRescue(page)
 
 	heading(page, 4, -2, L("Canın azalınca (savaşta)", "Your health low (in a fight)"))
 	page.rescue = settingCheck(page, 0, -18, "rescue", L("Acil can düğmeleri", "Rescue buttons for health"),
-		L("Çantandaki en iyi Healthstone ve healing potion, yanında sınıfının kendi heal'i. Her birinin yeri ayrıdır, biri ötekini kesmez.",
-			"The best Healthstone and healing potion in your bags, and your class's own heal beside them. Each has its own place; none cuts off another.")
-			.. (Rescue.isMage() and L(" Hazır potion ya da Healthstone kalmayınca Ice Block çıkar (talent'ın varsa).",
-				" With no potion or Healthstone ready, Ice Block shows (if you have the talent).") or ""))
+		L("Sırayla çıkarlar: önce çantandaki en iyi healing potion, sonra Healthstone, onlar kullanılınca kalkan gibi özelliklerin. Kullanılan ya da beklemede olan gider. Sınıfının kendi heal'i yanlarında durur.",
+			"They come one after the other: the best healing potion in your bags, then the Healthstone, and once those are used your abilities, a shield for one. What is used or on cooldown goes. Your class's own heal stands beside them.")
+			.. (Rescue.isMage() and L(" En son Ice Block çıkar (talent'ın varsa).", " Ice Block comes last (if you have the talent).") or "")
+			.. (Core.playerClass() == "PALADIN" and L(" En son, atılacak kalkanın kalmayınca Lay on Hands çıkar.", " Lay on Hands comes last, once you have no shield left to cast.") or ""))
 	page.rescueAt = mark(-19, "rescueAt", function() return db.rescue end, L("Can bunun altına inince çıkar", "Shows when your health is under this"), change)
 	-- each button's own mark
 	page.marks = button(page, 420, -43, 140, "", function()
@@ -1413,15 +1470,15 @@ local function buildRescue(page)
 		L("Örnek: potion %35'in altında, Divine Shield %15'in altında çıksın.", "For example: the potion under 35%, Divine Shield under 15%."))
 	table.insert(controls, 1, page.marks) -- (before the lines it fills)
 	page.rescueKey = keyButton(page, 420, -19, 140, ns.RESCUE_COMMAND, L("Acil can tuşu", "The key for your health"),
-		L("Her basış: sıradaki hazır eşya (Healthstone, sonra potion, aşağıda seçersen trinket'lerin) ve sınıfının heal'i. Yalnız savaşta çalışır.",
-			"Each press: the next item that is ready (Healthstone, then potion, then your trinkets if you choose so below) and your class's heal. It works in a fight only.")
-			.. (Rescue.isMage() and L(" Mage'de eşyalardan sonraki basış Ice Block atar.", " A mage's press after the items casts Ice Block.") or "")
+		L("Her basış sıradakini kullanır: önce potion, sonra Healthstone (her biriyle sınıfının heal'ini de atar), sonra bekleme süreli özelliğin. Aşağıda seçersen trinket'lerin ve kendi özelliklerin de girer. Yalnız savaşta çalışır.",
+			"Each press uses the next one: the potion, then the Healthstone (with each your class's heal too), then your class's ability that has a cooldown. Your trinkets and your own abilities too, if you choose so below. It works in a fight only.")
+			.. (Rescue.isMage() and L(" Mage'de en son Ice Block atılır.", " A mage's Ice Block comes last.") or "")
 			.. (Core.playerClass() == "PALADIN" and L(" Lay on Hands tuşa dahil değil, yalnız düğmesinden atılır.", " Lay on Hands is not on the key, only on its button.") or ""),
 		L(KEY_HELP[1], KEY_HELP[2]))
 
 	settingCheck(page, 0, -42, "rescueLow", L("Acil can tuşu ve düğmeleri yalnız canın azken çalışsın", "The key and buttons for your health work only while it is low"),
-		L("Canın az değilken tuşa basman potion'ını ve büyünü harcamaz, düğmelerin yerine tıklaman da oyun dünyasına gider. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa her zaman çalışırlar; sınırı %35'ten yüksek olan düğme de, öyle birini kullanan tuş da. Alt basılıyken canın ne olursa olsun çalışırlar. Dost hedefin ve focus'un yokken heal düğmeleri de böyledir; sana heal o zaman en erken %35'te görünür.",
-			"While your health is not low a press spends no potion and no spell, and a click where the buttons are goes to the game world. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings they always work; so does a button with a mark above 35%, and the key when it uses such a one. With Alt held they work at any health. With no friendly target or focus the heal buttons do the same: a heal for you then shows under 35% at the soonest."))
+		L("Canın az değilken tuşa basman potion'ını ve büyünü harcamaz, düğmelerin yerine tıklaman da oyun dünyasına gider. Oyun canını savaşta eklentilere söylemez; bu yüzden oyunun kendi düşük can uyarısına bakar (ekranın kenarları kızarır, canın %35'in altında). O uyarı oyunun ayarlarından kapalıysa her zaman çalışırlar; sınırı %35'ten yüksek olan düğme de, öyle birini kullanan tuş da. Alt basılıyken canın ne olursa olsun çalışırlar. Dost hedefin ve focus'un yokken heal düğmeleri de böyledir; sana heal o zaman en erken %35'te görünür. Aşağıdaki \"Savaş boyunca dursunlar\" açıkken bu yalnız tuş içindir: görünen düğme her zaman tıklanır.",
+			"While your health is not low a press spends no potion and no spell, and a click where the buttons are goes to the game world. The game does not tell addons your health in a fight, so they go by the game's own low health warning (the red edges of the screen, under 35%). With that warning turned off in the game's settings they always work; so does a button with a mark above 35%, and the key when it uses such a one. With Alt held they work at any health. With no friendly target or focus the heal buttons do the same: a heal for you then shows under 35% at the soonest. With \"There all through the fight\" below on, this is for the key alone: a button you see always takes your click."))
 		.label:SetWidth(390)
 
 	page.trinkets = {}
@@ -1437,8 +1494,8 @@ local function buildRescue(page)
 			local name, _, usable = ns.Trinkets.worn(i)
 			return "Trinket " .. i .. ": " .. (name and name .. (usable and "" or L(" (kullanılmaz, düğmesi yok)", " (no use, so no button)")) or L("takılı değil", "none worn"))
 		end, i == 1 and L("Karakter penceresindeki üstteki trinket'in.", "The upper trinket of your character window.") or L("Karakter penceresindeki alttaki trinket'in.", "The lower trinket of your character window."),
-			L("Kullanılabiliyorsa kendi düğmesi olur: tıklayınca kullanılır, etkisi sürdükçe çevresi parlar. Sağ tık: göster ya da gizle. Alt basılıyken sürükle, ya da oyunun Düzen Modu'nda yerini, boyutunu ve çerçevesini seç. İkisinin ayarları ayrıdır.",
-				"If it can be used it has a button of its own: a click uses it, and it glows for as long as what it does lasts. Right click: show or hide it. Drag it with Alt held, or choose its place, its size and its frame in the game's Edit Mode. Each of the two has its own."), change)
+			L("Kullanılabiliyorsa kendi düğmesi olur: tıklayınca kullanılır, etkisi sürdükçe çevresi parlar. Sağ tık: göster ya da gizle. Alt basılıyken sürükle, ya da oyunun Düzen Modu'nda yerini ve boyutunu seç. Çerçevesi orada ya da Görünüm sekmesinde seçilir. İkisinin ayarları ayrıdır.",
+				"If it can be used it has a button of its own: a click uses it, and it glows for as long as what it does lasts. Right click: show or hide it. Drag it with Alt held, or choose its place and size in the game's Edit Mode. Its frame is chosen there or on the Look tab. Each of the two has its own."), change)
 		local set = b.refresh
 		function b.refresh()
 			set()
@@ -1539,8 +1596,8 @@ local function buildRescue(page)
 	end
 	controls[#controls + 1] = strip
 	page.saverKey = settingCheck(page, 414, -97, "saverKey", L("Can tuşunda da", "On the health key too"),
-		L("Acil can tuşu seçtiğin özellikleri de atar: her basış sıradakini, sınıfının heal'inden önce. Savaş başlarken bekleme süresi dolmamış olanı o savaşta atlar.",
-			"The key for your health casts the abilities you chose too: the next one with each press, before your class's heal. One still on cooldown as a fight starts is left out in that fight."),
+		L("Acil can tuşu seçtiğin özellikleri de atar: potion ve Healthstone'dan sonra her basış sıradakini. Savaş başlarken bekleme süresi dolmamış olanı o savaşta atlar.",
+			"The key for your health casts the abilities you chose too: after the potion and the Healthstone, the next one with each press. One still on cooldown as a fight starts is left out in that fight."),
 		function() return db.rescue end)
 
 	local y = -134
@@ -1612,9 +1669,9 @@ local function buildRescue(page)
 		end
 		y = y - 62 - most * 25 - 4
 	end
-	page.faint = settingCheck(page, 0, y, "rescueFaint", L("Gerek yokken de soluk dursunlar", "Faint while there is no need, not unseen"),
-		L("Kapalıyken düğmeler gerekene kadar hiç görünmez. Oyun savaşta düğme ekletmediği için savaşta yerlerinde yine dururlar. Üstteki \"yalnız canın azken\" kutusu açıkken can düğmelerinin yerine tıklaman canın az değilse oyun dünyasına gider, heal düğmelerininki de dost hedefin ya da focus'un yoksa. Dost hedefin varken heal düğmelerinin, her zaman da mana düğmelerinin yeri tıklamayı alır (Evocation iki tıklama ister): sık tıkladığın bir yerdeyseler Düzen Modu'nda başka yere koy.",
-			"Off: the buttons are not seen until they are needed. The game lets no button come in a fight, so in one they are in their place all the same. With the box \"only while it is low\" above on, a click where the health buttons are goes to the game world while your health is not low, and one where the heals are while you have no friendly target or focus either. With one the heals' place takes the click, the mana buttons' always does (Evocation wants two): if you click there often, put them elsewhere in Edit Mode."))
+	page.faint = settingCheck(page, 0, y, "rescueFaint", L("Savaş boyunca dursunlar", "There all through the fight"),
+		L("Açıkken sıradaki düğme savaş boyunca görünür, canın ne olursa olsun tıklanır ve canın sınırın altına inince çevresi parlar. Sırası gelmeyenlerin yeri boştur, oraya sol tıklama bir şey yapmaz. Kapalıyken düğmeler gerekene kadar hiç görünmez. Oyun savaşta düğme ekletmediği için savaşta yerlerinde yine dururlar. O zaman üstteki \"yalnız canın azken\" kutusu açıksa can düğmelerinin yerine tıklaman canın az değilken oyun dünyasına gider, heal düğmelerininki de dost hedefin ya da focus'un yokken. Dost hedefin varken heal düğmelerinin, her zaman da mana düğmelerinin yeri tıklamayı alır (Evocation iki tıklama ister). Yerleri sık tıkladığın bir yerdeyse Düzen Modu'nda başka yere koy.",
+			"On: the one whose turn it is shows all through the fight, takes your click at any health, and glows once your health is under its mark. The places of those that wait are empty, and a left click there does nothing. Off: the buttons are not seen until they are needed. The game lets no button come in a fight, so in one they are in their place all the same. Then, with the box \"only while it is low\" above on, a click where the health buttons are goes to the game world while your health is not low, and one where the heals are while you have no friendly target or focus either. With one the heals' place takes the click, the mana buttons' always does (Evocation wants two). If you often click where they are, put them elsewhere in Edit Mode."))
 	page.cure = settingCheck(page, 320, y, "cure", L("Zehir ve kanama düğmesi", "Poison and bleeding button"),
 		L("Üzerinde zehir, kanama, hastalık ya da lanet varken onu kaldıran şeyin düğmesi çıkar ve parlar: sınıfının büyüsü (Purify, Cure Poison, Remove Curse gibi), yoksa First Aid'in Anti-Venom'u, turnikesi, lapası, ırkının özelliği ya da bir potion. Tıkla: kullanılır. Sana olmayan ya da işe yaramayan eşya atlanır. Turnike ve lapa savaşta kullanılamadığı için onların düğmesi savaştan sonra çıkar. Savaşta düğme görünmezken de yerinde durur: oraya tıklama onu kullanabilir. Yeri ve boyutu: Alt basılıyken sürükle ya da oyunun Düzen Modu.",
 			"While you have a poison, a bleeding, a disease or a curse on you, the button of what takes it off shows and glows: a spell of your class (Purify, Cure Poison, Remove Curse and so on), else First Aid's Anti-Venom, tourniquet or poultice, your race's ability or a potion. A click uses it. An item you cannot use, or that does not help, is passed over. The tourniquets and poultices cannot be used in a fight: their button comes after it. In a fight the button is in its place while unseen too: a click there may use it. Its place and size: drag it with Alt held, or the game's Edit Mode."))
@@ -1755,6 +1812,13 @@ local function build()
 		Window.refresh()
 	end)
 	tinsert(UISpecialFrames, "BuffUpForeverWindow")
+	-- PWui Forever themes it at once, so that it does not come up bright the first time: by itself it would take the border
+	-- and the background, not the inset's edge and the tabs in it. Our own lines are painted again as the theme changes.
+	if PWui and PWui.Window then
+		PWui.Window(win)
+		PWui.Window(content)
+	end
+	if PWui and PWui.OnChange then PWui.OnChange(Window.refresh) end
 end
 
 -- The window's controls as the settings are now

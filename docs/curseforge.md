@@ -95,22 +95,25 @@ shows, and with that box ticked the key has you drink it.
 
 ## Health low in a fight? Your potion is there
 
-![Health low? Your Healthstone, potion and heal show, and go again once it is up](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/13_rescue.gif)
+![Health low? Your potion shows, then your Healthstone, with your heal beside them, and they go again once it is up](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/13_rescue.gif)
 
 Nothing to see until you need it. Then it is right over your missing buffs, or wherever you put it.
 
-- **Your health under 20%:** the best Healthstone and healing potion in your bags, and your class's own heal beside them:
+- **Your health under 20%:** the best healing potion in your bags. Once it is used the best Healthstone comes, then your class's
+  own abilities, and Lay on Hands or Ice Block last. One after the other, so you always see what is next. A heal of your class
+  is beside them all the time:
   - Priest: Desperate Prayer and Flash Heal
   - Paladin: Lay on Hands and Flash of Light
   - Druid: Regrowth, or Frenzied Regeneration as a bear
   - Shaman: Lesser Healing Wave
   - Warlock: Death Coil
   - Warrior: Last Stand
-  - Mage: Ice Block, once no potion or Healthstone is ready
+  - Mage: Ice Block
 - **Each button at its own moment:** the potion under 35% of your health, Divine Shield only under 15%. You choose the mark for
   each, or one for all.
 - **Add your own life savers,** up to four, whatever your class: Divine Shield, Evasion, Vanish, Shield Wall, Feign Death, Power
-  Word: Shield, Barkskin, Frost Nova, your race's own, or any spell you drag in from your spellbook.
+  Word: Shield, Barkskin, Frost Nova, your race's own, or any spell you drag in from your spellbook. They come after the potion
+  and the Healthstone.
 - **Your trinkets, always at hand:** each one you wear that can be used has a button of its own: always shown, in a fight only, or hidden.
   One click uses it, and it glows for as long as its effect lasts. Each stands in one of the frames of the game's extra
   button: a random one, or the one you choose. Put each where you like in the game's Edit Mode.
@@ -124,13 +127,15 @@ Nothing to see until you need it. Then it is right over your missing buffs, or w
   key of its own. Low on mana? The button of a lower rank you can still pay for shows next to it. With the key, Shift casts
   a middle rank and Ctrl the lowest.
 - **Mages, with your mana under 10%:** the best mana gem, then Evocation. Nothing of the addon breaks Evocation off.
+- **Rather see them all the time?** Tick **There all through the fight**: the next one stays on the screen, takes your click at
+  any health, and glows once you need it.
 - **Your choice:** turn each of the three on or off and choose at how much health or mana it shows, on the **Rescue** tab.
 
 ![Trinkets at hand: a button for each, in the frames of the game's extra button](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/17_trinkets.jpg)
 
 ![Healers: the chosen heals, a lower rank with little mana, and one key for three ranks](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/14_heals.jpg)
 
-![You say when: the Rescue tab, and a mage's rescue buttons faint and bright](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/15_rescue_tab.jpg)
+![You say when: the Rescue tab, and the order the buttons come in: potion, Healthstone, your ability](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/15_rescue_tab.jpg)
 
 ## Your party
 
@@ -188,8 +193,9 @@ misses it, or the next buff big and the rest small. Yours and your group's each 
 ![Two skins: Game and Cooldown](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/08_skins.jpg)
 
 **Two skins:** the bronze frame of the game's bag buttons, or the look of the game's Cooldown Manager. Any size from 50%
-to 150%. Move the buttons with Alt + drag or in the game's Edit Mode. Your buffs, your group's, the rescue buttons, each
-trinket and the cures each have their own size, place and skin.
+to 150%. Move the buttons with Alt + drag or in the game's Edit Mode. Your buffs, your group's, the icons beside the party
+frames, the rescue buttons, each trinket and the cures each have their own size, place and skin. With PWui Forever on, all of
+them take its theme by themselves.
 
 ![Make it yours: Esc, Edit Mode, drag the box to the middle, Save](https://raw.githubusercontent.com/aktalaybilisim/BuffUpForever/main/media/gallery/18_edit_mode.gif)
 
@@ -231,7 +237,8 @@ No. The game lets an addon cast only from your own click or key press. One press
 The game lets no button appear or move in a fight. They stay as they were, and the ones you cast fade. The key casts each
 buff of yours that was missing as the fight began, once. If you are a mage with Ice Barrier, its presses go in turn there:
 one tries Ice Barrier, the next one casts one of the others. The rescue buttons are in their place from the start of the fight, unseen until
-your health or mana is low. A click there passes the ones for your health while that is fine. The mana gem and Evocation
+your health or mana is low. A click there passes the ones for your health while that is fine (unless you have them there all
+through the fight). The mana gem and Evocation
 have no such sign from the game and take the click, so Evocation wants two. A healer's heals take it too while a friend is
 your target or focus: keep those where you do not click. Edit Mode moves them all.
 
@@ -348,18 +355,21 @@ işaretliyse tuş size onu içirir.
 
 Gerekene kadar hiçbir şey görünmez. Gerekince eksik buff'larınızın hemen üstünde ya da sizin koyduğunuz yerde çıkar.
 
-- **Canınız %20'nin altındayken:** çantanızdaki en iyi Healthstone ve can potion'ı, yanında sınıfınızın kendi büyüsü:
+- **Canınız %20'nin altındayken:** çantanızdaki en iyi can potion'ı. Kullanınca en iyi Healthstone, sonra sınıfınızın
+  özellikleri, en sonda da Lay on Hands ya da Ice Block gelir. Teker teker çıkarlar, sırada ne olduğunu hep görürsünüz.
+  Sınıfınızın heal'i hep yanlarındadır:
   - Priest: Desperate Prayer ve Flash Heal
   - Paladin: Lay on Hands ve Flash of Light
   - Druid: Regrowth, ayıyken Frenzied Regeneration
   - Shaman: Lesser Healing Wave
   - Warlock: Death Coil
   - Warrior: Last Stand
-  - Mage: hazır potion ya da Healthstone kalmayınca Ice Block
+  - Mage: Ice Block
 - **Her düğme kendi zamanında:** potion canınız %35'in altına inince, Divine Shield ancak %15'in altında. Sınırı her biri için
   ayrı ya da hepsi için bir tane seçin.
 - **Kendi can kurtaranlarınızı ekleyin,** sınıfınız ne olursa olsun, en çok dört tane: Divine Shield, Evasion, Vanish, Shield Wall,
   Feign Death, Power Word: Shield, Barkskin, Frost Nova, ırkınızın özelliği ya da büyü kitabınızdan sürüklediğiniz bir büyü.
+  Potion'dan ve Healthstone'dan sonra çıkarlar.
 - **Trinket'leriniz hep elinizin altında:** takılı olup kullanılabilen her birinin kendi düğmesi olur: her zaman ya da yalnız savaşta görünür, isterseniz gizlenir.
   Tek tıklamayla kullanılır, etkisi sürdükçe çevresi parlar. Her biri oyunun ekstra düğme çerçevelerinden birinin
   içindedir: rastgele ya da sizin seçtiğiniz. Her birini oyunun Düzen Modu'nda istediğiniz yere koyun.
@@ -373,6 +383,8 @@ Gerekene kadar hiçbir şey görünmez. Gerekince eksik buff'larınızın hemen 
   dört heal, her biri kendi tuşuyla. Mananız mı az? Yanında mananızın yettiği düşük rank'ın düğmesi çıkar. Tuşla birlikte
   Shift orta rank'ı, Ctrl en düşüğünü atar.
 - **Mage'ler, mananız %10'un altındayken:** en iyi mana taşı, sonra Evocation. Eklentinin hiçbir tuşu Evocation'ı kesmez.
+- **Hep görünsün mü istiyorsunuz?** **Savaş boyunca dursunlar** kutusunu işaretleyin: sıradaki düğme ekranda kalır, canınız ne
+  olursa olsun tıklanır, gerekince de parlar.
 - **Seçim sizin:** üçünü de ayrı ayrı açıp kapatabilir, hangi can ya da manada çıkacaklarını **Acil** sekmesinde
   seçebilirsiniz.
 
@@ -416,7 +428,8 @@ Mana Shield de yanlarında, aynı boyda, kendi süreleriyle çıkar.
   büyük, kalanlar küçük. Sizinkiler ve grubunkiler için ayrı seçilir.
 - **İki skin:** oyunun çanta düğmelerinin bronz çerçevesi ya da Cooldown Manager'ının görünümü.
 - **Boyut ve yer:** %50 ile %150 arası. Alt + sürükle ile ya da oyunun Düzen Modu'nda taşınır. Sizin buff'larınız,
-  grubunkiler, acil düğmeler, her trinket ve zehir düğmelerinin boyutu, yeri ve skini ayrı ayrıdır.
+  grubunkiler, parti çerçevesinin yanındaki simgeler, acil düğmeler, her trinket ve zehir düğmelerinin boyutu, yeri ve skini
+  ayrı ayrıdır. PWui Forever açıksa hepsi kendiliğinden onun temasına uyar.
 - **Mıknatıslı Düzen Modu:** düğmeler ızgaraya, ekranın ortasına ve yanlarındaki barlara oturur. Sol, orta, sağ ve ne zaman
   görünecekleri de orada seçilir: her zaman, savaşta, savaş dışında, grupta, zindan ve raid'de.
 - **Yalnız istedikleriniz:** her buff açılıp kapatılabilir; kendinizinki, partininki ve raid'inki de öyle. Bir düğmeye
@@ -445,7 +458,8 @@ Hayır. Oyun, eklentinin büyü atmasına yalnızca sizin tıklamanız ya da tu�
 Oyun, savaşta düğmelerin çıkmasına ya da yer değiştirmesine izin vermez. Oldukları gibi kalırlar, attıklarınız solar.
 Tek tuş, savaş başında sizde eksik olan buff'ların her birini bir kez atar. Mage iseniz ve Ice Barrier'ınız varsa basışlar
 sırayla gider: biri Ice Barrier'ı dener, sonraki ötekilerden birini atar. Acil düğmeleri savaşın başından beri yerindedir; canınız ya da mananız
-azalana kadar görünmezler. Canınız iyiyken oraya tıklamanız can düğmelerini geçer, oyun dünyasına gider. Mana taşı ile
+azalana kadar görünmezler. Canınız iyiyken oraya tıklamanız can düğmelerini geçer, oyun dünyasına gider (savaş boyunca
+durmalarını seçtiyseniz görünen düğme tıklamayı alır). Mana taşı ile
 Evocation için oyunda böyle bir belirti yok, tıklamayı onlar alır; bu yüzden Evocation iki tıklama ister. Dost bir hedefiniz
 ya da focus'unuz varken heal düğmeleri de tıklamayı alır; onlar tıklamadığınız bir yerde dursun. Hepsinin yerini Düzen
 Modu'nda değiştirebilirsiniz.

@@ -319,6 +319,7 @@ function M:SetTextColor(r, g, b) self._color = { r, g, b } end
 function M:GetStringWidth() return #(rawget(self, "_text") or "") * 5 end
 function M:SetTexture(t) self._tex = t end
 function M:EnableMouse(v) guard(self, "EnableMouse") self._mouse, self._motion = v and true or false, v and true or false end
+function M:IsMouseClickEnabled() return rawget(self, "_mouse") ~= false end
 function M:SetMouseMotionEnabled(v) guard(self, "SetMouseMotionEnabled") self._motion = v and true or false end
 function M:SetPropagateMouseClicks(v) guard(self, "SetPropagateMouseClicks") self._clicksPass = v and true or false end
 function M:SetPropagateMouseMotion(v) guard(self, "SetPropagateMouseMotion") self._passes = v and true or false end
@@ -336,6 +337,8 @@ function M:RemoveMaskTexture(m)
 end
 function M:GetAtlas() return rawget(self, "_atlas") end
 function M:SetDesaturated(v) self._grey = v end
+function M:SetBackdropBorderColor(r, g, b) self._edge = { r, g, b } end
+function M:SetBlendMode(m) self._blend = m end
 function M:GetNormalTexture() return rawget(self, "_normal") end
 function M:SetScale(v) guard(self, "SetScale") self._scale = v end
 function M:GetScale() return rawget(self, "_scale") or 1 end
@@ -865,12 +868,15 @@ function click(b, button, modifier)
 end
 
 -- A click of the mouse on a button's place (`click` is a key's, or a macro's). False: the button does not take it, it goes to the
--- world. The pointer stays there until G.pointer is nil.
+-- world, or to a frame over the button. The pointer stays there until G.pointer is nil.
 local function mouse(b, button, modifier)
 	local alt = G.alt
 	G.pointer, G.alt = b, alt or modifier == "alt"
 	fire("MODIFIER_STATE_CHANGED")
 	local takes = b:IsVisible() and rawget(b, "_mouse") ~= false
+	for f in pairs(rawget(b, "_hung") or {}) do -- (a frame that lies over it and takes the mouse)
+		if rawget(f, "_mouse") == true and f:IsVisible() then takes = false end
+	end
 	if takes then click(b, button, modifier) end
 	hover(0) -- (the same frame: the pointer is still there)
 	G.alt = alt
@@ -896,7 +902,7 @@ end
 local function newGame(o)
 	local forever = (o.client or "forever") == "forever"
 	for k in pairs(_G) do if type(k) == "string" and (k:find("^BuffUpForever") or k:find("^CompactPartyFrame") or k:find("^CompactRaid")
-		or k:find("^BINDING_") or k:find("^SLASH_") or k:find("^C_%u")) then _G[k] = nil end end
+		or k:find("^PWuiForeverParty") or k:find("^BINDING_") or k:find("^SLASH_") or k:find("^C_%u")) then _G[k] = nil end end
 	G = { client = forever and "forever" or "classic", clock = 100000, frames = {}, timers = {}, units = {}, known = {}, bags = {}, casts = {},
 		said = {}, chat = {}, blocked = {}, errors = {}, enchants = { {}, {} }, equipped = { [16] = 100 }, bindings = {}, unknownEvents = {}, power = 0,
 		auraFrames = {}, itemCD = {}, red = {}, drivers = {}, hovers = {}, debuffs = {} }
@@ -960,6 +966,11 @@ local function newGame(o)
 				end })
 				return out
 			end
+			function f:GenerateMenu() -- (the menu writes what is chosen on the button)
+				self.shown = nil
+				for _, e in ipairs(self:entries()) do if e.on then self.shown = e.text end end
+			end
+			function f:SetEnabled(yes) self.off = not yes end
 		end
 		if template and template:find("Secure") then f._secure = true end
 		if template and template:find("SecureHandlerStateTemplate") then f._states = true end
