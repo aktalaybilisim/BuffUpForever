@@ -13,7 +13,7 @@ atılsın; ya da tek bir tuş hepsini sırayla atsın. Eksik yoksa ekranda hiçb
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Sürüm 0.2.5. Her şey oyunun içinde çalışır.
+Sürüm 0.2.6. Her şey oyunun içinde çalışır.
 
 ## Özellikler
 
@@ -100,7 +100,8 @@ Sürüm 0.2.5. Her şey oyunun içinde çalışır.
   isimler ipucunda yazar. İstersen partin de böyle gösterilir.
 - **Grup buff'ları**: üç ya da daha fazla kişide eksikse ve reagent'ı çantandaysa yerine Arcane Brilliance, Prayer of
   Fortitude, Gift of the Wild ya da Greater Blessing atılır.
-- **Paladin**: her sınıfa bir blessing; kendiliğinden ya da senin seçtiğin. Başka bir paladinin verdiğine karışmaz.
+- **Paladin**: her sınıfa bir blessing; kendiliğinden ya da senin seçtiğin. Başka bir paladinin verdiğine karışmaz;
+  onu sen seçmiş olsan da eksik olan sıradakini önerir.
 - **Birden fazla paladin**: addonu kullananlar kendiliğinden anlaşır, her biri başka bir blessing verir. Lider ya da ayar
   gerekmez; elle seçtiğin sende kalır. PallyPower kullanan paladinlerle de çalışır: onlara atanan onlarda kalır, sen
   eksik olanı verirsin; liderleri sana da sınıf başına atama yapabilir (tek bir oyuncuya özel atamalar okunmaz).

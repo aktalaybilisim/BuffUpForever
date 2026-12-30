@@ -346,8 +346,8 @@ local function buildBuffs(page)
 					local a = (db.bless[class] or "auto") == "auto" and Core.assigned(class)
 					return a and L("PallyPower ile sana atanan: ", "Assigned to you with PallyPower: ") .. ns.BLESSINGS[a].short or nil
 				end,
-				L("Otomatik: biliyorsan Kings; yoksa warrior ve rogue'a Might, diğerlerine Wisdom. Başka bir paladin aynısını attıysa sıradaki.",
-					"Auto: Kings when you know it; else Might for warriors and rogues, Wisdom for the others. When another paladin gave the same one: the next."),
+				L("Otomatik: biliyorsan Kings; yoksa warrior ve rogue'a Might, diğerlerine Wisdom. Otomatikte de, kendin seçince de: başka bir paladin aynısını attıysa eksik olan sıradaki gelir.",
+					"Auto: Kings when you know it; else Might for warriors and rogues, Wisdom for the others. On auto and when you choose: if another paladin gave the same one, the next one that is missing comes."),
 				L("Tıkla: değiştir", "Click: change"))
 		end
 		y = y - 18 - 3 * 25 - 6

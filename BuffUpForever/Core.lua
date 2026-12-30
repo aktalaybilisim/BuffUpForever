@@ -882,12 +882,12 @@ local seen = {}    -- [member's key] = { name = { [buff name] = aura }, id = { [
                    -- sure: you died, all was gone then; partial: only your own casts are in it
 local away = {}    -- [member's key] = true: too far for the game to know their buffs (another zone)
 local recent = {}  -- [member's key] = { [buff name] = time }: you cast it on them just now, its aura is on the way
-local blocked = {} -- [member's key .. "|" .. buff] = time: the game refused it (a stronger one is on them)
+local blocked = {} -- [member's key .. "|" .. buff, or which blessing] = time: the game refused it (a stronger one is on them)
 local petDead = 0  -- until then your pet is dead and gone from sight: the game said so when you called it
 
--- Did the game refuse it on this member a while ago?
-local function refused(b, m)
-	local t = blocked[m.key .. "|" .. b.key]
+-- Did the game refuse it on this member a while ago? (kind: that blessing; the others may still land)
+local function refused(b, m, kind)
+	local t = blocked[m.key .. "|" .. (kind or b.key)]
 	return t ~= nil and t > GetTime()
 end
 
@@ -1516,15 +1516,25 @@ local function rankOn(def, m)
 	local top = Core.topIndex(def.ranks)
 	return top and (m.me and top or Parser.rankFor(def.levels, top, levelOf(m)))
 end
+-- Is a camp's buff on them that is at least as strong as rank i of def? The game would refuse the cast.
+local function campOn(def, m, i)
+	local camp = def.camp and ns.CAMP[def.camp]
+	local s = camp and def.points and Core.isForever() and seen[m.key]
+	local on = s and s.id[camp.aura]
+	return on and (on.exp == 0 or on.exp > GetTime())
+		and Parser.campStops(type(on.points) == "number" and on.points > 0 and on.points or camp.points, def.points[i]) or false
+end
 -- Could you give a member that blessing: you know it, it lands on them, and nobody has given it yet?
 local function free(m, kind)
 	local bl = ns.BLESSINGS[kind]
-	return not (kind == "salvation" and m.tank) and Core.knowsSpell(bl.spell) and rankOn(bl, m) and Core.find(m, blessingNames(kind)) == nil
+	if (kind == "salvation" and m.tank) or not Core.knowsSpell(bl.spell) or refused(nil, m, kind) then return false end
+	local i = rankOn(bl, m)
+	return i ~= nil and not campOn(bl, m, i) and Core.find(m, blessingNames(kind)) == nil
 end
 
 -- A paladin's blessing for a member: the one of the plan you share, else the one set for their class, else (auto)
--- the first of what the class wants (ns.BLESS_ORDER) that you know. One another paladin already gave them is left out:
--- auto takes the next one. nil: none.
+-- the first of what the class wants (ns.BLESS_ORDER) that you know. One that is on them from another paladin, or cannot
+-- land, holds no place, also when you chose it: the next one that is missing. nil: none.
 function Core.blessingFor(m)
 	local class = m.class or ""
 	local v = chosen(class) or "auto"
@@ -1539,7 +1549,7 @@ function Core.blessingFor(m)
 		kind = e and e.by and plan[e.by] or nil
 	end
 	if plan and yours ~= v or v == "salvation" and m.tank then v = "auto" end
-	if v ~= "auto" and ns.BLESSINGS[v] and Core.knowsSpell(ns.BLESSINGS[v].spell) then return free(m, v) and v or nil end
+	if v ~= "auto" and free(m, v) then return v end
 	for _, kind in ipairs(ns.BLESS_ORDER[class] or ns.BLESS_ORDER.other) do
 		if not othersGive(plan, kind) and free(m, kind) then return kind end
 	end
@@ -1593,23 +1603,17 @@ local function answers(b, m, e, known, hidden)
 	return b.blessing or not (b.party or b.any) or onlyOne()
 end
 
--- Who misses buff b (def: a blessing or b itself, with ranks, levels, points, camp) among the members
-local function entryFor(b, def, m, e, hidden)
+-- Who misses buff b (def: a blessing, which one: kind, or b itself, with ranks, levels, points, camp) among the members
+local function entryFor(b, def, m, e, hidden, kind)
 	local left = leftOf(e)
 	if e and not soon(left, e.dur) then return nil end
-	if refused(b, m) then return nil end
-	local now = GetTime()
+	if refused(b, m, kind) then return nil end
 	local en = { m = m, sub = m.sub, class = m.class, left = e and left or nil, exp = e and e.exp or nil }
 	if def.ranks and def.levels then
 		local i = rankOn(def, m)
 		if not i then return nil end -- (none of the ranks lands on them)
+		if campOn(def, m, i) then return nil end
 		en.cast, en.rank = Core.rankName(def.ranks, i), def.ranks[i]
-		local camp = def.camp and ns.CAMP[def.camp]
-		local s = camp and def.points and Core.isForever() and seen[m.key]
-		local on = s and s.id[camp.aura]
-		if on and (on.exp == 0 or on.exp > now) and Parser.campStops(type(on.points) == "number" and on.points > 0 and on.points or camp.points, def.points[i]) then
-			return nil -- a camp's buff at least as strong is on them: the game would refuse it
-		end
 	end
 	return en
 end
@@ -1693,7 +1697,7 @@ local function blessingNeeds(b, members, hidden, out)
 			else
 				kind = Core.blessingFor(m)
 			end
-			local en = kind and entryFor(b, ns.BLESSINGS[kind], m, e, hidden)
+			local en = kind and entryFor(b, ns.BLESSINGS[kind], m, e, hidden, kind)
 			if en then
 				if e and was ~= kind then en.was = ns.BLESSINGS[was].short end -- (another one than what is about to end)
 				if not kinds[kind] then
@@ -2082,7 +2086,7 @@ end
 -- Your casts
 
 local sent = {}  -- [cast] = { to = the name of its target ("": none, nil: the game hides it), time }
-local lastTry    -- the last thing one of our buttons was asked to cast: { key, name, member, time }
+local lastTry    -- the last thing one of our buttons was asked to cast: { key, kind = which blessing, name, member, time }
 local usedItem   -- the item one of our buttons was last asked to use: { id, slot, time }
 local tasting    -- an item you track was just used: which new buff comes of it
 
@@ -2098,7 +2102,7 @@ function Core.tried(need, unit)
 		return
 	end
 	local m = Core.memberOf(unit or "player")
-	lastTry = m and { key = need.key, name = need.name, m = m, time = GetTime(), make = need.make } or nil
+	lastTry = m and { key = need.key, kind = need.blessing, name = need.name, m = m, time = GetTime(), make = need.make } or nil
 end
 
 local REFUSED = { "SPELL_FAILED_AURA_BOUNCED", "SPELL_FAILED_LOWLEVEL", "SPELL_FAILED_NO_PET", "ERR_NO_PET", "PETTAME_NOPETAVAILABLE",
@@ -2117,8 +2121,9 @@ local function oneOf(list, msg)
 end
 
 -- The game refused the cast: a stronger one is on them already, they are too low for it, you have no pet to call. That
--- one is not offered again for a while. A dead pet you called: Revive Pet is offered in its place. Someone behind a wall:
--- the key and the raid's buttons go on with the next one. An item you cannot use: passed over from then on.
+-- one is not offered again for a while (a blessing: the next one is). A dead pet you called: Revive Pet is offered in its
+-- place. Someone behind a wall: the key and the raid's buttons go on with the next one. An item you cannot use: passed
+-- over from then on.
 local function onError(_, msg)
 	if secret(msg) or type(msg) ~= "string" then return end
 	if usedItem and GetTime() - usedItem.time < 1.5 then
@@ -2138,8 +2143,8 @@ local function onError(_, msg)
 		lastTry = nil
 		ns.Buttons.queue()
 	elseif oneOf(REFUSED, msg) or (lastTry.key == "pet" and oneOf(PET_DEAD, msg)) then
-		blocked[lastTry.m.key .. "|" .. lastTry.key] = GetTime() + 600
-		Core.log("refused: " .. lastTry.key .. " (" .. msg .. ")")
+		blocked[lastTry.m.key .. "|" .. (lastTry.kind or lastTry.key)] = GetTime() + 600
+		Core.log("refused: " .. (lastTry.kind or lastTry.key) .. " (" .. msg .. ")")
 		lastTry = nil
 		ns.Buttons.queue()
 	elseif oneOf(NO_SIGHT, msg) then
@@ -2655,7 +2660,8 @@ function Core.reportLines()
 	local me = Core.group()[1]
 	local s = Core.auras(me)
 	for i, e in ipairs(s and s.list or {}) do
-		add(i .. ". " .. tostring(e.name) .. " · id " .. tostring(e.id) .. " · " .. (e.exp == 0 and "+" or Parser.fmtTime(e.exp - GetTime())))
+		add(i .. ". " .. tostring(e.name) .. " · id " .. tostring(e.id) .. " · " .. (e.exp == 0 and "+" or Parser.fmtTime(e.exp - GetTime()))
+			.. (e.mine and L(" · senden", " · yours") or ""))
 	end
 	local water, mana = Core.bagWater(), ask(UnitPower, "player", 0)
 	if water then

@@ -155,6 +155,8 @@ spell("Rebirth", { 20484, 20739 }, {})
 -- WoW Forever's camp buffs
 spell("Campfire Tales", { 1229513 }, { dur = HOUR, points = { 25 } })
 spell("Hearty Campfire", { 1230124 }, { dur = HOUR, points = { 56 } })
+spell("Camp Power", { 1230164 }, { dur = HOUR, points = { 90 } }) -- (these two: not their names in the game)
+spell("Camp Kings", { 1230098 }, { dur = HOUR, points = { 8 } })
 
 -- (two trinkets)
 spell("Ephemeral Power", { 23271 }, {})

@@ -13,7 +13,7 @@ one key cast them all in turn. While nothing is missing, nothing is on the scree
 | **WoW Forever** | 1.60.1 (interface 16001) |
 | **WoW Classic Era** | 1.15.9 (interface 11509) |
 
-Version 0.2.5. Everything runs inside the game.
+Version 0.2.6. Everything runs inside the game.
 
 ## Features
 
@@ -107,7 +107,7 @@ Version 0.2.5. Everything runs inside the game.
 - **Group versions**: when three or more miss a buff and its reagent is in your bags, Arcane Brilliance, Prayer of
   Fortitude, Gift of the Wild or a Greater Blessing is cast instead.
 - **Paladins**: a blessing for each class, chosen by itself or by you. A blessing another paladin already gave is left
-  alone.
+  alone, and the next one that is missing is offered, also where you chose that one.
 - **More than one paladin**: those who have the addon agree by themselves, and each gives a class another blessing. Nobody
   has to lead or set anything, and what you choose stays yours. It also works with paladins who use PallyPower: theirs
   stays as assigned, you give what is missing, and their leader can assign you a blessing for a class (not for a single

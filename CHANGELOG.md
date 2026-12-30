@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.6
+
+- **A blessing another paladin gave holds no place, also when you chose it.** With Might chosen for a class and another
+  paladin's Might on you or on a member, nothing more was offered. Now the next one that is missing is: Kings, and with
+  Kings there too, Wisdom. So it does with a camp's buff that gives as much as yours.
+- **A blessing the game refuses is out alone.** Where the game hides the buffs (a battleground) the addon cannot see another
+  paladin's stronger Might and offers yours. Once the game refused it, no blessing at all was offered for ten minutes; now
+  the next one comes.
+- `/bu report` says which of the buffs on you are yours.
+
 ## 0.2.5
 
 - **The rescue buttons come one after the other.** They all stood there at once, up to nine for a paladin. Now the healing potion

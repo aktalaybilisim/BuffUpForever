@@ -787,6 +787,67 @@ do
 	wait(1.5)
 	is(mine(), "Blessing of Might>player", "your own aura is on under theirs: the game says which stance you are in")
 	clean("two paladins")
+
+	-- the one you chose is on them from another paladin: the next one that is missing
+	ns, G = newGame({ class = "PALADIN", known = plus(PALADIN, 20217), party = { { name = "Ali", class = "PALADIN" }, { name = "Can", class = "PALADIN" }, { name = "Veli", class = "WARRIOR" } } })
+	give("player", 465)
+	changed("player")
+	ns.db.bless.PALADIN, ns.db.bless.WARRIOR = "might", "might"
+	wait(1.5)
+	is(mine() .. " / " .. party(3), "Blessing of Might>player / Blessing of Might>party3", "Might chosen, nothing on you")
+	give("player", 19836, { by = "party1" })
+	give("party3", 19836, { by = "party1" })
+	changed("player")
+	changed("party3")
+	is(mine() .. " / " .. party(3), "Blessing of Kings>player / Blessing of Kings>party3", "Ali's Might is on you: Kings, the next one; the warrior too")
+	give("player", 20217, { by = "party2" })
+	changed("player")
+	is(mine(), "Blessing of Wisdom>player", "and Can's Kings: Wisdom, the third")
+	give("player", 19742, { by = "party2" })
+	give("player", 20217, { by = "party1" })
+	give("player", 19836, { by = "party3" })
+	changed("player")
+	is(mine(), "", "all three are there: nothing")
+	G.units.player.auras = {}
+	give("player", 465)
+	give("player", 20217)
+	changed("player")
+	is(mine(), "", "yours is on you: it stays, though the one you chose is missing now")
+	give("player", 20217, { left = 100 })
+	changed("player")
+	is(mine(), "Blessing of Might>player", "about to end: the one you chose comes after it")
+	-- a camp's buff that gives as much holds no place either
+	G.units.player.auras = {}
+	give("player", 465)
+	give("player", 1230164, { by = "party1", points = 200 })
+	changed("player")
+	is(mine(), "Blessing of Kings>player", "a camp gives more than your Might: Kings")
+	give("player", 1230098, { by = "party1", points = 10 })
+	changed("player")
+	is(mine(), "Blessing of Wisdom>player", "and as much as Kings: Wisdom")
+	clean("the next blessing")
+
+	-- the game hides the buffs (a battleground), and refuses the one a stronger one is on for: only that one is out
+	ns, G = newGame({ class = "PALADIN", known = plus(PALADIN, 20217), party = { { name = "Ali", class = "PALADIN" } } })
+	give("player", 465)
+	changed("player")
+	ns.db.bless.PALADIN = "might"
+	wait(1.5)
+	G.battleground = true
+	local best = SP[25291]
+	local camp, points = best.camp, best.points
+	best.camp, best.points = 1230164, 1
+	give("player", 1230164, { by = "party1" })
+	changed("player")
+	expect(mine():find("^Blessing of Might>player"), "hidden: nobody can tell that Ali's is on you")
+	click(BuffUpForeverMine1)
+	wait(1)
+	expect(mine():find("^Blessing of Kings>player") and not mine():find("Might", 1, true), "refused: Kings, not nothing at all")
+	click(BuffUpForeverMine1)
+	wait(2)
+	expect(not mine():find("Blessing", 1, true), "Kings went on: done")
+	best.camp, best.points = camp, points
+	clean("a blessing refused")
 end
 do
 	local raid = {}
